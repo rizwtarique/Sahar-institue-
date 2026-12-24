@@ -1,0 +1,141 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildWhatsAppUrl,
+  computeAttendanceRate,
+  computeEnquiryStats,
+  computeTestSummary,
+  enquirySchema,
+  isHoneypotTriggered,
+  isSafeHref,
+  normalizeIndianPhone,
+  resultCreateSchema,
+  sanitizeCsvCell,
+} from './validation';
+
+test('enquirySchema accepts valid JEE admission enquiry', () => {
+  const parsed = enquirySchema.safeParse({
+    studentName: 'Ayaan Siddiqui',
+    parentName: 'Rashid Siddiqui',
+    phone: '+91 98110 22334',
+    program: 'JEE',
+    currentClass: 'Class 11',
+    preferredCallbackTime: 'Evening (4 PM – 7 PM)',
+    consentToContact: true,
+    sourcePage: '/courses/jee',
+    website: '',
+  });
+  assert.equal(parsed.success, true);
+  if (parsed.success) {
+    assert.equal(parsed.data.phone, '+919811022334');
+    assert.equal(normalizeIndianPhone(parsed.data.phone), '9811022334');
+  }
+});
+
+test('enquirySchema rejects missing consent and invalid phone numbers', () => {
+  const noConsent = enquirySchema.safeParse({
+    studentName: 'Sana Khan',
+    phone: '9876543210',
+    program: 'NEET',
+    currentClass: 'Class 12',
+    consentToContact: false,
+  });
+  assert.equal(noConsent.success, false);
+
+  const badPhone = enquirySchema.safeParse({
+    studentName: 'Sana Khan',
+    phone: '12345',
+    program: 'NEET',
+    currentClass: 'Class 12',
+    consentToContact: true,
+  });
+  assert.equal(badPhone.success, false);
+});
+
+test('isHoneypotTriggered catches filled spam trap', () => {
+  assert.equal(isHoneypotTriggered(''), false);
+  assert.equal(isHoneypotTriggered('   '), false);
+  assert.equal(isHoneypotTriggered('https://spam.example'), true);
+});
+
+test('resultCreateSchema enforces student permission before publishing', () => {
+  const blocked = resultCreateSchema.safeParse({
+    studentDisplayName: 'Sample Student',
+    program: 'NEET',
+    examYear: 2026,
+    achievement: 'Top Score',
+    rankOrScore: '645 / 720',
+    permissionConfirmed: false,
+    isPublished: true,
+  });
+  assert.equal(blocked.success, false);
+
+  const allowedDraft = resultCreateSchema.safeParse({
+    studentDisplayName: 'Sample Student',
+    program: 'NEET',
+    examYear: 2026,
+    achievement: 'Top Score',
+    rankOrScore: '645 / 720',
+    permissionConfirmed: false,
+    isPublished: false,
+  });
+  assert.equal(allowedDraft.success, true);
+});
+
+test('computeEnquiryStats calculates totals, breakdown, and conversion rate', () => {
+  const stats = computeEnquiryStats([
+    { status: 'new', program: 'JEE' },
+    { status: 'contacted', program: 'NEET' },
+    { status: 'admitted', program: 'JEE' },
+    { status: 'counselling', program: 'FOUNDATION' },
+  ]);
+  assert.equal(stats.total, 4);
+  assert.equal(stats.byStatus.new, 1);
+  assert.equal(stats.byStatus.admitted, 1);
+  assert.equal(stats.byProgram.JEE, 2);
+  assert.equal(stats.conversionRate, 25);
+});
+
+test('computeAttendanceRate handles present, late, absent, and empty states', () => {
+  assert.equal(computeAttendanceRate([]).rate, 0);
+  const res = computeAttendanceRate([
+    { status: 'present' },
+    { status: 'present' },
+    { status: 'late' },
+    { status: 'absent' },
+  ]);
+  assert.equal(res.total, 4);
+  assert.equal(res.presentCount, 2);
+  assert.equal(res.lateCount, 1);
+  assert.equal(res.absentCount, 1);
+  assert.equal(res.rate, 75);
+});
+
+test('computeTestSummary computes average, best, and latest percentage', () => {
+  const summary = computeTestSummary([
+    { marksObtained: 240, maximumMarks: 300 },
+    { marksObtained: 270, maximumMarks: 300 },
+    { marksObtained: 180, maximumMarks: 300 },
+  ]);
+  assert.equal(summary.count, 3);
+  assert.equal(summary.latestPercent, 80);
+  assert.equal(summary.bestPercent, 90);
+  assert.equal(summary.averagePercent, 77);
+});
+
+test('sanitizeCsvCell neutralizes formula injection and escapes quotes', () => {
+  assert.equal(sanitizeCsvCell('=CMD("calc")'), `"'=CMD(""calc"")"`);
+  assert.equal(sanitizeCsvCell('Regular Note'), '"Regular Note"');
+});
+
+test('isSafeHref and buildWhatsAppUrl block unsafe URL schemes', () => {
+  assert.equal(isSafeHref('/admissions'), true);
+  assert.equal(isSafeHref('https://saharinstitute.in'), true);
+  assert.equal(isSafeHref('javascript:alert(1)'), false);
+  assert.equal(isSafeHref('data:text/html,hi'), false);
+  assert.equal(
+    buildWhatsAppUrl('+91 98765-43210', 'Hello Sahar'),
+    'https://wa.me/919876543210?text=Hello%20Sahar',
+  );
+  assert.equal(buildWhatsAppUrl('', 'Hello'), '');
+});

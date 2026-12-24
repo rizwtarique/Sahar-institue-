@@ -1,0 +1,237 @@
+import { z } from 'zod';
+import type { AttendanceRecord, Enquiry, EnquiryStatus, TestScore } from './types';
+
+export const enquirySchema = z.object({
+  studentName: z
+    .string()
+    .trim()
+    .min(2, 'Enter the student name (at least 2 characters).')
+    .max(100, 'Student name is too long.'),
+  parentName: z
+    .string()
+    .trim()
+    .max(100, 'Parent/guardian name is too long.')
+    .optional()
+    .default(''),
+  phone: z
+    .string()
+    .trim()
+    .transform((val) => val.replace(/[\s\-()]/g, ''))
+    .refine(
+      (val) => /^(?:\+91|91)?[6-9]\d{9}$/.test(val),
+      'Enter a valid 10-digit Indian mobile number.',
+    ),
+  program: z.enum(['JEE', 'NEET', 'FOUNDATION'], {
+    error: 'Choose JEE, NEET, or Foundation.',
+  }),
+  currentClass: z
+    .string()
+    .trim()
+    .min(1, 'Select the current class or academic level.')
+    .max(50),
+  preferredCallbackTime: z.string().trim().max(60).optional().default('Anytime (10 AM – 7 PM)'),
+  consentToContact: z.literal(true, {
+    error: 'Please confirm consent so our admissions desk can contact you.',
+  }),
+  sourcePage: z.string().trim().max(120).optional().default('/'),
+  website: z.string().optional().default(''),
+});
+
+export type EnquiryInput = z.input<typeof enquirySchema>;
+export type ValidatedEnquiry = z.output<typeof enquirySchema>;
+
+export const enquiryStatusSchema = z.enum(['new', 'contacted', 'counselling', 'admitted', 'closed']);
+
+export const enquiryUpdateSchema = z.object({
+  status: enquiryStatusSchema.optional(),
+  adminNotes: z.string().max(1000).optional(),
+});
+
+export const courseCreateSchema = z.object({
+  name: z.string().trim().min(3).max(120),
+  program: z.enum(['JEE', 'NEET', 'FOUNDATION']),
+  targetClass: z.string().trim().min(2).max(60),
+  duration: z.string().trim().min(2).max(60),
+  weeklyHours: z.string().trim().max(60).optional().default('18 hrs / week'),
+  description: z.string().trim().min(10).max(500),
+  subjects: z.array(z.string().trim().min(1)).min(1),
+  isPublished: z.boolean().default(true),
+});
+
+export const facultyCreateSchema = z.object({
+  displayName: z.string().trim().min(2).max(100),
+  subject: z.string().trim().min(2).max(60),
+  qualification: z.string().trim().max(140).optional().default('Pending verification'),
+  experienceText: z.string().trim().max(100).optional().default('Pending verification'),
+  bio: z.string().trim().min(10).max(500),
+  isPublished: z.boolean().default(true),
+});
+
+export const resultCreateSchema = z
+  .object({
+    studentDisplayName: z.string().trim().min(2).max(100),
+    program: z.enum(['JEE', 'NEET']),
+    examYear: z.number().int().min(2020).max(2030),
+    achievement: z.string().trim().min(3).max(160),
+    rankOrScore: z.string().trim().min(1).max(60),
+    streamNote: z.string().trim().max(100).optional().default('Classroom Program'),
+    permissionConfirmed: z.boolean(),
+    isPublished: z.boolean().default(false),
+  })
+  .refine((data) => !data.isPublished || data.permissionConfirmed, {
+    message: 'Student/guardian permission must be confirmed before publishing.',
+    path: ['permissionConfirmed'],
+  });
+
+export const noticeCreateSchema = z.object({
+  title: z.string().trim().min(3).max(140),
+  body: z.string().trim().min(5).max(1200),
+  audience: z.enum(['all', 'students', 'faculty']).default('all'),
+  isPublished: z.boolean().default(true),
+});
+
+export const studentCreateSchema = z.object({
+  fullName: z.string().trim().min(2).max(100),
+  admissionNumber: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9\-]{5,24}$/, 'Use 5–24 letters, numbers, or hyphens (e.g. SAHAR-2026-012).'),
+  password: z.string().min(6, 'Password must be at least 6 characters.').max(120),
+  phone: z.string().trim().max(20).optional().default(''),
+  guardianName: z.string().trim().max(100).optional().default(''),
+  program: z.enum(['JEE', 'NEET', 'FOUNDATION']),
+  currentClass: z.string().trim().min(1).max(40),
+  batchName: z.string().trim().min(2).max(80),
+});
+
+export const attendanceCreateSchema = z.object({
+  studentId: z.string().min(1),
+  classDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  subject: z.string().trim().min(2).max(60),
+  status: z.enum(['present', 'absent', 'late']),
+});
+
+export const testScoreCreateSchema = z.object({
+  studentId: z.string().min(1),
+  title: z.string().trim().min(3).max(120),
+  testDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  marksObtained: z.number().min(0),
+  maximumMarks: z.number().positive(),
+  remarks: z.string().trim().max(240).optional().default(''),
+});
+
+export const studentProfileUpdateSchema = z.object({
+  phone: z
+    .string()
+    .trim()
+    .transform((val) => val.replace(/[\s\-()]/g, ''))
+    .refine((val) => val === '' || /^(?:\+91|91)?[6-9]\d{9}$/.test(val), 'Enter a valid 10-digit mobile number.'),
+  preferredCallbackTime: z.string().trim().min(2).max(80),
+});
+
+export function normalizeIndianPhone(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) {
+    return digits.slice(2);
+  }
+  return digits;
+}
+
+export function isHoneypotTriggered(websiteValue: string | undefined): boolean {
+  return typeof websiteValue === 'string' && websiteValue.trim().length > 0;
+}
+
+export interface EnquiryStats {
+  total: number;
+  byStatus: Record<EnquiryStatus, number>;
+  byProgram: { JEE: number; NEET: number; FOUNDATION: number };
+  conversionRate: number;
+}
+
+export function computeEnquiryStats(enquiries: Pick<Enquiry, 'status' | 'program'>[]): EnquiryStats {
+  const byStatus: Record<EnquiryStatus, number> = {
+    new: 0,
+    contacted: 0,
+    counselling: 0,
+    admitted: 0,
+    closed: 0,
+  };
+  const byProgram = { JEE: 0, NEET: 0, FOUNDATION: 0 };
+
+  for (const item of enquiries) {
+    if (item.status in byStatus) byStatus[item.status] += 1;
+    if (item.program in byProgram) byProgram[item.program] += 1;
+  }
+
+  const total = enquiries.length;
+  const conversionRate = total === 0 ? 0 : Math.round((byStatus.admitted / total) * 100);
+  return { total, byStatus, byProgram, conversionRate };
+}
+
+export function computeAttendanceRate(records: Pick<AttendanceRecord, 'status'>[]): {
+  presentCount: number;
+  lateCount: number;
+  absentCount: number;
+  total: number;
+  rate: number;
+} {
+  let presentCount = 0;
+  let lateCount = 0;
+  let absentCount = 0;
+  for (const rec of records) {
+    if (rec.status === 'present') presentCount += 1;
+    else if (rec.status === 'late') lateCount += 1;
+    else if (rec.status === 'absent') absentCount += 1;
+  }
+  const total = records.length;
+  const attended = presentCount + lateCount;
+  const rate = total === 0 ? 0 : Math.round((attended / total) * 100);
+  return { presentCount, lateCount, absentCount, total, rate };
+}
+
+export function computeTestSummary(scores: Pick<TestScore, 'marksObtained' | 'maximumMarks'>[]): {
+  count: number;
+  averagePercent: number;
+  bestPercent: number;
+  latestPercent: number;
+} {
+  if (scores.length === 0) {
+    return { count: 0, averagePercent: 0, bestPercent: 0, latestPercent: 0 };
+  }
+  const percentages = scores.map((s) =>
+    s.maximumMarks > 0 ? Math.min(100, Math.round((s.marksObtained / s.maximumMarks) * 100)) : 0,
+  );
+  const sum = percentages.reduce((acc, n) => acc + n, 0);
+  return {
+    count: scores.length,
+    averagePercent: Math.round(sum / scores.length),
+    bestPercent: Math.max(...percentages),
+    latestPercent: percentages[0],
+  };
+}
+
+export function sanitizeCsvCell(value: unknown): string {
+  const str = String(value ?? '');
+  const trimmed = str.replace(/\r?\n/g, ' ');
+  const neutralized = /^[=+\-@\t\r]/.test(trimmed) ? `'${trimmed}` : trimmed;
+  return `"${neutralized.replace(/"/g, '""')}"`;
+}
+
+export function isSafeHref(url: string): boolean {
+  const trimmed = url.trim();
+  if (trimmed.startsWith('/') || trimmed.startsWith('#')) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' || parsed.protocol === 'tel:' || parsed.protocol === 'mailto:';
+  } catch {
+    return false;
+  }
+}
+
+export function buildWhatsAppUrl(rawPhone: string, message: string): string {
+  const digits = rawPhone.replace(/\D/g, '');
+  if (!digits) return '';
+  const encoded = encodeURIComponent(message);
+  return `https://wa.me/${digits}?text=${encoded}`;
+}

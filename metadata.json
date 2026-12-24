@@ -1,0 +1,6 @@
+{
+  "name": "SAHAR INSTITUTE",
+  "description": "Offline JEE and NEET coaching institute website, admission enquiry pipeline, student portal, and admin dashboard in Batla House, Okhla, Delhi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
