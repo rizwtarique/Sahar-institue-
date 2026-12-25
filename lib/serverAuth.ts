@@ -62,26 +62,46 @@ export function getSupabaseConfig() {
   return { url, serviceKey, anonKey, adminEmail, adminPasscode };
 }
 
+function isValidHttpUrl(value: string): boolean {
+  if (!value) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export function createServiceSupabase(): SupabaseClient | null {
   const { url, serviceKey } = getSupabaseConfig();
-  if (!url || !serviceKey) return null;
-  return createClient(url, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  if (!isValidHttpUrl(url) || !serviceKey) return null;
+  try {
+    return createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  } catch (err) {
+    console.error('Supabase service client initialization failed:', (err as Error).message);
+    return null;
+  }
 }
 
 export function createPublicSupabase(): SupabaseClient | null {
   const { url, anonKey, serviceKey } = getSupabaseConfig();
   const key = anonKey || serviceKey;
-  if (!url || !key) return null;
-  return createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  if (!isValidHttpUrl(url) || !key) return null;
+  try {
+    return createClient(url, key, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  } catch (err) {
+    console.error('Supabase public client initialization failed:', (err as Error).message);
+    return null;
+  }
 }
 
 export function isSupabaseAuthConfigured(): boolean {
   const { url, anonKey, serviceKey } = getSupabaseConfig();
-  return Boolean(url && (anonKey || serviceKey));
+  return isValidHttpUrl(url) && Boolean(anonKey || serviceKey);
 }
 
 export function hashPassword(password: string): string {
@@ -282,52 +302,61 @@ export async function verifySupabaseAdminCredentials(
     };
   }
 
-  const normalizedEmail = email.trim().toLowerCase();
-  const { data, error } = await pubClient.auth.signInWithPassword({
-    email: normalizedEmail,
-    password,
-  });
+  try {
+    const normalizedEmail = email.trim().toLowerCase();
+    const { data, error } = await pubClient.auth.signInWithPassword({
+      email: normalizedEmail,
+      password,
+    });
 
-  if (error || !data.user || !data.session) {
-    return {
-      ok: false,
-      status: 401,
-      error: 'Invalid administrator email or password.',
-    };
-  }
+    if (error || !data.user || !data.session) {
+      return {
+        ok: false,
+        status: 401,
+        error: 'Invalid administrator email or password.',
+      };
+    }
 
-  // Strictly verify administrator role server-side (never trust client claims)
-  const serviceClient = createServiceSupabase();
-  let isAdminRole = false;
+    // Strictly verify administrator role server-side (never trust client claims)
+    const serviceClient = createServiceSupabase();
+    let isAdminRole = false;
 
-  if (serviceClient) {
-    const { data: profile } = await serviceClient
-      .from('profiles')
-      .select('role')
-      .eq('id', data.user.id)
-      .maybeSingle();
-    if (profile?.role === 'admin') {
+    if (serviceClient) {
+      const { data: profile } = await serviceClient
+        .from('profiles')
+        .select('role')
+        .eq('id', data.user.id)
+        .maybeSingle();
+      if (profile?.role === 'admin') {
+        isAdminRole = true;
+      }
+    }
+
+    const appMetaRole =
+      typeof data.user.app_metadata?.role === 'string' ? data.user.app_metadata.role : '';
+    if (!isAdminRole && appMetaRole === 'admin') {
       isAdminRole = true;
     }
-  }
 
-  const appMetaRole =
-    typeof data.user.app_metadata?.role === 'string' ? data.user.app_metadata.role : '';
-  if (!isAdminRole && appMetaRole === 'admin') {
-    isAdminRole = true;
-  }
+    if (!isAdminRole) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'This account does not have administrator access.',
+      };
+    }
 
-  if (!isAdminRole) {
+    return {
+      ok: true,
+      userId: data.user.id,
+      email: data.user.email || normalizedEmail,
+    };
+  } catch (err) {
+    console.error('Supabase admin login error:', (err as Error).message);
     return {
       ok: false,
-      status: 403,
-      error: 'This account does not have administrator access.',
+      status: 503,
+      error: 'Authentication service is temporarily unavailable. Please try again.',
     };
   }
-
-  return {
-    ok: true,
-    userId: data.user.id,
-    email: data.user.email || normalizedEmail,
-  };
 }

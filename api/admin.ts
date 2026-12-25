@@ -15,14 +15,8 @@ import {
   verifyAdminToken,
   verifySupabaseAdminCredentials,
   type AdminSessionPayload,
-} from '../lib/serverAuth';
-import {
-  decodeBase64Image,
-  deleteStoredImageAssets,
-  fetchSafeExternalImage,
-  processAndStoreImage,
-  type MediaFolder,
-} from '../lib/mediaService';
+} from '../lib/serverAuth.js';
+import type { MediaFolder } from '../lib/mediaService.js';
 import {
   courseCreateSchema,
   enquiryUpdateSchema,
@@ -34,14 +28,14 @@ import {
   resultUpdateSchema,
   sortFacultyList,
   sortResultsList,
-} from '../src/lib/validation';
-import { INITIAL_COURSES, INITIAL_FACULTY, INITIAL_NOTICES } from '../src/lib/seedData';
+} from '../src/lib/validation.js';
+import { INITIAL_COURSES, INITIAL_FACULTY, INITIAL_NOTICES } from '../src/lib/seedData.js';
 
 interface ReqLike {
   method?: string;
   url?: string;
   query?: Record<string, string | string[] | undefined>;
-  headers: Record<string, string | string[] | undefined>;
+  headers?: Record<string, string | string[] | undefined>;
   body?: unknown;
 }
 
@@ -49,6 +43,18 @@ interface ResLike {
   status: (code: number) => ResLike;
   json: (body: unknown) => void;
   setHeader: (name: string, value: string | string[]) => void;
+  headersSent?: boolean;
+}
+
+async function safeDeleteMediaAssets(urls: Array<string | null | undefined>): Promise<void> {
+  const valid = urls.filter((u): u is string => typeof u === 'string' && u.length > 0);
+  if (valid.length === 0) return;
+  try {
+    const { deleteStoredImageAssets } = await import('../lib/mediaService.js');
+    await deleteStoredImageAssets(valid);
+  } catch (err) {
+    console.error('Media cleanup skipped:', (err as Error).message);
+  }
 }
 
 function parseRoute(req: ReqLike): string {
@@ -228,8 +234,11 @@ function mapAudit(row: Record<string, unknown>) {
   };
 }
 
-function authenticate(req: ReqLike): { session: AdminSessionPayload | null; source: 'bearer' | 'cookie' | null } {
-  const { token, source } = extractAuthToken(req.headers);
+function authenticate(headers: Record<string, string | string[] | undefined>): {
+  session: AdminSessionPayload | null;
+  source: 'bearer' | 'cookie' | null;
+} {
+  const { token, source } = extractAuthToken(headers);
   const session = verifyAdminToken(token);
   if (!session) return { session: null, source: null };
   return { session, source };
@@ -239,11 +248,13 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'no-store');
 
-  const method = (req.method || 'GET').toUpperCase();
-  const route = parseRoute(req);
-  const secureCookie = isHttpsRequest(req.headers);
-  const { adminPasscode, adminEmail } = getSupabaseConfig();
-  const supabaseAuthEnabled = isSupabaseAuthConfigured();
+  try {
+    const headers = req.headers || {};
+    const method = (req.method || 'GET').toUpperCase();
+    const route = parseRoute(req);
+    const secureCookie = isHttpsRequest(headers);
+    const { adminPasscode, adminEmail } = getSupabaseConfig();
+    const supabaseAuthEnabled = isSupabaseAuthConfigured();
 
   // Public auth status endpoint
   if (method === 'GET' && route === 'auth/status') {
@@ -259,7 +270,7 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
 
   // Session check endpoint (used to preserve authenticated session across page refreshes)
   if (method === 'GET' && route === 'auth/me') {
-    const { session } = authenticate(req);
+    const { session } = authenticate(headers);
     if (!session) {
       res.status(401).json({ error: 'Not authenticated.' });
       return;
@@ -275,8 +286,8 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
 
   // Sign out endpoint (revokes session ID + clears HttpOnly cookie)
   if (method === 'POST' && route === 'auth/logout') {
-    const { session, source } = authenticate(req);
-    if (session && source === 'cookie' && !isCsrfSafeForCookieMutation(method, req.headers)) {
+    const { session, source } = authenticate(headers);
+    if (session && source === 'cookie' && !isCsrfSafeForCookieMutation(method, headers)) {
       res.status(403).json({ error: 'Cross-origin request blocked.' });
       return;
     }
@@ -360,17 +371,17 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
   }
 
   // Everything below requires verified server-side admin authentication
-  const { session, source } = authenticate(req);
+  const { session, source } = authenticate(headers);
   if (!session) {
     res.status(401).json({ error: 'Admin authentication required.' });
     return;
   }
-  if (source === 'cookie' && !isCsrfSafeForCookieMutation(method, req.headers)) {
+  if (source === 'cookie' && !isCsrfSafeForCookieMutation(method, headers)) {
     res.status(403).json({ error: 'Cross-origin state-changing request blocked.' });
     return;
   }
 
-  // Media routes work with Supabase Storage (and safely validate format, size, and SSRF)
+  // Media routes lazily import mediaService (sharp) so auth routes never load native image binaries
   if (route === 'media/upload' && method === 'POST') {
     const body = getBody(req);
     const folder = body.folder === 'results' ? 'results' : body.folder === 'faculty' ? 'faculty' : null;
@@ -380,6 +391,7 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
       return;
     }
     try {
+      const { decodeBase64Image, processAndStoreImage } = await import('../lib/mediaService.js');
       const { buffer, declaredMime } = decodeBase64Image(dataUrl);
       const asset = await processAndStoreImage({ buffer, declaredMime, folder: folder as MediaFolder });
       const supabaseClient = createServiceSupabase();
@@ -407,6 +419,7 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
       return;
     }
     try {
+      const { fetchSafeExternalImage, processAndStoreImage } = await import('../lib/mediaService.js');
       const { buffer, mimeType } = await fetchSafeExternalImage(parsed.data.url);
       const asset = await processAndStoreImage({
         buffer,
@@ -433,7 +446,7 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
     const body = getBody(req);
     const urls = Array.isArray(body.urls) ? body.urls.filter((u): u is string => typeof u === 'string') : [];
     if (urls.length > 0) {
-      await deleteStoredImageAssets(urls);
+      await safeDeleteMediaAssets(urls);
     }
     res.status(200).json({ ok: true });
     return;
@@ -676,7 +689,7 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
         return;
       }
       if (parsed.data.photoUrl !== undefined && existing.photo_path && existing.photo_path !== parsed.data.photoUrl) {
-        await deleteStoredImageAssets([String(existing.photo_path), existing.photo_detail_url ? String(existing.photo_detail_url) : null, existing.photo_thumb_url ? String(existing.photo_thumb_url) : null]);
+        await safeDeleteMediaAssets([String(existing.photo_path), existing.photo_detail_url ? String(existing.photo_detail_url) : null, existing.photo_thumb_url ? String(existing.photo_thumb_url) : null]);
       }
       await writeAuditLog(supabase, session, 'faculty.updated', 'faculty', itemId, `Updated faculty: ${String(data.display_name)}`);
       res.status(200).json({ faculty: mapFaculty(data) });
@@ -693,7 +706,7 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
         res.status(500).json({ error: 'Failed to delete faculty profile.' });
         return;
       }
-      await deleteStoredImageAssets([
+      await safeDeleteMediaAssets([
         existing.photo_path ? String(existing.photo_path) : null,
         existing.photo_detail_url ? String(existing.photo_detail_url) : null,
         existing.photo_thumb_url ? String(existing.photo_thumb_url) : null,
@@ -807,7 +820,7 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
         return;
       }
       if (parsed.data.photoUrl !== undefined && current.photo_path && current.photo_path !== parsed.data.photoUrl) {
-        await deleteStoredImageAssets([String(current.photo_path), current.photo_detail_url ? String(current.photo_detail_url) : null, current.photo_thumb_url ? String(current.photo_thumb_url) : null]);
+        await safeDeleteMediaAssets([String(current.photo_path), current.photo_detail_url ? String(current.photo_detail_url) : null, current.photo_thumb_url ? String(current.photo_thumb_url) : null]);
       }
       await writeAuditLog(supabase, session, 'result.updated', 'result', itemId, `Updated result: ${String(data.student_display_name)}`);
       res.status(200).json({ result: mapResult(data) });
@@ -828,7 +841,7 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
         res.status(500).json({ error: 'Failed to delete result.' });
         return;
       }
-      await deleteStoredImageAssets([
+      await safeDeleteMediaAssets([
         current.photo_path ? String(current.photo_path) : null,
         current.photo_detail_url ? String(current.photo_detail_url) : null,
         current.photo_thumb_url ? String(current.photo_thumb_url) : null,
@@ -883,5 +896,11 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
     }
   }
 
-  res.status(404).json({ error: `Admin endpoint not found: /api/admin/${route}` });
+    res.status(404).json({ error: `Admin endpoint not found: /api/admin/${route}` });
+  } catch (err) {
+    console.error('Admin API handler error:', (err as Error)?.message || 'Unknown error');
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Internal server error while processing admin request.' });
+    }
+  }
 }

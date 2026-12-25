@@ -625,14 +625,14 @@ app.post('/api/admin/auth/login', rateLimit(15, 60_000), async (req, res) => {
       return;
     }
     sessionInfo = { sub: check.userId, email: check.email, provider: 'supabase' };
-  } else if (store.adminPasswordHash) {
-    if (!verifyPassword(password, store.adminPasswordHash)) {
+  } else if (adminPasscode) {
+    if (!safeEqualStrings(password, adminPasscode)) {
       res.status(401).json({ error: 'Incorrect admin password.' });
       return;
     }
     sessionInfo = { sub: 'admin', email: adminEmail, provider: 'passcode' };
-  } else if (adminPasscode) {
-    if (!safeEqualStrings(password, adminPasscode)) {
+  } else if (store.adminPasswordHash) {
+    if (!verifyPassword(password, store.adminPasswordHash)) {
       res.status(401).json({ error: 'Incorrect admin password.' });
       return;
     }
@@ -1457,9 +1457,56 @@ async function startServer() {
       server: {
         middlewareMode: true,
         hmr: disableHmr ? false : undefined,
+        ws: disableHmr ? false : undefined,
+        watch: disableHmr ? null : undefined,
       },
       appType: 'spa',
     });
+    if (disableHmr) {
+      // Vite 8 injects /@vite/client with a fallback port 24678 WebSocket even when hmr/ws are false.
+      // Serve a lightweight WebSocket-free shim while keeping dev style injection intact.
+      app.get('/@vite/client', (_req, res) => {
+        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        res.send(`
+const sheets = new Map();
+export function updateStyle(id, content) {
+  let style = sheets.get(id);
+  if (!style) {
+    style = document.createElement('style');
+    style.setAttribute('type', 'text/css');
+    style.setAttribute('data-vite-dev-id', id);
+    document.head.appendChild(style);
+    sheets.set(id, style);
+  }
+  style.textContent = content;
+}
+export function removeStyle(id) {
+  const style = sheets.get(id);
+  if (style) {
+    style.remove();
+    sheets.delete(id);
+  }
+}
+export function createHotContext() {
+  return {
+    data: {},
+    accept() {},
+    acceptExports() {},
+    dispose() {},
+    prune() {},
+    invalidate() {},
+    decline() {},
+    on() {},
+    off() {},
+    send() {},
+  };
+}
+export function injectQuery(url) { return url; }
+export class ErrorOverlay {}
+`);
+      });
+    }
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');

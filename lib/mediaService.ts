@@ -3,8 +3,8 @@ import dns from 'dns/promises';
 import fs from 'fs';
 import net from 'net';
 import path from 'path';
-import sharp, { type Metadata } from 'sharp';
-import { createServiceSupabase, getSupabaseConfig } from './serverAuth';
+import type { Metadata } from 'sharp';
+import { createServiceSupabase, getSupabaseConfig } from './serverAuth.js';
 
 export const MEDIA_BUCKET = 'sahar-media';
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB strict cap
@@ -303,6 +303,9 @@ export async function processAndStoreImage(params: {
   if (!detectedMime) {
     throw new Error('Invalid image format. Upload a real PNG, JPEG, or WebP photograph.');
   }
+
+  // Lazily load sharp so bundled serverless auth routes never initialize native image binaries
+  const { default: sharp } = await import('sharp');
 
   // Decode & verify metadata with sharp (auto-orient, decompression bomb guard, strip all EXIF/XMP metadata)
   let metadata: Metadata;
