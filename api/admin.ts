@@ -330,12 +330,20 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
         return;
       }
       sessionInfo = { sub: check.userId, email: check.email, provider: 'supabase' };
-    } else if (adminPasscode) {
-      if (!safeEqualStrings(password, adminPasscode)) {
-        res.status(401).json({ error: 'Incorrect administrator passcode.' });
+    } else if (adminPasscode && safeEqualStrings(password, adminPasscode)) {
+      sessionInfo = { sub: 'admin', email: adminEmail, provider: 'passcode' };
+    } else if (supabaseAuthEnabled) {
+      const check = await verifySupabaseAdminCredentials(adminEmail, password);
+      if (!check.ok) {
+        res.status(check.status).json({
+          error: check.status === 401 ? 'Incorrect administrator passcode.' : check.error,
+        });
         return;
       }
-      sessionInfo = { sub: 'admin', email: adminEmail, provider: 'passcode' };
+      sessionInfo = { sub: check.userId, email: check.email, provider: 'supabase' };
+    } else if (adminPasscode) {
+      res.status(401).json({ error: 'Incorrect administrator passcode.' });
+      return;
     } else {
       res.status(409).json({
         error:

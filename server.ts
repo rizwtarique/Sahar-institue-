@@ -625,12 +625,20 @@ app.post('/api/admin/auth/login', rateLimit(15, 60_000), async (req, res) => {
       return;
     }
     sessionInfo = { sub: check.userId, email: check.email, provider: 'supabase' };
-  } else if (adminPasscode) {
-    if (!safeEqualStrings(password, adminPasscode)) {
-      res.status(401).json({ error: 'Incorrect admin password.' });
+  } else if (adminPasscode && safeEqualStrings(password, adminPasscode)) {
+    sessionInfo = { sub: 'admin', email: adminEmail, provider: 'passcode' };
+  } else if (isSupabaseAuthConfigured()) {
+    const check = await verifySupabaseAdminCredentials(adminEmail, password);
+    if (!check.ok) {
+      res.status(check.status).json({
+        error: check.status === 401 ? 'Incorrect admin password.' : check.error,
+      });
       return;
     }
-    sessionInfo = { sub: 'admin', email: adminEmail, provider: 'passcode' };
+    sessionInfo = { sub: check.userId, email: check.email, provider: 'supabase' };
+  } else if (adminPasscode) {
+    res.status(401).json({ error: 'Incorrect admin password.' });
+    return;
   } else if (store.adminPasswordHash) {
     if (!verifyPassword(password, store.adminPasswordHash)) {
       res.status(401).json({ error: 'Incorrect admin password.' });
