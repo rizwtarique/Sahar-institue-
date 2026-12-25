@@ -13,7 +13,7 @@ const NAV_LINKS = [
   { label: 'Faculty', path: '/faculty' },
   { label: 'Results', path: '/results' },
   { label: 'Gallery', path: '/gallery' },
-  { label: 'Portals', path: '/portals' },
+  { label: 'Contact', path: '/contact' },
 ];
 
 export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
@@ -107,7 +107,7 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
             className="md:hidden overflow-hidden border-t border-[#E8E3EF] bg-white"
           >
             <nav aria-label="Mobile navigation" className="px-4 py-4 flex flex-col gap-1">
-              {[...NAV_LINKS, { label: 'About', path: '/about' }, { label: 'Contact', path: '/contact' }].map(
+              {[...NAV_LINKS, { label: 'About', path: '/about' }].map(
                 (item) => (
                   <a
                     key={item.path}

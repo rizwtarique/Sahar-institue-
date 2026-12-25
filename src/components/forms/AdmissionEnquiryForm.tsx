@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CheckCircle2, MessageCircle } from 'lucide-react';
 import { api } from '../../lib/api';
 import { INSTITUTE_CONFIG } from '../../lib/config';
@@ -14,8 +14,6 @@ interface AdmissionEnquiryFormProps {
 }
 
 const CLASS_OPTIONS = [
-  'Class 9',
-  'Class 10',
   'Class 11',
   'Class 12',
   'Class 12 / Dropper',
@@ -53,8 +51,15 @@ export function AdmissionEnquiryForm({
     program: ProgramType;
   } | null>(null);
 
+  const inFlightRef = useRef(false);
+
+  useEffect(() => {
+    setProgram(defaultProgram);
+  }, [defaultProgram]);
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (inFlightRef.current) return;
     setFormError('');
     setFieldErrors({});
 
@@ -80,6 +85,7 @@ export function AdmissionEnquiryForm({
       return;
     }
 
+    inFlightRef.current = true;
     setSubmitting(true);
     try {
       const res = await api.submitEnquiry({
@@ -93,14 +99,20 @@ export function AdmissionEnquiryForm({
         sourcePage,
         website,
       });
+      setFormError('');
+      setFieldErrors({});
       setSubmittedInfo({
         id: res.enquiry.id,
         studentName: parsed.data.studentName,
         program: parsed.data.program,
       });
     } catch (err) {
-      const apiErr = err as Error & { fieldErrors?: Record<string, string[]> };
-      setFormError(apiErr.message || 'Unable to submit enquiry right now.');
+      const apiErr = err as Error & { status?: number; fieldErrors?: Record<string, string[]> };
+      setFormError(
+        apiErr.status === 404
+          ? 'The enquiry service is temporarily unavailable. Please reach us directly on WhatsApp or phone.'
+          : apiErr.message || 'Unable to submit enquiry right now.',
+      );
       if (apiErr.fieldErrors) {
         const nextErrors: Record<string, string> = {};
         for (const [k, msgs] of Object.entries(apiErr.fieldErrors)) {
@@ -109,6 +121,7 @@ export function AdmissionEnquiryForm({
         setFieldErrors(nextErrors);
       }
     } finally {
+      inFlightRef.current = false;
       setSubmitting(false);
     }
   };
@@ -122,7 +135,11 @@ export function AdmissionEnquiryForm({
       : '';
 
     return (
-      <div className="rounded-xl border border-[#E8E3EF] bg-white p-6 sm:p-8">
+      <div
+        role="status"
+        aria-live="polite"
+        className="rounded-xl border border-[#E8E3EF] bg-white p-6 sm:p-8"
+      >
         <div className="flex items-start gap-3">
           <CheckCircle2 className="h-6 w-6 text-[#15803D] shrink-0 mt-0.5" aria-hidden="true" />
           <div>
@@ -259,7 +276,6 @@ export function AdmissionEnquiryForm({
           >
             <option value="JEE">IIT-JEE (Main &amp; Advanced)</option>
             <option value="NEET">NEET-UG (Medical)</option>
-            <option value="FOUNDATION">Foundation (Classes 9–10)</option>
           </select>
         </div>
 

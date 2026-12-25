@@ -38,11 +38,9 @@ export function CoursesPage({ courses, initialProgram = 'ALL', onNavigate }: Cou
                 ? 'IIT-JEE (Main & Advanced) Programs'
                 : filter === 'NEET'
                   ? 'NEET-UG (Medical) Programs'
-                  : filter === 'FOUNDATION'
-                    ? 'Foundation Programs (Classes 9 & 10)'
-                    : 'Offline JEE, NEET & Foundation Courses'
+                  : 'Offline JEE & NEET Classroom Courses'
             }
-            description="Compare target classes, weekly classroom load, subject coverage, and draft batch schedules before booking your counselling call."
+            description="Dedicated offline programs for Classes 11, 12, and Droppers. Compare classroom load and subject coverage before booking your counselling call."
             action={
               <FilterTabs
                 ariaLabel="Filter courses by program"
@@ -52,7 +50,6 @@ export function CoursesPage({ courses, initialProgram = 'ALL', onNavigate }: Cou
                   { value: 'ALL', label: 'All Tracks' },
                   { value: 'JEE', label: 'JEE' },
                   { value: 'NEET', label: 'NEET' },
-                  { value: 'FOUNDATION', label: 'Foundation' },
                 ]}
               />
             }

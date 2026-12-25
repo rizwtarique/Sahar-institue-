@@ -21,16 +21,18 @@ export function ResultsPage({ results, onNavigate }: ResultsPageProps) {
             title="Student achievements & verification policy"
             description="SAHAR INSTITUTE publishes student ranks and scores only after supporting evidence and student/guardian permission are confirmed."
             action={
-              <FilterTabs
-                ariaLabel="Filter results by exam"
-                value={filter}
-                onChange={setFilter}
-                options={[
-                  { value: 'ALL', label: 'All' },
-                  { value: 'JEE', label: 'JEE' },
-                  { value: 'NEET', label: 'NEET' },
-                ]}
-              />
+              results.length > 0 ? (
+                <FilterTabs
+                  ariaLabel="Filter results by exam"
+                  value={filter}
+                  onChange={setFilter}
+                  options={[
+                    { value: 'ALL', label: 'All' },
+                    { value: 'JEE', label: 'JEE' },
+                    { value: 'NEET', label: 'NEET' },
+                  ]}
+                />
+              ) : undefined
             }
           />
         </div>
@@ -38,36 +40,54 @@ export function ResultsPage({ results, onNavigate }: ResultsPageProps) {
 
       <section className="py-14 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filtered.map((item, idx) => (
-              <RevealSection key={item.id} delay={idx * 0.04}>
-                <article className="h-full rounded-2xl border border-[#E8E3EF] bg-white p-6 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between text-xs text-[#6B6675]">
-                      <span className="font-semibold text-[#5420B8]">{item.program}</span>
-                      <span className="font-mono tabular-nums">{item.examYear}</span>
+          {filtered.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filtered.map((item, idx) => (
+                <RevealSection key={item.id} delay={idx * 0.04}>
+                  <article className="h-full rounded-2xl border border-[#E8E3EF] bg-white p-6 flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between text-xs text-[#6B6675]">
+                        <span className="font-semibold text-[#5420B8]">{item.program}</span>
+                        <span className="font-mono tabular-nums">{item.examYear}</span>
+                      </div>
+                      <p className="mt-4 font-display text-2xl font-bold text-[#171321] tabular-nums">
+                        {item.rankOrScore}
+                      </p>
+                      <h2 className="mt-2 font-display text-lg font-bold text-[#171321]">
+                        {item.studentDisplayName}
+                      </h2>
+                      <p className="mt-1 text-sm text-[#6B6675]">{item.achievement}</p>
+                      <p className="mt-2 text-xs text-[#6B6675]">{item.streamNote}</p>
                     </div>
-                    <p className="mt-4 font-display text-2xl font-bold text-[#171321] tabular-nums">
-                      {item.rankOrScore}
-                    </p>
-                    <h2 className="mt-2 font-display text-lg font-bold text-[#171321]">
-                      {item.studentDisplayName}
-                    </h2>
-                    <p className="mt-1 text-sm text-[#6B6675]">{item.achievement}</p>
-                    <p className="mt-2 text-xs text-[#6B6675]">{item.streamNote}</p>
-                  </div>
-                  <div className="mt-5 pt-4 border-t border-[#E8E3EF] flex items-center gap-2 text-xs text-[#171321]">
-                    <ShieldCheck className="h-4 w-4 text-[#5420B8]" aria-hidden="true" />
-                    <span>
-                      {item.isSample
-                        ? 'Draft placeholder — replace via Admin Portal'
-                        : 'Evidence & consent confirmed'}
-                    </span>
-                  </div>
-                </article>
-              </RevealSection>
-            ))}
-          </div>
+                    <div className="mt-5 pt-4 border-t border-[#E8E3EF] flex items-center gap-2 text-xs text-[#171321]">
+                      <ShieldCheck className="h-4 w-4 text-[#5420B8]" aria-hidden="true" />
+                      <span>Evidence &amp; consent confirmed</span>
+                    </div>
+                  </article>
+                </RevealSection>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-[#E8E3EF] bg-[#FAF8FE] p-8 sm:p-10 max-w-3xl">
+              <div className="flex items-start gap-4">
+                <ShieldCheck className="h-6 w-6 text-[#5420B8] shrink-0 mt-1" aria-hidden="true" />
+                <div>
+                  <h2 className="font-display text-2xl font-bold text-[#171321]">
+                    Verified results are published after confirmation
+                  </h2>
+                  <p className="mt-3 text-sm sm:text-base text-[#6B6675] leading-relaxed">
+                    No student results are currently listed publicly. Every rank, percentile, or
+                    score card published on this page must pass two checks: verified supporting
+                    evidence and written student/guardian permission.
+                  </p>
+                  <p className="mt-3 text-sm text-[#6B6675]">
+                    Parents and students are welcome to visit our Batla House campus to discuss
+                    teaching methodology, periodic testing, and academic tracking in person.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="mt-12 rounded-2xl bg-[#171321] text-white p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
             <div>

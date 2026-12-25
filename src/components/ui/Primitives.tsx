@@ -2,28 +2,17 @@ import { useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { GraduationCap } from 'lucide-react';
 
+import { INSTITUTE_CONFIG } from '../../lib/config';
+
 export const EASE_SETTLE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
-export function BrandMark({ className = 'h-6 w-6' }: { className?: string }) {
+export function BrandMark({ className = 'h-7 w-7' }: { className?: string }) {
   return (
-    <svg
-      viewBox="0 0 28 28"
-      fill="none"
-      aria-hidden="true"
-      className={className}
-    >
-      <rect width="28" height="28" rx="7" fill="#5420B8" />
-      <path
-        d="M14 5.5L21 9.75V18.25L14 22.5L7 18.25V9.75L14 5.5Z"
-        stroke="#FFFFFF"
-        strokeWidth="1.75"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M14 10L17.5 14L14 18L10.5 14L14 10Z"
-        fill="#EDE5FF"
-      />
-    </svg>
+    <img
+      src={INSTITUTE_CONFIG.logoUrl}
+      alt="SAHAR INSTITUTE logo"
+      className={`${className} rounded-full object-cover ring-1 ring-black/10 shrink-0 bg-white`}
+    />
   );
 }
 

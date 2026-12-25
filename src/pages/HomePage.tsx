@@ -4,9 +4,13 @@ import {
   ArrowRight,
   ArrowUpRight,
   ChevronDown,
+  ExternalLink,
+  Mail,
   MapPin,
   MessageCircle,
+  Phone,
   ShieldCheck,
+  Youtube,
 } from 'lucide-react';
 import { AdmissionEnquiryForm } from '../components/forms/AdmissionEnquiryForm';
 import {
@@ -17,12 +21,11 @@ import {
   SectionHeading,
 } from '../components/ui/Primitives';
 import { INSTITUTE_CONFIG } from '../lib/config';
-import { HERO_MEDIA, INSTITUTE_FAQS } from '../lib/seedData';
+import { ACADEMIC_DEPARTMENTS, HERO_MEDIA, INSTITUTE_FAQS } from '../lib/seedData';
 import { buildWhatsAppUrl } from '../lib/validation';
-import type { Course, FacultyMember, Notice, PublicResult } from '../lib/types';
+import type { FacultyMember, Notice, PublicResult } from '../lib/types';
 
 interface HomePageProps {
-  courses: Course[];
   faculty: FacultyMember[];
   results: PublicResult[];
   notices: Notice[];
@@ -44,15 +47,15 @@ const TRACK_STRIP = [
   },
   {
     code: '03',
-    title: 'Foundation Track',
-    meta: 'Concept & Olympiad · Classes 9–10',
-    path: '/courses/foundation',
+    title: 'JEE Dropper Batch',
+    meta: 'Focused 1-Year Sprint · Repeaters',
+    path: '/courses/jee',
   },
   {
     code: '04',
-    title: 'Repeater / Dropper',
-    meta: 'Focused 1-Year Sprint · JEE & NEET',
-    path: '/courses',
+    title: 'NEET Dropper Batch',
+    meta: 'Intensive 1-Year Sprint · Repeaters',
+    path: '/courses/neet',
   },
 ];
 
@@ -75,11 +78,11 @@ const METHODOLOGY_STEPS = [
   {
     num: '04',
     title: 'Parent & Student Mentorship',
-    body: 'Attendance logs, test marks, and notices stay visible through the Student Portal with direct campus feedback.',
+    body: 'Attendance updates, test progress, and feedback are shared directly with parents through scheduled review calls.',
   },
 ];
 
-export function HomePage({ courses, faculty, results, notices, onNavigate }: HomePageProps) {
+export function HomePage({ faculty, results, notices, onNavigate }: HomePageProps) {
   const [resultFilter, setResultFilter] = useState<'ALL' | 'JEE' | 'NEET'>('ALL');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
@@ -176,10 +179,10 @@ export function HomePage({ courses, faculty, results, notices, onNavigate }: Hom
                     </div>
                     <button
                       type="button"
-                      onClick={() => onNavigate('/student/login')}
+                      onClick={() => onNavigate('/courses')}
                       className="text-xs font-semibold text-[#5420B8] hover:text-[#6D28D9] whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      Student Portal
+                      View Programs
                     </button>
                   </div>
                 </div>
@@ -276,7 +279,7 @@ export function HomePage({ courses, faculty, results, notices, onNavigate }: Hom
               </div>
             </RevealSection>
 
-            {/* Right Stack: NEET + Foundation */}
+            {/* Right Stack: NEET + Dropper Sprint */}
             <div className="lg:col-span-5 flex flex-col gap-6">
               <RevealSection delay={0.06} className="flex-1">
                 <div className="h-full rounded-2xl border border-[#E8E3EF] bg-white p-7 flex flex-col justify-between hover:border-[#C4B5FD] transition-colors">
@@ -311,25 +314,25 @@ export function HomePage({ courses, faculty, results, notices, onNavigate }: Hom
                 <div className="h-full rounded-2xl border border-[#E8E3EF] bg-white p-7 flex flex-col justify-between hover:border-[#C4B5FD] transition-colors">
                   <div>
                     <div className="flex items-center gap-2 text-xs text-[#6B6675] mb-2">
-                      <span className="font-semibold text-[#5420B8]">Foundation</span>
+                      <span className="font-semibold text-[#5420B8]">Dropper / Repeater</span>
                       <span aria-hidden="true">·</span>
-                      <span>Classes 9 &amp; 10</span>
+                      <span>1-Year Intensive</span>
                     </div>
                     <h3 className="font-display text-xl font-bold text-[#171321] text-balance">
-                      Strong fundamentals before Class 11 pressure
+                      Dedicated sprint batches for Class 12 pass students
                     </h3>
                     <p className="mt-2.5 text-sm text-[#6B6675] leading-relaxed">
-                      Builds analytical problem-solving, Science and Mathematics fluency, and Olympiad
-                      readiness alongside regular school exams.
+                      Rapid full-syllabus revision, previous-year question clinics, and frequent mock
+                      tests engineered for serious JEE and NEET repeaters.
                     </p>
                   </div>
                   <div className="mt-6">
                     <button
                       type="button"
-                      onClick={() => onNavigate('/courses/foundation')}
+                      onClick={() => onNavigate('/courses')}
                       className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#5420B8] hover:text-[#6D28D9] cursor-pointer"
                     >
-                      <span>Explore Foundation</span>
+                      <span>View Dropper Tracks</span>
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </button>
                   </div>
@@ -337,12 +340,6 @@ export function HomePage({ courses, faculty, results, notices, onNavigate }: Hom
               </RevealSection>
             </div>
           </div>
-
-          <p className="mt-5 text-xs text-[#6B6675]">
-            {courses.some((c) => c.isSample)
-              ? 'Note: Sample batch schedules shown across preview listings must be confirmed by the institute admissions desk.'
-              : ''}
-          </p>
         </div>
       </section>
 
@@ -489,9 +486,13 @@ export function HomePage({ courses, faculty, results, notices, onNavigate }: Hom
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <RevealSection>
             <SectionHeading
-              kicker="Faculty"
+              kicker="Our Faculty"
               title="Subject specialists who stay accessible"
-              description="Draft mentor profiles illustrate the faculty directory structure. Replace with verified names, qualifications, and approved portraits before launch."
+              description={
+                faculty.length > 0
+                  ? 'Learn directly from our senior classroom faculty across Physics, Chemistry, Biology, and Mathematics for Classes 11, 12, and Droppers.'
+                  : 'Core offline departments built around Physics, Chemistry, Mathematics, and Biology for JEE and NEET students (Classes 11, 12 & Droppers).'
+              }
               action={
                 <button
                   type="button"
@@ -505,44 +506,66 @@ export function HomePage({ courses, faculty, results, notices, onNavigate }: Hom
             />
           </RevealSection>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {faculty.slice(0, 4).map((member, idx) => (
-              <RevealSection key={member.id} delay={idx * 0.05}>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/faculty')}
-                  className="w-full h-full text-left group rounded-xl border border-[#E8E3EF] bg-white overflow-hidden hover:border-[#C4B5FD] transition-colors flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5420B8]"
-                >
-                  <div className="aspect-square bg-[#F7F3FF] overflow-hidden border-b border-[#E8E3EF]">
-                    {member.photoUrl ? (
-                      <SafeImage
-                        src={member.photoUrl}
-                        alt={member.displayName}
-                        className="w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
-                        fallbackLabel={member.initials}
-                      />
-                    ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#F7F3FF] to-[#EDE5FF] text-[#5420B8]">
-                        <span className="font-display text-4xl font-extrabold tracking-tight">
-                          {member.initials}
-                        </span>
-                        <span className="mt-2 text-xs font-medium text-[#6B6675]">
-                          {member.subject} Department
-                        </span>
-                      </div>
-                    )}
+          {faculty.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {faculty.slice(0, 4).map((member, idx) => (
+                <RevealSection key={member.id} delay={idx * 0.05}>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('/faculty')}
+                    className="w-full h-full text-left group rounded-xl border border-[#E8E3EF] bg-white overflow-hidden hover:border-[#C4B5FD] transition-colors flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5420B8]"
+                  >
+                    <div className="aspect-square bg-[#F7F3FF] overflow-hidden border-b border-[#E8E3EF]">
+                      {member.photoUrl ? (
+                        <SafeImage
+                          src={member.photoUrl}
+                          alt={member.displayName}
+                          className="w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
+                          fallbackLabel={member.initials}
+                        />
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#F7F3FF] to-[#EDE5FF] text-[#5420B8]">
+                          <span className="font-display text-4xl font-extrabold tracking-tight">
+                            {member.initials}
+                          </span>
+                          <span className="mt-2 text-xs font-medium text-[#6B6675]">
+                            {member.subject} Department
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-4 flex-1 flex flex-col">
+                      <p className="text-xs text-[#5420B8] font-medium">{member.subject}</p>
+                      <h3 className="mt-1 font-display text-base font-bold text-[#171321] leading-snug">
+                        {member.displayName}
+                      </h3>
+                      <p className="mt-1 text-xs font-medium text-[#171321]/80">{member.experienceText}</p>
+                      <p className="mt-0.5 text-xs text-[#6B6675]">{member.qualification}</p>
+                    </div>
+                  </button>
+                </RevealSection>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {ACADEMIC_DEPARTMENTS.map((dept, idx) => (
+                <RevealSection key={dept.subject} delay={idx * 0.04}>
+                  <div className="h-full rounded-xl border border-[#E8E3EF] bg-[#FAF8FE] p-6 flex flex-col justify-between">
+                    <div>
+                      <p className="text-xs font-semibold text-[#5420B8]">{dept.tracks}</p>
+                      <h3 className="mt-2 font-display text-xl font-bold text-[#171321]">
+                        {dept.subject}
+                      </h3>
+                      <p className="mt-2 text-sm text-[#6B6675] leading-relaxed">{dept.focus}</p>
+                    </div>
+                    <p className="mt-5 pt-3 border-t border-[#E8E3EF] text-xs text-[#6B6675]">
+                      Meet faculty during campus counselling
+                    </p>
                   </div>
-                  <div className="p-4 flex-1 flex flex-col">
-                    <p className="text-xs text-[#5420B8] font-medium">{member.subject}</p>
-                    <h3 className="mt-1 font-display text-base font-bold text-[#171321] leading-snug">
-                      {member.displayName}
-                    </h3>
-                    <p className="mt-1.5 text-xs text-[#6B6675]">{member.qualification}</p>
-                  </div>
-                </button>
-              </RevealSection>
-            ))}
-          </div>
+                </RevealSection>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -553,50 +576,77 @@ export function HomePage({ courses, faculty, results, notices, onNavigate }: Hom
             <SectionHeading
               kicker="Results & Recognition"
               title="Built for verified, permission-first publishing"
-              description="Only entries with supporting evidence and student/guardian consent can be published from the Admin Portal."
+              description="Only entries with supporting evidence and student/guardian consent are published here."
               action={
-                <FilterTabs
-                  ariaLabel="Filter results by exam"
-                  value={resultFilter}
-                  onChange={setResultFilter}
-                  options={[
-                    { value: 'ALL', label: 'All' },
-                    { value: 'JEE', label: 'JEE' },
-                    { value: 'NEET', label: 'NEET' },
-                  ]}
-                />
+                results.length > 0 ? (
+                  <FilterTabs
+                    ariaLabel="Filter results by exam"
+                    value={resultFilter}
+                    onChange={setResultFilter}
+                    options={[
+                      { value: 'ALL', label: 'All' },
+                      { value: 'JEE', label: 'JEE' },
+                      { value: 'NEET', label: 'NEET' },
+                    ]}
+                  />
+                ) : undefined
               }
             />
           </RevealSection>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {filteredResults.slice(0, 4).map((item) => (
-              <div
-                key={item.id}
-                className="rounded-xl border border-[#E8E3EF] bg-white p-5 flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between text-xs text-[#6B6675]">
-                    <span className="font-semibold text-[#5420B8]">{item.program}</span>
-                    <span className="font-mono tabular-nums">{item.examYear}</span>
+          {filteredResults.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {filteredResults.slice(0, 4).map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-xl border border-[#E8E3EF] bg-white p-5 flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between text-xs text-[#6B6675]">
+                      <span className="font-semibold text-[#5420B8]">{item.program}</span>
+                      <span className="font-mono tabular-nums">{item.examYear}</span>
+                    </div>
+                    <p className="mt-3 font-display text-lg font-bold text-[#171321]">
+                      {item.rankOrScore}
+                    </p>
+                    <p className="mt-1 text-sm font-medium text-[#171321]">
+                      {item.studentDisplayName}
+                    </p>
+                    <p className="mt-1.5 text-xs text-[#6B6675] leading-relaxed">
+                      {item.achievement}
+                    </p>
                   </div>
-                  <p className="mt-3 font-display text-lg font-bold text-[#171321]">
-                    {item.rankOrScore}
-                  </p>
-                  <p className="mt-1 text-sm font-medium text-[#171321]">
-                    {item.studentDisplayName}
-                  </p>
-                  <p className="mt-1.5 text-xs text-[#6B6675] leading-relaxed">
-                    {item.achievement}
-                  </p>
+                  <div className="mt-4 pt-3 border-t border-[#E8E3EF] flex items-center gap-1.5 text-xs text-[#6B6675]">
+                    <ShieldCheck className="h-3.5 w-3.5 text-[#5420B8]" aria-hidden="true" />
+                    <span>Evidence &amp; consent confirmed</span>
+                  </div>
                 </div>
-                <div className="mt-4 pt-3 border-t border-[#E8E3EF] flex items-center gap-1.5 text-xs text-[#6B6675]">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#5420B8]" aria-hidden="true" />
-                  <span>{item.isSample ? 'Draft sample slot' : 'Verified & permitted'}</span>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-[#E8E3EF] bg-white p-7 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+              <div className="flex items-start gap-4 max-w-2xl">
+                <ShieldCheck className="h-6 w-6 text-[#5420B8] shrink-0 mt-0.5" aria-hidden="true" />
+                <div>
+                  <h3 className="font-display text-lg font-bold text-[#171321]">
+                    Verified student outcomes are published here
+                  </h3>
+                  <p className="mt-1.5 text-sm text-[#6B6675] leading-relaxed">
+                    We do not display unverified claims or stock testimonials. Student ranks and
+                    scores are posted only after supporting exam evidence and written consent are
+                    confirmed.
+                  </p>
                 </div>
               </div>
-            ))}
-          </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('/results')}
+                className="px-5 py-2.5 rounded-lg border border-[#E8E3EF] bg-[#FAF8FE] text-sm font-semibold text-[#171321] hover:bg-[#F7F3FF] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Read Verification Policy
+              </button>
+            </div>
+          )}
         </div>
       </section>
 
@@ -663,8 +713,9 @@ export function HomePage({ courses, faculty, results, notices, onNavigate }: Hom
                 Start with a clear counselling call
               </h2>
               <p className="mt-4 text-[15px] text-[#6B6675] leading-relaxed">
-                No pushy promises—just honest guidance on choosing between JEE, NEET, and Foundation
-                tracks, understanding daily study load, and checking current batch availability.
+                No pushy promises—just honest guidance on choosing between JEE and NEET tracks for
+                Classes 11, 12, and Droppers, understanding daily study load, and checking current
+                batch availability.
               </p>
 
               <div className="mt-8 space-y-4 border-t border-[#E2D6FF] pt-6 text-sm">
@@ -677,17 +728,66 @@ export function HomePage({ courses, faculty, results, notices, onNavigate }: Hom
                     </p>
                   </div>
                 </div>
-                {waUrl && (
+                <div className="flex items-center gap-3">
+                  <Phone className="h-4 w-4 text-[#5420B8] shrink-0" aria-hidden="true" />
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <a
+                      href={`tel:${INSTITUTE_CONFIG.officePhone.replace(/[^0-9+]/g, '')}`}
+                      className="font-mono text-sm font-medium text-[#171321] hover:text-[#5420B8] tabular-nums"
+                    >
+                      Office: {INSTITUTE_CONFIG.officePhone}
+                    </a>
+                    <span aria-hidden="true" className="text-[#C4B5FD]">·</span>
+                    <a
+                      href={`tel:${INSTITUTE_CONFIG.phone.replace(/\s+/g, '')}`}
+                      className="font-mono text-sm font-medium text-[#171321] hover:text-[#5420B8] tabular-nums"
+                    >
+                      {INSTITUTE_CONFIG.phone}
+                    </a>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Mail className="h-4 w-4 text-[#5420B8] shrink-0" aria-hidden="true" />
                   <a
-                    href={waUrl}
+                    href={`mailto:${INSTITUTE_CONFIG.email}`}
+                    className="text-sm font-medium text-[#171321] hover:text-[#5420B8] break-all"
+                  >
+                    {INSTITUTE_CONFIG.email}
+                  </a>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Youtube className="h-4 w-4 text-[#DC2626] shrink-0" aria-hidden="true" />
+                  <a
+                    href={INSTITUTE_CONFIG.youtubeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#15803D]/30 bg-white text-[#15803D] text-sm font-semibold hover:bg-[#15803D]/5 transition-colors"
+                    className="text-sm font-medium text-[#171321] hover:text-[#5420B8]"
                   >
-                    <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                    <span>Message Admissions on WhatsApp</span>
+                    Watch on YouTube (@SaharInstitute)
                   </a>
-                )}
+                </div>
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  {waUrl && (
+                    <a
+                      href={waUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#15803D]/30 bg-white text-[#15803D] text-sm font-semibold hover:bg-[#15803D]/5 transition-colors"
+                    >
+                      <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                      <span>Message Admissions on WhatsApp</span>
+                    </a>
+                  )}
+                  <a
+                    href={INSTITUTE_CONFIG.mapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#5420B8] hover:text-[#6D28D9]"
+                  >
+                    <span>Google Maps</span>
+                    <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                </div>
               </div>
             </RevealSection>
 

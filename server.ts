@@ -4,8 +4,8 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
-  attendanceCreateSchema,
   courseCreateSchema,
   enquirySchema,
   enquiryUpdateSchema,
@@ -13,15 +13,8 @@ import {
   isHoneypotTriggered,
   noticeCreateSchema,
   resultCreateSchema,
-  studentCreateSchema,
-  studentProfileUpdateSchema,
-  testScoreCreateSchema,
 } from './src/lib/validation';
 import {
-  DEMO_ASSIGNMENTS,
-  DEMO_ATTENDANCE,
-  DEMO_STUDENT,
-  DEMO_TEST_RESULTS,
   INITIAL_COURSES,
   INITIAL_ENQUIRIES,
   INITIAL_FACULTY,
@@ -29,21 +22,13 @@ import {
   INITIAL_RESULTS,
 } from './src/lib/seedData';
 import type {
-  AssignmentItem,
-  AttendanceRecord,
+  AuditLogEntry,
   Course,
   Enquiry,
   FacultyMember,
   Notice,
   PublicResult,
-  StudentRecord,
-  TestScore,
 } from './src/lib/types';
-
-interface StoredStudentAccount {
-  student: StudentRecord;
-  passwordHash: string;
-}
 
 interface StoreState {
   adminPasswordHash: string | null;
@@ -52,15 +37,12 @@ interface StoreState {
   faculty: FacultyMember[];
   results: PublicResult[];
   notices: Notice[];
-  students: StoredStudentAccount[];
-  attendance: AttendanceRecord[];
-  testResults: TestScore[];
-  assignments: AssignmentItem[];
+  auditLogs: AuditLogEntry[];
 }
 
 interface SessionPayload {
   sub: string;
-  role: 'admin' | 'student';
+  role: 'admin';
   exp: number;
 }
 
@@ -70,6 +52,26 @@ const STORE_PATH = path.resolve(DATA_DIR, 'store.json');
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const TOKEN_TTL_MS = 1000 * 60 * 60 * 12;
 
+// Optional server-side Supabase client (configured strictly via environment secrets)
+const SUPABASE_URL = (
+  process.env.SUPABASE_URL ||
+  process.env.NEXT_PUBLIC_SUPABASE_URL ||
+  process.env.VITE_SUPABASE_URL ||
+  ''
+).trim();
+const SUPABASE_SERVICE_ROLE_KEY = (
+  process.env.SUPABASE_SECRET_KEY ||
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  ''
+).trim();
+
+const supabase: SupabaseClient | null =
+  SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY
+    ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      })
+    : null;
+
 function createInitialStore(): StoreState {
   return {
     adminPasswordHash: null,
@@ -78,10 +80,7 @@ function createInitialStore(): StoreState {
     faculty: [...INITIAL_FACULTY],
     results: [...INITIAL_RESULTS],
     notices: [...INITIAL_NOTICES],
-    students: [],
-    attendance: [],
-    testResults: [],
-    assignments: [...DEMO_ASSIGNMENTS],
+    auditLogs: [],
   };
 }
 
@@ -94,7 +93,15 @@ function loadStore(): StoreState {
     }
     const raw = fs.readFileSync(STORE_PATH, 'utf-8');
     const parsed = JSON.parse(raw) as Partial<StoreState>;
-    return { ...createInitialStore(), ...parsed };
+    return {
+      adminPasswordHash: parsed.adminPasswordHash ?? null,
+      enquiries: parsed.enquiries ?? [...INITIAL_ENQUIRIES],
+      courses: parsed.courses ?? [...INITIAL_COURSES],
+      faculty: parsed.faculty ?? [...INITIAL_FACULTY],
+      results: parsed.results ?? [...INITIAL_RESULTS],
+      notices: parsed.notices ?? [...INITIAL_NOTICES],
+      auditLogs: parsed.auditLogs ?? [],
+    };
   } catch {
     return createInitialStore();
   }
@@ -110,6 +117,147 @@ function saveStore(state: StoreState): void {
 }
 
 let store: StoreState = loadStore();
+
+// Helper mappers for Supabase Postgres rows <-> app types
+function mapDbEnquiry(row: Record<string, unknown>): Enquiry {
+  return {
+    id: String(row.id),
+    studentName: String(row.student_name ?? ''),
+    parentName: String(row.parent_name ?? ''),
+    phone: String(row.phone ?? ''),
+    program: (row.program as Enquiry['program']) || 'JEE',
+    currentClass: String(row.current_class ?? ''),
+    preferredCallbackTime: String(row.preferred_callback_time ?? ''),
+    consentToContact: Boolean(row.consent_to_contact),
+    status: (row.status as Enquiry['status']) || 'new',
+    sourcePage: String(row.source_page ?? '/'),
+    adminNotes: String(row.admin_notes ?? ''),
+    createdAt: String(row.created_at ?? new Date().toISOString()),
+    updatedAt: String(row.updated_at ?? new Date().toISOString()),
+  };
+}
+
+function mapDbCourse(row: Record<string, unknown>): Course {
+  return {
+    id: String(row.id),
+    slug: String(row.slug ?? 'jee'),
+    name: String(row.name ?? ''),
+    program: (row.program as Course['program']) || 'JEE',
+    targetClass: String(row.target_class ?? ''),
+    duration: String(row.duration ?? ''),
+    subjects: Array.isArray(row.subjects) ? row.subjects.map(String) : [],
+    weeklyHours: '18 hrs / week',
+    mode: 'Offline Classroom · Batla House',
+    description: String(row.description ?? ''),
+    highlights: [
+      'Direct offline classroom lectures',
+      'Daily practice sheets and review sessions',
+      'Periodic mock assessments',
+    ],
+    batches: [],
+    isPublished: Boolean(row.is_published),
+    isSample: false,
+  };
+}
+
+function mapDbFaculty(row: Record<string, unknown>): FacultyMember {
+  const displayName = String(row.display_name ?? '');
+  const initials = displayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '')
+    .join('');
+  return {
+    id: String(row.id),
+    displayName,
+    subject: String(row.subject ?? ''),
+    qualification: String(row.qualification ?? 'Pending verification'),
+    experienceText: String(row.experience_text ?? 'Pending verification'),
+    photoUrl: row.photo_path ? String(row.photo_path) : null,
+    initials: initials || 'FI',
+    bio: String(row.bio ?? ''),
+    focusAreas: [String(row.subject ?? '')].filter(Boolean),
+    isPublished: Boolean(row.is_published),
+    isSample: false,
+  };
+}
+
+function mapDbResult(row: Record<string, unknown>): PublicResult {
+  return {
+    id: String(row.id),
+    studentDisplayName: String(row.student_display_name ?? ''),
+    program: (row.program as PublicResult['program']) || 'JEE',
+    examYear: Number(row.exam_year ?? 2026),
+    achievement: String(row.achievement ?? ''),
+    rankOrScore: String(row.rank_or_score ?? ''),
+    streamNote: 'Classroom Program',
+    permissionConfirmed: Boolean(row.permission_confirmed),
+    isPublished: Boolean(row.is_published),
+    isSample: false,
+  };
+}
+
+function mapDbNotice(row: Record<string, unknown>): Notice {
+  return {
+    id: String(row.id),
+    title: String(row.title ?? ''),
+    body: String(row.body ?? ''),
+    audience: (row.audience as Notice['audience']) || 'all',
+    publishedAt: String(row.published_at ?? row.created_at ?? new Date().toISOString()),
+    isPublished: Boolean(row.is_published),
+  };
+}
+
+function mapDbAuditLog(row: Record<string, unknown>): AuditLogEntry {
+  return {
+    id: String(row.id),
+    actorRole: row.actor_role === 'system' ? 'system' : 'admin',
+    action: String(row.action ?? ''),
+    entityType: String(row.entity_type ?? ''),
+    entityId: row.entity_id ? String(row.entity_id) : null,
+    summary: String(row.summary ?? ''),
+    createdAt: String(row.created_at ?? new Date().toISOString()),
+  };
+}
+
+async function recordAudit(
+  action: string,
+  entityType: string,
+  entityId: string | null,
+  summary: string,
+): Promise<void> {
+  const entry: AuditLogEntry = {
+    id: `aud-${crypto.randomUUID().slice(0, 8)}`,
+    actorRole: 'admin',
+    action,
+    entityType,
+    entityId,
+    summary,
+    createdAt: new Date().toISOString(),
+  };
+
+  if (supabase) {
+    try {
+      const { error } = await supabase.from('audit_logs').insert({
+        actor_role: 'admin',
+        action,
+        entity_type: entityType,
+        entity_id: entityId,
+        summary,
+      });
+      if (!error) return;
+    } catch {
+      // Fall back to local audit log below
+    }
+  }
+
+  store.auditLogs.unshift(entry);
+  if (store.auditLogs.length > 200) {
+    store.auditLogs = store.auditLogs.slice(0, 200);
+  }
+  saveStore(store);
+}
 
 function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -150,7 +298,7 @@ function verifyToken(token: string): SessionPayload | null {
   try {
     const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf-8')) as SessionPayload;
     if (!parsed || typeof parsed.exp !== 'number' || parsed.exp < Date.now()) return null;
-    if (parsed.role !== 'admin' && parsed.role !== 'student') return null;
+    if (parsed.role !== 'admin') return null;
     return parsed;
   } catch {
     return null;
@@ -163,7 +311,6 @@ function extractBearer(req: Request): SessionPayload | null {
   return verifyToken(header.slice(7).trim());
 }
 
-// Simple in-memory rate limiter
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 
 function rateLimit(maxRequests: number, windowMs: number) {
@@ -195,16 +342,6 @@ function requireAdmin(req: Request, res: Response, next: NextFunction): void {
   next();
 }
 
-function requireStudent(req: Request, res: Response, next: NextFunction): void {
-  const session = extractBearer(req);
-  if (!session || session.role !== 'student') {
-    res.status(401).json({ error: 'Student authentication required.' });
-    return;
-  }
-  (req as Request & { studentId: string }).studentId = session.sub;
-  next();
-}
-
 function isAdminSetupRequired(): boolean {
   const envPasscode = process.env.ADMIN_PASSCODE?.trim();
   if (envPasscode) return false;
@@ -214,30 +351,85 @@ function isAdminSetupRequired(): boolean {
 const app = express();
 app.use(express.json({ limit: '250kb' }));
 
-// Security headers for API and HTML
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   next();
 });
 
-// Public site payload
-app.get('/api/public/site', (_req, res) => {
+app.use((err: Error & { type?: string }, _req: Request, res: Response, next: NextFunction) => {
+  if (err && err.type === 'entity.parse.failed') {
+    res.status(400).json({ error: 'Invalid JSON request body.' });
+    return;
+  }
+  next(err);
+});
+
+// Public site payload (reads Supabase when configured & populated, otherwise local store)
+app.get('/api/public/site', async (_req, res) => {
+  if (supabase) {
+    try {
+      const [coursesRes, facultyRes, resultsRes, noticesRes] = await Promise.all([
+        supabase.from('courses').select('*').eq('is_published', true).order('created_at', { ascending: false }),
+        supabase.from('faculty').select('*').eq('is_published', true).order('created_at', { ascending: false }),
+        supabase
+          .from('public_results')
+          .select('*')
+          .eq('is_published', true)
+          .eq('permission_confirmed', true)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('notices')
+          .select('*')
+          .eq('is_published', true)
+          .eq('audience', 'all')
+          .order('published_at', { ascending: false }),
+      ]);
+      if (!coursesRes.error && !facultyRes.error && !resultsRes.error && !noticesRes.error) {
+        const dbCourses = (coursesRes.data || []).map(mapDbCourse);
+        const dbFaculty = (facultyRes.data || []).map(mapDbFaculty);
+        const dbResults = (resultsRes.data || []).map(mapDbResult);
+        const dbNotices = (noticesRes.data || []).map(mapDbNotice);
+        res.json({
+          courses: (
+            dbCourses.length > 0
+              ? dbCourses.filter((c) => !c.isSample)
+              : store.courses.filter((c) => c.isPublished && !c.isSample)
+          ).filter((c) => c.program === 'JEE' || c.program === 'NEET'),
+          faculty:
+            dbFaculty.length > 0
+              ? dbFaculty.filter((f) => !f.isSample)
+              : store.faculty.filter((f) => f.isPublished && !f.isSample),
+          results: dbResults.filter((r) => !r.isSample),
+          notices:
+            dbNotices.length > 0
+              ? dbNotices
+              : store.notices.filter((n) => n.isPublished && n.audience === 'all'),
+        });
+        return;
+      }
+    } catch {
+      // Fallback to local store below
+    }
+  }
+
   res.json({
-    courses: store.courses.filter((c) => c.isPublished),
-    faculty: store.faculty.filter((f) => f.isPublished),
-    results: store.results.filter((r) => r.isPublished && r.permissionConfirmed),
+    courses: store.courses.filter(
+      (c) => c.isPublished && !c.isSample && (c.program === 'JEE' || c.program === 'NEET'),
+    ),
+    faculty: store.faculty.filter((f) => f.isPublished && !f.isSample),
+    results: store.results.filter((r) => r.isPublished && r.permissionConfirmed && !r.isSample),
     notices: store.notices.filter((n) => n.isPublished && n.audience === 'all'),
   });
 });
 
-// Health endpoint
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true });
+  res.json({ ok: true, supabaseConfigured: Boolean(supabase) });
 });
 
-// Public Admission Enquiry submission
-app.post('/api/enquiries', rateLimit(15, 60_000), (req, res) => {
+// Public Admission Enquiry submission (persists to Supabase when configured, else local store)
+app.post('/api/enquiries', rateLimit(15, 60_000), async (req, res) => {
   const parsed = enquirySchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -247,13 +439,48 @@ app.post('/api/enquiries', rateLimit(15, 60_000), (req, res) => {
     return;
   }
 
-  // Silently accept honeypot traps without storing spam
   if (isHoneypotTriggered(parsed.data.website)) {
     res.status(201).json({
       ok: true,
       enquiry: { id: 'received', status: 'new' },
     });
     return;
+  }
+
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('enquiries')
+        .insert({
+          student_name: parsed.data.studentName,
+          parent_name: parsed.data.parentName || null,
+          phone: parsed.data.phone,
+          program: parsed.data.program,
+          current_class: parsed.data.currentClass,
+          preferred_callback_time: parsed.data.preferredCallbackTime || 'Anytime (10 AM – 7 PM)',
+          consent_to_contact: true,
+          status: 'new',
+          source_page: parsed.data.sourcePage || '/',
+        })
+        .select('id, student_name, program, status, created_at')
+        .single();
+
+      if (!error && data) {
+        res.status(201).json({
+          ok: true,
+          enquiry: {
+            id: String(data.id),
+            studentName: String(data.student_name),
+            program: data.program,
+            status: data.status,
+            createdAt: String(data.created_at),
+          },
+        });
+        return;
+      }
+    } catch {
+      // Fall through to local store if tables are not yet migrated
+    }
   }
 
   const now = new Date().toISOString();
@@ -288,7 +515,7 @@ app.post('/api/enquiries', rateLimit(15, 60_000), (req, res) => {
   });
 });
 
-// Admin auth status (never exposes secrets)
+// Admin auth status
 app.get('/api/admin/auth/status', (_req, res) => {
   res.json({
     setupRequired: isAdminSetupRequired(),
@@ -296,7 +523,7 @@ app.get('/api/admin/auth/status', (_req, res) => {
   });
 });
 
-// One-time admin first-run claim (locks immediately once claimed or when ADMIN_PASSCODE is set)
+// One-time admin first-run claim
 app.post('/api/admin/auth/setup', rateLimit(10, 60_000), (req, res) => {
   if (!isAdminSetupRequired()) {
     res.status(409).json({ error: 'Admin password is already configured.' });
@@ -309,6 +536,7 @@ app.post('/api/admin/auth/setup', rateLimit(10, 60_000), (req, res) => {
   }
   store.adminPasswordHash = hashPassword(password);
   saveStore(store);
+  void recordAudit('admin.setup', 'auth', 'admin', 'First-run admin password claimed');
 
   const token = signToken({ sub: 'admin', role: 'admin', exp: Date.now() + TOKEN_TTL_MS });
   res.status(201).json({ token, role: 'admin' });
@@ -337,29 +565,99 @@ app.post('/api/admin/auth/login', rateLimit(15, 60_000), (req, res) => {
     return;
   }
 
+  void recordAudit('admin.login', 'auth', 'admin', 'Admin signed in');
   const token = signToken({ sub: 'admin', role: 'admin', exp: Date.now() + TOKEN_TTL_MS });
   res.json({ token, role: 'admin' });
 });
 
 // Protected Admin Overview
-app.get('/api/admin/overview', requireAdmin, (_req, res) => {
+app.get('/api/admin/overview', requireAdmin, async (_req, res) => {
+  if (supabase) {
+    try {
+      const [enqRes, coursesRes, facultyRes, resultsRes, noticesRes, auditRes] = await Promise.all([
+        supabase.from('enquiries').select('*').order('created_at', { ascending: false }),
+        supabase.from('courses').select('*').order('created_at', { ascending: false }),
+        supabase.from('faculty').select('*').order('created_at', { ascending: false }),
+        supabase.from('public_results').select('*').order('created_at', { ascending: false }),
+        supabase.from('notices').select('*').order('created_at', { ascending: false }),
+        supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(50),
+      ]);
+      if (!enqRes.error && !coursesRes.error && !facultyRes.error && !resultsRes.error && !noticesRes.error) {
+        res.json({
+          storageMode: 'supabase',
+          enquiries: (enqRes.data || []).map(mapDbEnquiry),
+          courses: (coursesRes.data || []).map(mapDbCourse),
+          faculty: (facultyRes.data || []).map(mapDbFaculty),
+          results: (resultsRes.data || []).map(mapDbResult),
+          notices: (noticesRes.data || []).map(mapDbNotice),
+          auditLogs: !auditRes.error ? (auditRes.data || []).map(mapDbAuditLog) : store.auditLogs,
+        });
+        return;
+      }
+    } catch {
+      // Fallback below
+    }
+  }
+
   res.json({
+    storageMode: 'local',
     enquiries: store.enquiries,
     courses: store.courses,
     faculty: store.faculty,
     results: store.results,
     notices: store.notices,
-    students: store.students.map((s) => s.student),
+    auditLogs: store.auditLogs,
   });
 });
 
+app.get('/api/admin/audit-logs', requireAdmin, async (_req, res) => {
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('audit_logs')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (!error && data) {
+        res.json({ auditLogs: data.map(mapDbAuditLog) });
+        return;
+      }
+    } catch {
+      // Fall back to local
+    }
+  }
+  res.json({ auditLogs: store.auditLogs });
+});
+
 // Admin Enquiry mutations
-app.patch('/api/admin/enquiries/:id', requireAdmin, (req, res) => {
+app.patch('/api/admin/enquiries/:id', requireAdmin, async (req, res) => {
   const parsed = enquiryUpdateSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid enquiry update payload.' });
     return;
   }
+
+  if (supabase) {
+    try {
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (parsed.data.status) patch.status = parsed.data.status;
+      if (typeof parsed.data.adminNotes === 'string') patch.admin_notes = parsed.data.adminNotes;
+      const { data, error } = await supabase
+        .from('enquiries')
+        .update(patch)
+        .eq('id', req.params.id)
+        .select('*')
+        .single();
+      if (!error && data) {
+        void recordAudit('enquiry.updated', 'enquiry', String(req.params.id), `Updated enquiry status/notes`);
+        res.json({ enquiry: mapDbEnquiry(data) });
+        return;
+      }
+    } catch {
+      // Fallback to local
+    }
+  }
+
   const target = store.enquiries.find((e) => e.id === req.params.id);
   if (!target) {
     res.status(404).json({ error: 'Enquiry not found.' });
@@ -369,10 +667,24 @@ app.patch('/api/admin/enquiries/:id', requireAdmin, (req, res) => {
   if (typeof parsed.data.adminNotes === 'string') target.adminNotes = parsed.data.adminNotes;
   target.updatedAt = new Date().toISOString();
   saveStore(store);
+  void recordAudit('enquiry.updated', 'enquiry', target.id, `Updated ${target.studentName} (${target.status})`);
   res.json({ enquiry: target });
 });
 
-app.delete('/api/admin/enquiries/:id', requireAdmin, (req, res) => {
+app.delete('/api/admin/enquiries/:id', requireAdmin, async (req, res) => {
+  if (supabase) {
+    try {
+      const { error } = await supabase.from('enquiries').delete().eq('id', req.params.id);
+      if (!error) {
+        void recordAudit('enquiry.deleted', 'enquiry', String(req.params.id), 'Deleted enquiry record');
+        res.json({ ok: true });
+        return;
+      }
+    } catch {
+      // Fallback to local
+    }
+  }
+
   const before = store.enquiries.length;
   store.enquiries = store.enquiries.filter((e) => e.id !== req.params.id);
   if (store.enquiries.length === before) {
@@ -380,18 +692,44 @@ app.delete('/api/admin/enquiries/:id', requireAdmin, (req, res) => {
     return;
   }
   saveStore(store);
+  void recordAudit('enquiry.deleted', 'enquiry', String(req.params.id), 'Deleted enquiry record');
   res.json({ ok: true });
 });
 
 // Admin Courses CRUD
-app.post('/api/admin/courses', requireAdmin, (req, res) => {
+app.post('/api/admin/courses', requireAdmin, async (req, res) => {
   const parsed = courseCreateSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Check course details and try again.' });
     return;
   }
-  const slug =
-    parsed.data.program === 'NEET' ? 'neet' : parsed.data.program === 'JEE' ? 'jee' : 'foundation';
+  const slug = parsed.data.program === 'NEET' ? 'neet' : 'jee';
+
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('courses')
+        .insert({
+          slug: `${slug}-${crypto.randomUUID().slice(0, 6)}`,
+          name: parsed.data.name,
+          program: parsed.data.program,
+          target_class: parsed.data.targetClass,
+          duration: parsed.data.duration,
+          subjects: parsed.data.subjects,
+          description: parsed.data.description,
+          is_published: parsed.data.isPublished,
+        })
+        .select('*')
+        .single();
+      if (!error && data) {
+        res.status(201).json({ course: mapDbCourse(data) });
+        return;
+      }
+    } catch {
+      // Fallback
+    }
+  }
+
   const course: Course = {
     id: `crs-${crypto.randomUUID().slice(0, 8)}`,
     slug,
@@ -417,7 +755,24 @@ app.post('/api/admin/courses', requireAdmin, (req, res) => {
   res.status(201).json({ course });
 });
 
-app.patch('/api/admin/courses/:id', requireAdmin, (req, res) => {
+app.patch('/api/admin/courses/:id', requireAdmin, async (req, res) => {
+  if (supabase && typeof req.body?.isPublished === 'boolean') {
+    try {
+      const { data, error } = await supabase
+        .from('courses')
+        .update({ is_published: req.body.isPublished, updated_at: new Date().toISOString() })
+        .eq('id', req.params.id)
+        .select('*')
+        .single();
+      if (!error && data) {
+        res.json({ course: mapDbCourse(data) });
+        return;
+      }
+    } catch {
+      // Fallback
+    }
+  }
+
   const target = store.courses.find((c) => c.id === req.params.id);
   if (!target) {
     res.status(404).json({ error: 'Course not found.' });
@@ -429,12 +784,36 @@ app.patch('/api/admin/courses/:id', requireAdmin, (req, res) => {
 });
 
 // Admin Faculty CRUD
-app.post('/api/admin/faculty', requireAdmin, (req, res) => {
+app.post('/api/admin/faculty', requireAdmin, async (req, res) => {
   const parsed = facultyCreateSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Check faculty details and try again.' });
     return;
   }
+
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('faculty')
+        .insert({
+          display_name: parsed.data.displayName,
+          subject: parsed.data.subject,
+          qualification: parsed.data.qualification,
+          experience_text: parsed.data.experienceText,
+          bio: parsed.data.bio,
+          is_published: parsed.data.isPublished,
+        })
+        .select('*')
+        .single();
+      if (!error && data) {
+        res.status(201).json({ faculty: mapDbFaculty(data) });
+        return;
+      }
+    } catch {
+      // Fallback
+    }
+  }
+
   const parts = parsed.data.displayName.split(/\s+/).filter(Boolean);
   const initials = parts
     .slice(0, 2)
@@ -458,7 +837,24 @@ app.post('/api/admin/faculty', requireAdmin, (req, res) => {
   res.status(201).json({ faculty: member });
 });
 
-app.patch('/api/admin/faculty/:id', requireAdmin, (req, res) => {
+app.patch('/api/admin/faculty/:id', requireAdmin, async (req, res) => {
+  if (supabase && typeof req.body?.isPublished === 'boolean') {
+    try {
+      const { data, error } = await supabase
+        .from('faculty')
+        .update({ is_published: req.body.isPublished })
+        .eq('id', req.params.id)
+        .select('*')
+        .single();
+      if (!error && data) {
+        res.json({ faculty: mapDbFaculty(data) });
+        return;
+      }
+    } catch {
+      // Fallback
+    }
+  }
+
   const target = store.faculty.find((f) => f.id === req.params.id);
   if (!target) {
     res.status(404).json({ error: 'Faculty profile not found.' });
@@ -470,7 +866,7 @@ app.patch('/api/admin/faculty/:id', requireAdmin, (req, res) => {
 });
 
 // Admin Results CRUD (strict permission_confirmed enforcement)
-app.post('/api/admin/results', requireAdmin, (req, res) => {
+app.post('/api/admin/results', requireAdmin, async (req, res) => {
   const parsed = resultCreateSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -478,6 +874,31 @@ app.post('/api/admin/results', requireAdmin, (req, res) => {
     });
     return;
   }
+
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('public_results')
+        .insert({
+          student_display_name: parsed.data.studentDisplayName,
+          program: parsed.data.program,
+          exam_year: parsed.data.examYear,
+          achievement: parsed.data.achievement,
+          rank_or_score: parsed.data.rankOrScore,
+          permission_confirmed: parsed.data.permissionConfirmed,
+          is_published: parsed.data.isPublished,
+        })
+        .select('*')
+        .single();
+      if (!error && data) {
+        res.status(201).json({ result: mapDbResult(data) });
+        return;
+      }
+    } catch {
+      // Fallback
+    }
+  }
+
   const result: PublicResult = {
     id: `res-${crypto.randomUUID().slice(0, 8)}`,
     studentDisplayName: parsed.data.studentDisplayName,
@@ -495,7 +916,36 @@ app.post('/api/admin/results', requireAdmin, (req, res) => {
   res.status(201).json({ result });
 });
 
-app.patch('/api/admin/results/:id', requireAdmin, (req, res) => {
+app.patch('/api/admin/results/:id', requireAdmin, async (req, res) => {
+  if (supabase) {
+    try {
+      const patch: Record<string, unknown> = {};
+      if (typeof req.body?.permissionConfirmed === 'boolean') {
+        patch.permission_confirmed = req.body.permissionConfirmed;
+      }
+      if (typeof req.body?.isPublished === 'boolean') {
+        patch.is_published = req.body.isPublished;
+      }
+      const { data, error } = await supabase
+        .from('public_results')
+        .update(patch)
+        .eq('id', req.params.id)
+        .select('*')
+        .single();
+      if (!error && data) {
+        void recordAudit('result.updated', 'public_result', String(req.params.id), 'Updated published state');
+        res.json({ result: mapDbResult(data) });
+        return;
+      }
+      if (error && error.message?.toLowerCase().includes('publish_requires_permission')) {
+        res.status(400).json({ error: 'Confirm student/guardian permission before publishing.' });
+        return;
+      }
+    } catch {
+      // Fallback
+    }
+  }
+
   const target = store.results.find((r) => r.id === req.params.id);
   if (!target) {
     res.status(404).json({ error: 'Result entry not found.' });
@@ -516,12 +966,35 @@ app.patch('/api/admin/results/:id', requireAdmin, (req, res) => {
 });
 
 // Admin Notices CRUD
-app.post('/api/admin/notices', requireAdmin, (req, res) => {
+app.post('/api/admin/notices', requireAdmin, async (req, res) => {
   const parsed = noticeCreateSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Check notice title and body.' });
     return;
   }
+
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('notices')
+        .insert({
+          title: parsed.data.title,
+          body: parsed.data.body,
+          audience: parsed.data.audience,
+          published_at: new Date().toISOString(),
+          is_published: parsed.data.isPublished,
+        })
+        .select('*')
+        .single();
+      if (!error && data) {
+        res.status(201).json({ notice: mapDbNotice(data) });
+        return;
+      }
+    } catch {
+      // Fallback
+    }
+  }
+
   const notice: Notice = {
     id: `not-${crypto.randomUUID().slice(0, 8)}`,
     title: parsed.data.title,
@@ -535,7 +1008,24 @@ app.post('/api/admin/notices', requireAdmin, (req, res) => {
   res.status(201).json({ notice });
 });
 
-app.patch('/api/admin/notices/:id', requireAdmin, (req, res) => {
+app.patch('/api/admin/notices/:id', requireAdmin, async (req, res) => {
+  if (supabase && typeof req.body?.isPublished === 'boolean') {
+    try {
+      const { data, error } = await supabase
+        .from('notices')
+        .update({ is_published: req.body.isPublished })
+        .eq('id', req.params.id)
+        .select('*')
+        .single();
+      if (!error && data) {
+        res.json({ notice: mapDbNotice(data) });
+        return;
+      }
+    } catch {
+      // Fallback
+    }
+  }
+
   const target = store.notices.find((n) => n.id === req.params.id);
   if (!target) {
     res.status(404).json({ error: 'Notice not found.' });
@@ -546,169 +1036,19 @@ app.patch('/api/admin/notices/:id', requireAdmin, (req, res) => {
   res.json({ notice: target });
 });
 
-// Admin Student Account Provisioning + Attendance + Test Scores
-app.post('/api/admin/students', requireAdmin, (req, res) => {
-  const parsed = studentCreateSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({
-      error: parsed.error.issues[0]?.message || 'Check student account fields.',
-    });
-    return;
-  }
-  const duplicate = store.students.find(
-    (s) => s.student.admissionNumber === parsed.data.admissionNumber,
-  );
-  if (duplicate) {
-    res.status(409).json({ error: 'That admission number is already registered.' });
-    return;
-  }
-
-  const student: StudentRecord = {
-    id: `stu-${crypto.randomUUID().slice(0, 8)}`,
-    admissionNumber: parsed.data.admissionNumber,
-    fullName: parsed.data.fullName,
-    phone: parsed.data.phone,
-    program: parsed.data.program,
-    batchName: parsed.data.batchName,
-    currentClass: parsed.data.currentClass,
-    guardianName: parsed.data.guardianName,
-    enrollmentStatus: 'active',
-    preferredCallbackTime: 'Evening (4 PM – 7 PM)',
-    createdAt: new Date().toISOString(),
-  };
-
-  store.students.unshift({
-    student,
-    passwordHash: hashPassword(parsed.data.password),
-  });
-  saveStore(store);
-  res.status(201).json({ student });
-});
-
-app.post('/api/admin/attendance', requireAdmin, (req, res) => {
-  const parsed = attendanceCreateSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: 'Check attendance fields.' });
-    return;
-  }
-  const studentExists = store.students.some((s) => s.student.id === parsed.data.studentId);
-  if (!studentExists) {
-    res.status(404).json({ error: 'Student not found.' });
-    return;
-  }
-  const record: AttendanceRecord = {
-    id: `att-${crypto.randomUUID().slice(0, 8)}`,
-    studentId: parsed.data.studentId,
-    classDate: parsed.data.classDate,
-    subject: parsed.data.subject,
-    status: parsed.data.status,
-  };
-  store.attendance.unshift(record);
-  saveStore(store);
-  res.status(201).json({ record });
-});
-
-app.post('/api/admin/test-scores', requireAdmin, (req, res) => {
-  const parsed = testScoreCreateSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: 'Check test result fields.' });
-    return;
-  }
-  const studentExists = store.students.some((s) => s.student.id === parsed.data.studentId);
-  if (!studentExists) {
-    res.status(404).json({ error: 'Student not found.' });
-    return;
-  }
-  const score: TestScore = {
-    id: `tst-${crypto.randomUUID().slice(0, 8)}`,
-    studentId: parsed.data.studentId,
-    title: parsed.data.title,
-    testDate: parsed.data.testDate,
-    marksObtained: parsed.data.marksObtained,
-    maximumMarks: parsed.data.maximumMarks,
-    breakdown: {},
-    remarks: parsed.data.remarks,
-  };
-  store.testResults.unshift(score);
-  saveStore(store);
-  res.status(201).json({ score });
-});
-
-// Student Read-Only Illustrative Preview (no private student data exposed)
-app.get('/api/student/demo', (_req, res) => {
-  res.json({
-    isDemo: true,
-    student: DEMO_STUDENT,
-    attendance: DEMO_ATTENDANCE,
-    testResults: DEMO_TEST_RESULTS,
-    assignments: DEMO_ASSIGNMENTS,
-    notices: store.notices.filter((n) => n.isPublished && (n.audience === 'all' || n.audience === 'students')),
-  });
-});
-
-// Student Login (verified with scrypt)
-app.post('/api/student/auth/login', rateLimit(15, 60_000), (req, res) => {
-  const admissionNumber =
-    typeof req.body?.admissionNumber === 'string'
-      ? req.body.admissionNumber.trim().toUpperCase()
-      : '';
-  const password = typeof req.body?.password === 'string' ? req.body.password : '';
-  if (!admissionNumber || !password) {
-    res.status(400).json({ error: 'Enter your admission number and password.' });
-    return;
-  }
-  const account = store.students.find((s) => s.student.admissionNumber === admissionNumber);
-  if (!account || !verifyPassword(password, account.passwordHash)) {
-    res.status(401).json({ error: 'Invalid admission number or password.' });
-    return;
-  }
-  const token = signToken({ sub: account.student.id, role: 'student', exp: Date.now() + TOKEN_TTL_MS });
-  res.json({ token, role: 'student' });
-});
-
-// Protected Student Portal (strictly scoped to authenticated studentId)
-app.get('/api/student/me', requireStudent, (req, res) => {
-  const studentId = (req as Request & { studentId: string }).studentId;
-  const account = store.students.find((s) => s.student.id === studentId);
-  if (!account) {
-    res.status(404).json({ error: 'Student profile not found.' });
-    return;
-  }
-  res.json({
-    isDemo: false,
-    student: account.student,
-    attendance: store.attendance.filter((a) => a.studentId === studentId),
-    testResults: store.testResults.filter((t) => t.studentId === studentId),
-    assignments: store.assignments.filter((a) => a.program === account.student.program),
-    notices: store.notices.filter((n) => n.isPublished && (n.audience === 'all' || n.audience === 'students')),
-  });
-});
-
-app.patch('/api/student/me', requireStudent, (req, res) => {
-  const studentId = (req as Request & { studentId: string }).studentId;
-  const parsed = studentProfileUpdateSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Check profile inputs.' });
-    return;
-  }
-  const account = store.students.find((s) => s.student.id === studentId);
-  if (!account) {
-    res.status(404).json({ error: 'Student profile not found.' });
-    return;
-  }
-  account.student.phone = parsed.data.phone;
-  account.student.preferredCallbackTime = parsed.data.preferredCallbackTime;
-  saveStore(store);
-  res.json({ student: account.student });
-});
-
-// Mount Vite in dev or serve dist in production
 async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
 
   if (!isProd) {
+    const disableHmr =
+      process.env.DISABLE_HMR === 'true' ||
+      Boolean(process.env.K_SERVICE) ||
+      Boolean(process.env.APP_URL?.includes('.run.app'));
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: disableHmr ? false : undefined,
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -720,8 +1060,14 @@ async function startServer() {
     });
   }
 
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`SAHAR INSTITUTE server listening on http://localhost:${PORT}`);
+    console.log(
+      `SAHAR INSTITUTE server listening on http://localhost:${PORT} (storage: ${supabase ? 'supabase-ready' : 'local-json'})`,
+    );
   });
 }
 

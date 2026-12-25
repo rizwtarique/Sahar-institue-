@@ -1,6 +1,6 @@
 # SAHAR INSTITUTE
 
-**Modern offline JEE & NEET coaching institute platform, admission enquiry pipeline, student portal, and admin dashboard — built for Batla House, Okhla, Delhi.**
+**Modern offline JEE & NEET coaching institute platform, admission enquiry pipeline, and admin dashboard — built for Batla House, Okhla, Delhi.**
 
 [![React](https://img.shields.io/badge/React-19-5420B8?style=flat-square&logo=react&logoColor=white)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
@@ -13,15 +13,14 @@
 
 ## Overview
 
-**SAHAR INSTITUTE** combines a high-conversion public marketing website inspired by leading Indian coaching institutions with a working admissions pipeline, a private student workspace, and a role-protected admin console.
+**SAHAR INSTITUTE** combines a high-conversion public marketing website inspired by leading Indian coaching institutions with a working admissions pipeline, Supabase-ready PostgreSQL backend, and a role-protected admin console.
 
 | Layer | Purpose |
 | --- | --- |
 | **Public Website** | Bold purple-and-white editorial showcase for IIT-JEE, NEET-UG, and Foundation offline classroom programs in Batla House, Okhla, Delhi. |
-| **Enquiry Pipeline** | Client + server Zod validation, Indian mobile number formatting, honeypot spam trap, IP rate limiting, and optional WhatsApp click-to-chat handoff. |
-| **Student Portal** | Private workspace for enrolled students to inspect their attendance log, test results, DPPs/assignments, notices, and profile preferences — plus a read-only illustrative preview mode. |
-| **Admin Dashboard** | First-run password claim (`scrypt` hashed), enquiry CRM with search/status filters/internal notes/formula-safe CSV export, student account provisioning, course & faculty publishing, notices, and permission-gated result publishing. |
-| **Production Database Ready** | Includes a complete PostgreSQL + Row Level Security (RLS) migration in `supabase/migrations/0001_initial_schema.sql` for upgrading from the built-in local JSON store to Supabase. |
+| **Enquiry Pipeline** | Client + server Zod validation, Indian mobile number formatting, honeypot spam trap, IP rate limiting, and WhatsApp click-to-chat handoff. |
+| **Admin Dashboard** | First-run password claim (`scrypt` hashed), enquiry CRM with search/status filters/internal notes/formula-safe CSV export, course & faculty publishing, notices, and permission-gated result publishing. |
+| **Supabase Ready** | Server-side Supabase client (`SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`) syncs enquiries, courses, faculty, results, and notices directly with `supabase/migrations/0001_initial_schema.sql`, with an automatic local JSON fallback for instant development. |
 
 ---
 
@@ -30,16 +29,14 @@
 ```mermaid
 flowchart TD
     V[Public Visitor] --> UI[React + Vite + Tailwind v4 SPA]
-    S[Enrolled Student] --> UI
     A[Institute Admin] --> UI
 
     UI --> API[Express REST API /api/*]
     API --> VAL[Shared Zod Validation]
     API --> AUTH[scrypt Hashing + HMAC Bearer Sessions]
-    API --> STORE[(Atomic Local JSON Store)]
-
-    API -.->|Production Upgrade| SUPA[(Supabase Postgres + RLS)]
-    UI -.->|Optional Click-to-Chat| WA[WhatsApp]
+    API --> SUPA[(Supabase Postgres + RLS)]
+    API -.->|Dev Fallback| STORE[(Atomic Local JSON Store)]
+    UI -.->|Click-to-Chat| WA[WhatsApp]
 ```
 
 ---
@@ -56,14 +53,14 @@ flowchart TD
 | `/admissions` | 4-step enrollment flow, validated enquiry form, and FAQs. |
 | `/gallery` | Campus visual showcase with interactive lightbox viewer. |
 | `/about` | Offline classroom philosophy and teaching pillars. |
-| `/contact` | Environment-configured campus phone, email, WhatsApp handoff, office hours, and enquiry form. |
-| `/portals` | Unified gateway to the Student Portal and Admin Dashboard. |
+| `/contact` | Direct campus phone, email, WhatsApp handoff, office hours, and enquiry form. |
 
-### Protected Portals
+### Protected Admin Console
 | Route | Capabilities |
 | --- | --- |
-| `/student/login` & `/student/dashboard` | `scrypt`-verified login using Admission Number + password, **read-only illustrative preview mode**, Overview KPI cards, Score progression bars, filterable Attendance log, Test results breakdown, Assignments/DPPs, Notices, and own-profile preference edits. |
-| `/admin/login` & `/admin/dashboard` | One-time first-run admin password setup (or `ADMIN_PASSCODE` env override), Overview funnel metrics, Enquiries CRM (search, status filter, status updates, internal notes, delete, CSV export), Student account provisioning, Courses, Faculty, Permission-gated Results, and Notices management. |
+| `/admin/login` & `/admin/dashboard` | One-time first-run admin password setup (or `ADMIN_PASSCODE` env override), Overview funnel metrics with Supabase sync status, Enquiries CRM (search, status filter, status updates, internal notes, delete, CSV export), Courses, Faculty, Permission-gated Results, and Notices management. |
+
+> **Note:** The Student Portal is intentionally deferred for a future release so launch focuses on public admissions, direct parent-faculty updates, and the Admin Console.
 
 ---
 
@@ -80,9 +77,8 @@ Built around crisp whitespace, disciplined typography, and a bold violet identit
 
 ## Security & Privacy Highlights
 
-- **No hardcoded secrets or default passwords:** All secrets live in server-side environment variables. On first run with `ADMIN_PASSCODE` unset, `/admin/login` renders a one-time password claim screen that hashes the chosen password with `crypto.scryptSync` and locks permanently.
+- **No hardcoded secrets or default passwords:** All secrets (including `SUPABASE_SERVICE_ROLE_KEY` and `ADMIN_PASSCODE`) live strictly in server-side environment variables. On first run with `ADMIN_PASSCODE` unset, `/admin/login` renders a one-time password claim screen that hashes the chosen password with `crypto.scryptSync` and locks permanently.
 - **In-memory session tokens:** Bearer tokens are HMAC-SHA256 signed with constant-time verification and kept strictly in React memory (never persisted in `localStorage` or `sessionStorage`).
-- **Student record isolation:** Authenticated `/api/student/me` queries strictly scope attendance, test scores, and profile updates to the signed-in `studentId`.
 - **Enquiry spam protection:** Server-side `zod` validation, hidden honeypot trap, and per-IP sliding-window rate limiting on `POST /api/enquiries`.
 - **Permission-gated results:** Both the Express API and the Supabase PostgreSQL migration enforce `permission_confirmed = true` before a result can be published.
 - **Formula-safe CSV export:** Admin CSV exports neutralize spreadsheet formula prefixes (`=`, `+`, `-`, `@`).
@@ -95,7 +91,7 @@ Built around crisp whitespace, disciplined typography, and a bold violet identit
 Before going live with students and parents, replace all clearly labeled **sample / draft** seed items with verified institute information:
 
 - [ ] Official street address & Google Maps listing in Batla House, Okhla, Delhi
-- [ ] Official phone number (`VITE_INSTITUTE_PHONE`), WhatsApp (`VITE_WHATSAPP_NUMBER`), and email (`VITE_INSTITUTE_EMAIL`)
+- [x] Official phone/WhatsApp (`+91 7990097502`) and admissions email (`rizwtarique4@gmail.com`) configured
 - [ ] Verified JEE, NEET, and Foundation batch schedules and start dates
 - [ ] Approved faculty display names, qualifications, experience, and portraits
 - [ ] Verified student ranks/scores with written student/guardian permission
@@ -151,12 +147,13 @@ Copy `.env.example` to `.env` (never commit `.env` or secrets to GitHub):
 | --- | --- | --- |
 | `APP_URL` | Server | Public URL of the deployed site |
 | `ADMIN_PASSCODE` | Server | Optional override password for `/admin/login` (if unset, first-run claim UI runs once) |
-| `VITE_INSTITUTE_PHONE` | Client | Verified public phone number displayed on Contact page |
-| `VITE_WHATSAPP_NUMBER` | Client | Verified WhatsApp number with country code (digits only, e.g. `9198XXXXXXXX`) |
-| `VITE_INSTITUTE_EMAIL` | Client | Verified public admissions email |
-| `VITE_SUPABASE_URL` | Client | Optional Supabase project URL when connecting Postgres |
-| `VITE_SUPABASE_ANON_KEY` | Client | Optional Supabase public anon key |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server | Optional Supabase service-role key (server-side only!) |
+| `SUPABASE_URL` | Server | Supabase project URL (`https://<project-ref>.supabase.co`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server | Supabase service-role key (**server-side only — never expose with `VITE_`!**) |
+| `VITE_SUPABASE_URL` | Client | Optional public Supabase URL override |
+| `VITE_SUPABASE_ANON_KEY` | Client | Optional public Supabase anon key |
+| `VITE_INSTITUTE_PHONE` | Client | Optional override for public phone number (`+91 7990097502` default) |
+| `VITE_WHATSAPP_NUMBER` | Client | Optional override for WhatsApp number with country code (`917990097502` default) |
+| `VITE_INSTITUTE_EMAIL` | Client | Optional override for public admissions email (`rizwtarique4@gmail.com` default) |
 
 ---
 
@@ -181,8 +178,8 @@ git push -u origin main
 4. Add your `VITE_*` environment variables under **Project Settings → Environment Variables**.
 5. Click **Deploy**.
 
-> **Note on Persistent Data on Vercel:**
-> Static Vite deployments on Vercel serve the complete public site immediately. For live cloud-persisted admission enquiries, student accounts, and admin management on serverless Vercel deployments, connect **Supabase** by applying `supabase/migrations/0001_initial_schema.sql` in the Supabase SQL Editor (or deploy `server.ts` on a persistent Node host such as Cloud Run / Railway / Render).
+> **Connecting Supabase:**
+> Run `supabase/migrations/0001_initial_schema.sql` inside your Supabase project's **SQL Editor**, then configure `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` as server-side environment variables (never commit real keys to GitHub). When running `server.ts` on a persistent Node host (e.g. Cloud Run / Railway / Render), enquiries, courses, faculty, results, and notices automatically persist in Supabase.
 
 ---
 
@@ -216,10 +213,21 @@ sahar-institute/
         ├── CoursesPage.tsx
         ├── FacultyPage.tsx
         ├── ResultsPage.tsx
-        ├── SecondaryPages.tsx        # About, Admissions, Gallery, Contact, Portals Hub
-        ├── StudentPortalPage.tsx
+        ├── SecondaryPages.tsx        # About, Admissions, Gallery, Contact
         └── AdminDashboardPage.tsx
 ```
+
+---
+
+## Documentation
+- [ARCHITECTURE.md](./ARCHITECTURE.md) — Actual system architecture & data flow
+- [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) — Supabase PostgreSQL schema & RLS matrix
+- [API_DOCUMENTATION.md](./API_DOCUMENTATION.md) — Public & admin REST endpoints
+- [SECURITY.md](./SECURITY.md) — Security safeguards & operational checklist
+- [DEPLOYMENT.md](./DEPLOYMENT.md) — Vercel serverless & persistent Node deployment guides
+- [ENVIRONMENT_SETUP.md](./ENVIRONMENT_SETUP.md) — Safe environment configuration
+- [TESTING.md](./TESTING.md) — Automated & browser checks
+- [DEVELOPMENT_ROADMAP.md](./DEVELOPMENT_ROADMAP.md) — Completed items & upcoming milestones
 
 ---
 

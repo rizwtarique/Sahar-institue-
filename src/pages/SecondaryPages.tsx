@@ -2,13 +2,14 @@ import { useState } from 'react';
 import {
   ArrowRight,
   Clock,
+  ExternalLink,
   GraduationCap,
-  Lock,
   Mail,
   MapPin,
   MessageCircle,
   Phone,
   X,
+  Youtube,
 } from 'lucide-react';
 import { AdmissionEnquiryForm } from '../components/forms/AdmissionEnquiryForm';
 import { RevealSection, SafeImage, SectionHeading } from '../components/ui/Primitives';
@@ -25,7 +26,7 @@ export function AboutPage({ onNavigate }: { onNavigate: (path: string) => void }
           <SectionHeading
             kicker="About SAHAR INSTITUTE"
             title="Consistent classroom coaching, without shortcuts"
-            description="Located in Batla House, Okhla, Delhi, Sahar Institute focuses on structured offline preparation for IIT-JEE, NEET-UG, and Foundation students."
+            description="Located in Batla House, Okhla, Delhi, Sahar Institute focuses on structured offline preparation for IIT-JEE and NEET-UG students (Classes 11, 12 & Droppers)."
           />
         </div>
       </section>
@@ -87,14 +88,14 @@ export function AdmissionsPage() {
           <SectionHeading
             kicker="Admissions"
             title="Four straightforward steps to enroll"
-            description="Submit an enquiry online to schedule a campus visit or counselling callback for JEE, NEET, or Foundation batches."
+            description="Submit an enquiry online to schedule a campus visit or counselling callback for JEE and NEET batches (Classes 11, 12 & Droppers)."
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mt-6">
             {[
               ['01', 'Submit Enquiry', 'Share student name, mobile number, target exam, and current class.'],
               ['02', 'Counselling Call', 'Our admissions team confirms schedule, fees, and batch availability.'],
               ['03', 'Campus Visit', 'Meet faculty, inspect classrooms, and complete optional diagnostic review.'],
-              ['04', 'Confirm Batch', 'Receive your batch assignment and Student Portal login details.'],
+              ['04', 'Confirm Batch', 'Receive your batch assignment, timetable, and classroom study materials.'],
             ].map(([step, title, desc]) => (
               <div key={step} className="rounded-xl border border-[#E8E3EF] bg-white p-5">
                 <span className="font-mono text-xs font-medium text-[#5420B8] tabular-nums">{step}</span>
@@ -140,27 +141,15 @@ interface GalleryItem {
 const GALLERY_ITEMS: GalleryItem[] = [
   {
     id: 'gal-1',
-    title: 'Main Lecture Hall (Representative Visual)',
-    caption: 'Bright daylight-lit offline classroom design built for focused seating and board visibility.',
+    title: 'Offline Lecture Environment',
+    caption: 'Bright daylight-lit classroom layout designed for focused seating and clear board visibility.',
     imageUrl: HERO_MEDIA.classroomWide,
   },
   {
     id: 'gal-2',
-    title: 'Academic Study Focus (Representative Visual)',
-    caption: 'Editorial student visual representing our JEE and NEET preparation programs.',
+    title: 'Focused Academic Preparation',
+    caption: 'Structured daily routine balancing classroom concepts, practice sheets, and timed mock exams.',
     imageUrl: HERO_MEDIA.studentPortrait,
-  },
-  {
-    id: 'gal-3',
-    title: 'Doubt-Resolution Desk (Photo Slot Ready)',
-    caption: 'Replace this frame with verified photography of your campus doubt counter before launch.',
-    accent: 'from-[#F7F3FF] via-[#EDE5FF] to-[#DFD3FF]',
-  },
-  {
-    id: 'gal-4',
-    title: 'Reception & Counselling Room (Photo Slot Ready)',
-    caption: 'Upload approved campus exterior and entrance photographs in production.',
-    accent: 'from-[#FAF8FE] via-[#EDE5FF] to-[#E5DBFF]',
   },
 ];
 
@@ -174,7 +163,7 @@ export function GalleryPage({ onNavigate }: { onNavigate: (path: string) => void
           <SectionHeading
             kicker="Campus Gallery"
             title="Inside the learning environment"
-            description="Representative visuals are shown here until official Batla House campus photography is approved and uploaded."
+            description="A look at our distraction-free offline study environment designed for JEE and NEET batches (Classes 11, 12 & Droppers) in Batla House, Okhla."
           />
         </div>
       </section>
@@ -280,7 +269,7 @@ export function ContactPage() {
           <SectionHeading
             kicker="Contact Us"
             title="Visit or reach the Batla House campus"
-            description="Official phone, WhatsApp, email, and verified map embeds are configured via environment variables before launch."
+            description="Call, email, or message our admissions desk directly on WhatsApp to confirm batch schedules and visit timings."
           />
         </div>
       </section>
@@ -306,40 +295,80 @@ export function ContactPage() {
               <div className="flex items-start gap-3">
                 <Phone className="h-5 w-5 text-[#5420B8] shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
-                  <h2 className="font-display text-sm font-bold text-[#171321]">Phone</h2>
-                  <p className="mt-1 text-sm text-[#6B6675] font-mono tabular-nums">
-                    {INSTITUTE_CONFIG.phone || 'Set VITE_INSTITUTE_PHONE before launch'}
-                  </p>
+                  <h2 className="font-display text-sm font-bold text-[#171321]">Office Telephone</h2>
+                  <a
+                    href={`tel:${INSTITUTE_CONFIG.officePhone.replace(/[^0-9+]/g, '')}`}
+                    className="mt-1 inline-block text-sm font-medium text-[#171321] hover:text-[#5420B8] font-mono tabular-nums"
+                  >
+                    {INSTITUTE_CONFIG.officePhone}
+                  </a>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <Phone className="h-5 w-5 text-[#5420B8] shrink-0 mt-0.5" aria-hidden="true" />
+                <div>
+                  <h2 className="font-display text-sm font-bold text-[#171321]">Mobile &amp; WhatsApp</h2>
+                  <a
+                    href={`tel:${INSTITUTE_CONFIG.phone.replace(/\s+/g, '')}`}
+                    className="mt-1 inline-block text-sm font-medium text-[#171321] hover:text-[#5420B8] font-mono tabular-nums"
+                  >
+                    {INSTITUTE_CONFIG.phone}
+                  </a>
                 </div>
               </div>
               <div className="flex items-start gap-3">
                 <Mail className="h-5 w-5 text-[#5420B8] shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
                   <h2 className="font-display text-sm font-bold text-[#171321]">Email</h2>
-                  <p className="mt-1 text-sm text-[#6B6675]">
-                    {INSTITUTE_CONFIG.email || 'Set VITE_INSTITUTE_EMAIL before launch'}
-                  </p>
+                  <a
+                    href={`mailto:${INSTITUTE_CONFIG.email}`}
+                    className="mt-1 inline-block text-sm font-medium text-[#171321] hover:text-[#5420B8] break-all"
+                  >
+                    {INSTITUTE_CONFIG.email}
+                  </a>
                 </div>
               </div>
 
-              {waUrl && (
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                {waUrl && (
+                  <a
+                    href={waUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#15803D] text-white text-sm font-semibold hover:opacity-95 transition-opacity"
+                  >
+                    <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                    <span>Chat on WhatsApp</span>
+                  </a>
+                )}
                 <a
-                  href={waUrl}
+                  href={INSTITUTE_CONFIG.youtubeUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#15803D] text-white text-sm font-semibold hover:opacity-95 transition-opacity"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#E8E3EF] bg-white text-sm font-semibold text-[#171321] hover:bg-[#F7F3FF] transition-colors"
                 >
-                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                  <span>Chat on WhatsApp</span>
+                  <Youtube className="h-4 w-4 text-[#DC2626]" aria-hidden="true" />
+                  <span>YouTube</span>
                 </a>
-              )}
+              </div>
             </div>
 
-            <div className="rounded-2xl border border-[#E8E3EF] bg-white p-6">
-              <p className="font-display text-sm font-bold text-[#171321]">Map Location Placeholder</p>
-              <p className="mt-1.5 text-xs text-[#6B6675] leading-relaxed">
-                Embed the verified Google Maps URL for Batla House, Okhla, Delhi once the exact street address and listing are confirmed.
-              </p>
+            <div className="rounded-2xl border border-[#E8E3EF] bg-white p-6 flex items-center justify-between gap-4">
+              <div>
+                <p className="font-display text-sm font-bold text-[#171321]">Visit Batla House Campus</p>
+                <p className="mt-1 text-xs text-[#6B6675]">
+                  Open exact pin directions on Google Maps (interactive map shown below).
+                </p>
+              </div>
+              <a
+                href={INSTITUTE_CONFIG.mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#5420B8] hover:bg-[#F7F3FF] whitespace-nowrap shrink-0"
+              >
+                <span>Directions</span>
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
             </div>
           </div>
 
@@ -349,71 +378,6 @@ export function ContactPage() {
               heading="Send a message to admissions"
               subheading="Leave your number and preferred callback window. Our desk responds directly without automated spam."
             />
-          </div>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-/* ---------------- PORTALS HUB PAGE ---------------- */
-export function PortalsHubPage({ onNavigate }: { onNavigate: (path: string) => void }) {
-  return (
-    <div className="bg-white">
-      <section className="bg-[#F7F3FF] hero-grid-surface border-b border-[#E8E3EF] py-14 lg:py-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <SectionHeading
-            kicker="Protected Portals"
-            title="Dedicated workspaces for students and staff"
-            description="Role-separated dashboards keep student academic records private and give administrators full control over enquiries and published content."
-          />
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-            <div className="rounded-2xl border border-[#E8E3EF] bg-white p-7 sm:p-8 flex flex-col justify-between">
-              <div>
-                <GraduationCap className="h-8 w-8 text-[#5420B8]" aria-hidden="true" />
-                <h2 className="mt-4 font-display text-2xl font-bold text-[#171321]">
-                  Student Portal
-                </h2>
-                <p className="mt-2 text-sm text-[#6B6675] leading-relaxed">
-                  Check your own attendance log, part-test marks, pending DPPs/assignments, notices,
-                  and approved profile preferences. Includes an optional read-only preview mode.
-                </p>
-              </div>
-              <div className="mt-7">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/student/login')}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#5420B8] text-white text-sm font-semibold hover:bg-[#6D28D9] transition-colors cursor-pointer"
-                >
-                  <span>Open Student Portal</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-[#E8E3EF] bg-[#171321] text-white p-7 sm:p-8 flex flex-col justify-between">
-              <div>
-                <Lock className="h-8 w-8 text-[#C4B5FD]" aria-hidden="true" />
-                <h2 className="mt-4 font-display text-2xl font-bold">
-                  Admin Dashboard
-                </h2>
-                <p className="mt-2 text-sm text-[#D6D0E3] leading-relaxed">
-                  Review and update admission enquiries, export CSV reports, manage courses, faculty,
-                  verified results (with consent check), notices, and enrolled student accounts.
-                </p>
-              </div>
-              <div className="mt-7">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/admin/login')}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#7C3AED] text-white text-sm font-semibold hover:bg-[#6D28D9] transition-colors cursor-pointer"
-                >
-                  <span>Open Admin Login</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
           </div>
         </div>
       </section>

@@ -1,4 +1,4 @@
-export type ProgramType = 'JEE' | 'NEET' | 'FOUNDATION';
+export type ProgramType = 'JEE' | 'NEET';
 export type EnquiryStatus = 'new' | 'contacted' | 'counselling' | 'admitted' | 'closed';
 export type AttendanceStatus = 'present' | 'absent' | 'late';
 export type NoticeAudience = 'all' | 'students' | 'faculty';
@@ -140,11 +140,22 @@ export interface StudentPortalData {
   notices: Notice[];
 }
 
+export interface AuditLogEntry {
+  id: string;
+  actorRole: 'admin' | 'system';
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  summary: string;
+  createdAt: string;
+}
+
 export interface AdminOverviewData {
   enquiries: Enquiry[];
   courses: Course[];
   faculty: FacultyMember[];
   results: PublicResult[];
   notices: Notice[];
-  students: StudentRecord[];
+  auditLogs?: AuditLogEntry[];
+  storageMode?: 'supabase' | 'local';
 }

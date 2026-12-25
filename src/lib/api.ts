@@ -1,6 +1,5 @@
 import type {
   AdminOverviewData,
-  AttendanceRecord,
   Course,
   Enquiry,
   EnquiryStatus,
@@ -9,9 +8,6 @@ import type {
   ProgramType,
   PublicResult,
   PublicSiteData,
-  StudentPortalData,
-  StudentRecord,
-  TestScore,
 } from './types';
 
 async function requestJson<T>(
@@ -85,6 +81,10 @@ export const api = {
 
   getAdminOverview(token: string) {
     return requestJson<AdminOverviewData>('/api/admin/overview', {}, token);
+  },
+
+  getAuditLogs(token: string) {
+    return requestJson<{ auditLogs: import('./types').AuditLogEntry[] }>('/api/admin/audit-logs', {}, token);
   },
 
   updateEnquiry(token: string, id: string, payload: { status?: EnquiryStatus; adminNotes?: string }) {
@@ -204,78 +204,6 @@ export const api = {
     return requestJson<{ notice: Notice }>(
       `/api/admin/notices/${encodeURIComponent(id)}`,
       { method: 'PATCH', body: JSON.stringify({ isPublished }) },
-      token,
-    );
-  },
-
-  createStudent(
-    token: string,
-    payload: {
-      fullName: string;
-      admissionNumber: string;
-      password: string;
-      phone: string;
-      guardianName: string;
-      program: ProgramType;
-      currentClass: string;
-      batchName: string;
-    },
-  ) {
-    return requestJson<{ student: StudentRecord }>(
-      '/api/admin/students',
-      { method: 'POST', body: JSON.stringify(payload) },
-      token,
-    );
-  },
-
-  recordAttendance(
-    token: string,
-    payload: { studentId: string; classDate: string; subject: string; status: 'present' | 'absent' | 'late' },
-  ) {
-    return requestJson<{ record: AttendanceRecord }>(
-      '/api/admin/attendance',
-      { method: 'POST', body: JSON.stringify(payload) },
-      token,
-    );
-  },
-
-  recordTestScore(
-    token: string,
-    payload: {
-      studentId: string;
-      title: string;
-      testDate: string;
-      marksObtained: number;
-      maximumMarks: number;
-      remarks: string;
-    },
-  ) {
-    return requestJson<{ score: TestScore }>(
-      '/api/admin/test-scores',
-      { method: 'POST', body: JSON.stringify(payload) },
-      token,
-    );
-  },
-
-  getStudentDemo() {
-    return requestJson<StudentPortalData>('/api/student/demo');
-  },
-
-  loginStudent(admissionNumber: string, password: string) {
-    return requestJson<{ token: string; role: 'student' }>('/api/student/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ admissionNumber, password }),
-    });
-  },
-
-  getStudentMe(token: string) {
-    return requestJson<StudentPortalData>('/api/student/me', {}, token);
-  },
-
-  updateStudentProfile(token: string, payload: { phone: string; preferredCallbackTime: string }) {
-    return requestJson<{ student: StudentRecord }>(
-      '/api/student/me',
-      { method: 'PATCH', body: JSON.stringify(payload) },
       token,
     );
   },

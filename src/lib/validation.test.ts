@@ -12,6 +12,8 @@ import {
   resultCreateSchema,
   sanitizeCsvCell,
 } from './validation';
+import { getRouteMeta, isKnownRoute, normalizePath } from './routes';
+import { INITIAL_COURSES, INITIAL_ENQUIRIES, INITIAL_FACULTY, INITIAL_RESULTS } from './seedData';
 
 test('enquirySchema accepts valid JEE admission enquiry', () => {
   const parsed = enquirySchema.safeParse({
@@ -87,12 +89,13 @@ test('computeEnquiryStats calculates totals, breakdown, and conversion rate', ()
     { status: 'new', program: 'JEE' },
     { status: 'contacted', program: 'NEET' },
     { status: 'admitted', program: 'JEE' },
-    { status: 'counselling', program: 'FOUNDATION' },
+    { status: 'counselling', program: 'NEET' },
   ]);
   assert.equal(stats.total, 4);
   assert.equal(stats.byStatus.new, 1);
   assert.equal(stats.byStatus.admitted, 1);
   assert.equal(stats.byProgram.JEE, 2);
+  assert.equal(stats.byProgram.NEET, 2);
   assert.equal(stats.conversionRate, 25);
 });
 
@@ -137,5 +140,41 @@ test('isSafeHref and buildWhatsAppUrl block unsafe URL schemes', () => {
     buildWhatsAppUrl('+91 98765-43210', 'Hello Sahar'),
     'https://wa.me/919876543210?text=Hello%20Sahar',
   );
+  assert.equal(
+    buildWhatsAppUrl('9876543210', 'Hi'),
+    'https://wa.me/919876543210?text=Hi',
+  );
   assert.equal(buildWhatsAppUrl('', 'Hello'), '');
 });
+
+test('route table identifies valid routes and flags unknown or removed paths for 404', () => {
+  assert.equal(normalizePath('/courses/jee/'), '/courses/jee');
+  assert.equal(normalizePath('/about?ref=home#top'), '/about');
+  assert.equal(isKnownRoute('/'), true);
+  assert.equal(isKnownRoute('/courses/neet'), true);
+  assert.equal(isKnownRoute('/courses/foundation'), false);
+  assert.equal(isKnownRoute('/contact'), true);
+  assert.equal(isKnownRoute('/this-page-does-not-exist'), false);
+
+  const notFound = getRouteMeta('/this-page-does-not-exist');
+  assert.match(notFound.title, /Not Found/i);
+  assert.equal(notFound.noindex, true);
+
+  const home = getRouteMeta('/');
+  assert.equal(Boolean(home.noindex), false);
+});
+
+test('default seed data has official faculty, JEE/NEET only courses, and no sample results or enquiries', () => {
+  assert.deepEqual(
+    INITIAL_FACULTY.map((f) => f.displayName),
+    ['Anees Ahmad', 'Sanjay Sir', 'Ayubi Sir', 'Asim Sir'],
+  );
+  assert.equal(INITIAL_FACULTY.every((f) => f.isPublished && !f.isSample), true);
+  assert.equal(INITIAL_RESULTS.length, 0);
+  assert.equal(INITIAL_ENQUIRIES.length, 0);
+  assert.equal(
+    INITIAL_COURSES.every((c) => c.isSample !== true && (c.program === 'JEE' || c.program === 'NEET')),
+    true,
+  );
+});
+

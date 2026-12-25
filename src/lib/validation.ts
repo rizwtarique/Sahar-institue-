@@ -21,8 +21,8 @@ export const enquirySchema = z.object({
       (val) => /^(?:\+91|91)?[6-9]\d{9}$/.test(val),
       'Enter a valid 10-digit Indian mobile number.',
     ),
-  program: z.enum(['JEE', 'NEET', 'FOUNDATION'], {
-    error: 'Choose JEE, NEET, or Foundation.',
+  program: z.enum(['JEE', 'NEET'], {
+    error: 'Choose JEE or NEET.',
   }),
   currentClass: z
     .string()
@@ -49,7 +49,7 @@ export const enquiryUpdateSchema = z.object({
 
 export const courseCreateSchema = z.object({
   name: z.string().trim().min(3).max(120),
-  program: z.enum(['JEE', 'NEET', 'FOUNDATION']),
+  program: z.enum(['JEE', 'NEET']),
   targetClass: z.string().trim().min(2).max(60),
   duration: z.string().trim().min(2).max(60),
   weeklyHours: z.string().trim().max(60).optional().default('18 hrs / week'),
@@ -100,7 +100,7 @@ export const studentCreateSchema = z.object({
   password: z.string().min(6, 'Password must be at least 6 characters.').max(120),
   phone: z.string().trim().max(20).optional().default(''),
   guardianName: z.string().trim().max(100).optional().default(''),
-  program: z.enum(['JEE', 'NEET', 'FOUNDATION']),
+  program: z.enum(['JEE', 'NEET']),
   currentClass: z.string().trim().min(1).max(40),
   batchName: z.string().trim().min(2).max(80),
 });
@@ -145,7 +145,7 @@ export function isHoneypotTriggered(websiteValue: string | undefined): boolean {
 export interface EnquiryStats {
   total: number;
   byStatus: Record<EnquiryStatus, number>;
-  byProgram: { JEE: number; NEET: number; FOUNDATION: number };
+  byProgram: { JEE: number; NEET: number };
   conversionRate: number;
 }
 
@@ -157,7 +157,7 @@ export function computeEnquiryStats(enquiries: Pick<Enquiry, 'status' | 'program
     admitted: 0,
     closed: 0,
   };
-  const byProgram = { JEE: 0, NEET: 0, FOUNDATION: 0 };
+  const byProgram = { JEE: 0, NEET: 0 };
 
   for (const item of enquiries) {
     if (item.status in byStatus) byStatus[item.status] += 1;
@@ -232,6 +232,7 @@ export function isSafeHref(url: string): boolean {
 export function buildWhatsAppUrl(rawPhone: string, message: string): string {
   const digits = rawPhone.replace(/\D/g, '');
   if (!digits) return '';
+  const withCountry = digits.length === 10 ? `91${digits}` : digits;
   const encoded = encodeURIComponent(message);
-  return `https://wa.me/${digits}?text=${encoded}`;
+  return `https://wa.me/${withCountry}?text=${encoded}`;
 }

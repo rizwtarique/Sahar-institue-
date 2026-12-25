@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
+  Activity,
   Bell,
   BookOpen,
   Download,
@@ -9,7 +10,6 @@ import {
   Search,
   ShieldCheck,
   Trash2,
-  UserPlus,
   Users,
 } from 'lucide-react';
 import { api } from '../lib/api';
@@ -17,7 +17,7 @@ import { computeEnquiryStats, sanitizeCsvCell } from '../lib/validation';
 import { BrandMark, FilterTabs } from '../components/ui/Primitives';
 import type { AdminOverviewData, Enquiry, EnquiryStatus, ProgramType } from '../lib/types';
 
-type AdminTab = 'overview' | 'enquiries' | 'students' | 'courses' | 'faculty' | 'results' | 'notices';
+type AdminTab = 'overview' | 'enquiries' | 'courses' | 'faculty' | 'results' | 'notices' | 'audit';
 
 interface AdminDashboardPageProps {
   token: string | null;
@@ -65,17 +65,6 @@ export function AdminDashboardPage({
     title: '',
     body: '',
     audience: 'all' as 'all' | 'students' | 'faculty',
-  });
-
-  const [newStudent, setNewStudent] = useState({
-    fullName: '',
-    admissionNumber: '',
-    password: '',
-    phone: '',
-    guardianName: '',
-    program: 'JEE' as ProgramType,
-    currentClass: 'Class 11',
-    batchName: 'JEE 11 · Morning Alpha',
   });
 
   const [newCourse, setNewCourse] = useState({
@@ -218,7 +207,7 @@ export function AdminDashboardPage({
           <p className="mt-1.5 text-sm text-[#6B6675] leading-relaxed">
             {setupRequired
               ? 'First-run setup: choose a strong password (8+ characters) to secure the admissions and content dashboard. This setup locks automatically once claimed.'
-              : 'Sign in to manage enquiries, courses, faculty, verified results, notices, and enrolled students.'}
+              : 'Sign in to manage enquiries, courses, faculty, verified results, and notices.'}
           </p>
 
           {authError && (
@@ -274,11 +263,11 @@ export function AdminDashboardPage({
   const NAV_ITEMS: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashboard }> = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'enquiries', label: 'Enquiries', icon: Inbox },
-    { id: 'students', label: 'Students', icon: UserPlus },
     { id: 'courses', label: 'Courses', icon: BookOpen },
     { id: 'faculty', label: 'Faculty', icon: Users },
     { id: 'results', label: 'Results', icon: ShieldCheck },
     { id: 'notices', label: 'Notices', icon: Bell },
+    { id: 'audit', label: 'Audit Log', icon: Activity },
   ];
 
   const notify = (msg: string) => {
@@ -339,6 +328,13 @@ export function AdminDashboardPage({
             <h1 className="font-display text-2xl font-bold text-[#171321] mt-1 capitalize">
               {tab === 'overview' ? 'Admissions & Content Overview' : tab}
             </h1>
+            {data && tab === 'overview' && (
+              <p className="mt-1 text-xs text-[#6B6675]">
+                {data.storageMode === 'supabase'
+                  ? 'Connected to Supabase PostgreSQL'
+                  : 'Local storage active — configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY on the server to sync with Supabase.'}
+              </p>
+            )}
           </div>
 
           <div className="flex items-center gap-3">
@@ -421,7 +417,7 @@ export function AdminDashboardPage({
                   Enquiries by Track
                 </h2>
                 <div className="space-y-4">
-                  {(['JEE', 'NEET', 'FOUNDATION'] as const).map((prog) => {
+                  {(['JEE', 'NEET'] as const).map((prog) => {
                     const count = stats.byProgram[prog];
                     const pct = stats.total === 0 ? 0 : Math.round((count / stats.total) * 100);
                     return (
@@ -587,101 +583,6 @@ export function AdminDashboardPage({
           </div>
         )}
 
-        {/* STUDENTS */}
-        {data && tab === 'students' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                try {
-                  await api.createStudent(token, newStudent);
-                  setNewStudent({ ...newStudent, fullName: '', admissionNumber: '', password: '', phone: '', guardianName: '' });
-                  notify('Student account created');
-                  await loadOverview(token);
-                } catch (err) {
-                  notify((err as Error).message);
-                }
-              }}
-              className="lg:col-span-5 rounded-xl border border-[#E8E3EF] bg-white p-6 space-y-3"
-            >
-              <h2 className="font-display text-base font-bold text-[#171321]">Provision Student Account</h2>
-              <input
-                required
-                placeholder="Student Full Name"
-                value={newStudent.fullName}
-                onChange={(e) => setNewStudent({ ...newStudent, fullName: e.target.value })}
-                className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm"
-              />
-              <input
-                required
-                placeholder="Admission No. (e.g. SAHAR-2026-010)"
-                value={newStudent.admissionNumber}
-                onChange={(e) => setNewStudent({ ...newStudent, admissionNumber: e.target.value })}
-                className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm font-mono uppercase"
-              />
-              <input
-                required
-                type="password"
-                placeholder="Initial Password (min 6 chars)"
-                value={newStudent.password}
-                onChange={(e) => setNewStudent({ ...newStudent, password: e.target.value })}
-                className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm"
-              />
-              <div className="grid grid-cols-2 gap-3">
-                <select
-                  value={newStudent.program}
-                  onChange={(e) => setNewStudent({ ...newStudent, program: e.target.value as ProgramType })}
-                  className="rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-sm"
-                >
-                  <option value="JEE">JEE</option>
-                  <option value="NEET">NEET</option>
-                  <option value="FOUNDATION">FOUNDATION</option>
-                </select>
-                <input
-                  required
-                  placeholder="Class (e.g. Class 11)"
-                  value={newStudent.currentClass}
-                  onChange={(e) => setNewStudent({ ...newStudent, currentClass: e.target.value })}
-                  className="rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm"
-                />
-              </div>
-              <input
-                required
-                placeholder="Batch Name"
-                value={newStudent.batchName}
-                onChange={(e) => setNewStudent({ ...newStudent, batchName: e.target.value })}
-                className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm"
-              />
-              <button type="submit" className="w-full py-2.5 rounded-lg bg-[#5420B8] text-white text-sm font-semibold cursor-pointer">
-                Create Student Login
-              </button>
-            </form>
-
-            <div className="lg:col-span-7 rounded-xl border border-[#E8E3EF] bg-white overflow-x-auto">
-              <div className="p-5 border-b border-[#E8E3EF]">
-                <h2 className="font-display text-base font-bold text-[#171321]">Enrolled Accounts ({data.students.length})</h2>
-              </div>
-              <div className="divide-y divide-[#E8E3EF]">
-                {data.students.length === 0 ? (
-                  <p className="p-6 text-sm text-[#6B6675]">No student accounts provisioned yet. Use the form on the left to create one.</p>
-                ) : (
-                  data.students.map((s) => (
-                    <div key={s.id} className="p-4 flex items-center justify-between text-sm">
-                      <div>
-                        <p className="font-semibold text-[#171321]">{s.fullName}</p>
-                        <p className="text-xs text-[#6B6675] font-mono tabular-nums">
-                          {s.admissionNumber} · {s.program} · {s.batchName}
-                        </p>
-                      </div>
-                      <span className="text-xs font-medium text-[#15803D] capitalize">{s.enrollmentStatus}</span>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* COURSES */}
         {data && tab === 'courses' && (
           <div className="space-y-6">
@@ -708,7 +609,6 @@ export function AdminDashboardPage({
               <select value={newCourse.program} onChange={(e) => setNewCourse({ ...newCourse, program: e.target.value as ProgramType })} className="rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-sm">
                 <option value="JEE">JEE</option>
                 <option value="NEET">NEET</option>
-                <option value="FOUNDATION">FOUNDATION</option>
               </select>
               <input required placeholder="Target class" value={newCourse.targetClass} onChange={(e) => setNewCourse({ ...newCourse, targetClass: e.target.value })} className="rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm" />
               <input required placeholder="Duration" value={newCourse.duration} onChange={(e) => setNewCourse({ ...newCourse, duration: e.target.value })} className="rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm" />
@@ -916,6 +816,46 @@ export function AdminDashboardPage({
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* AUDIT LOG */}
+        {data && tab === 'audit' && (
+          <div className="rounded-xl border border-[#E8E3EF] bg-white overflow-x-auto">
+            <div className="p-5 border-b border-[#E8E3EF]">
+              <h2 className="font-display text-base font-bold text-[#171321]">
+                Administrative Activity Log
+              </h2>
+              <p className="text-xs text-[#6B6675] mt-0.5">
+                Recent sign-ins, enquiry updates, and deletions recorded server-side.
+              </p>
+            </div>
+            {(data.auditLogs || []).length === 0 ? (
+              <p className="p-6 text-sm text-[#6B6675]">No administrative events recorded yet.</p>
+            ) : (
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-[#E8E3EF] bg-[#FAF8FE] text-xs text-[#6B6675]">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Action</th>
+                    <th className="px-4 py-3 font-medium">Summary</th>
+                    <th className="px-4 py-3 font-medium">Timestamp</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E8E3EF]">
+                  {(data.auditLogs || []).map((log) => (
+                    <tr key={log.id}>
+                      <td className="px-4 py-3 font-mono text-xs text-[#5420B8] whitespace-nowrap">
+                        {log.action}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-[#171321]">{log.summary}</td>
+                      <td className="px-4 py-3 font-mono text-xs text-[#6B6675] tabular-nums whitespace-nowrap">
+                        {log.createdAt.slice(0, 19).replace('T', ' ')}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
         )}
       </main>

@@ -1,23 +1,24 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { MotionConfig, AnimatePresence, motion } from 'framer-motion';
 import { MessageCircle } from 'lucide-react';
 import { SiteHeader } from './components/layout/SiteHeader';
 import { SiteFooter } from './components/layout/SiteFooter';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { HomePage } from './pages/HomePage';
 import { CoursesPage } from './pages/CoursesPage';
 import { FacultyPage } from './pages/FacultyPage';
 import { ResultsPage } from './pages/ResultsPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 import {
   AboutPage,
   AdmissionsPage,
   ContactPage,
   GalleryPage,
-  PortalsHubPage,
 } from './pages/SecondaryPages';
-import { StudentPortalPage } from './pages/StudentPortalPage';
-import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { api } from './lib/api';
 import { INSTITUTE_CONFIG } from './lib/config';
+import { normalizePath } from './lib/routes';
+import { applyRouteSeo } from './lib/seo';
 import {
   INITIAL_COURSES,
   INITIAL_FACULTY,
@@ -28,36 +29,52 @@ import { buildWhatsAppUrl } from './lib/validation';
 import { EASE_SETTLE } from './components/ui/Primitives';
 import type { PublicSiteData } from './lib/types';
 
-function normalizePath(pathname: string): string {
-  const clean = pathname.replace(/\/+$/, '');
-  return clean || '/';
+// Code-split the admin workspace so public visitors never download dashboard JS
+const AdminDashboardPage = lazy(() =>
+  import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })),
+);
+
+function filterPublicContent(data: PublicSiteData): PublicSiteData {
+  return {
+    courses: (data.courses || []).filter((c) => c.isPublished && !c.isSample),
+    faculty: (data.faculty || []).filter((f) => f.isPublished && !f.isSample),
+    results: (data.results || []).filter(
+      (r) => r.isPublished && r.permissionConfirmed && !r.isSample,
+    ),
+    notices: (data.notices || []).filter((n) => n.isPublished && n.audience === 'all'),
+  };
 }
 
 export default function App() {
   const [path, setPath] = useState<string>(() => normalizePath(window.location.pathname));
-  const [siteData, setSiteData] = useState<PublicSiteData>({
-    courses: INITIAL_COURSES,
-    faculty: INITIAL_FACULTY,
-    results: INITIAL_RESULTS,
-    notices: INITIAL_NOTICES.filter((n) => n.audience === 'all'),
-  });
+  const [siteData, setSiteData] = useState<PublicSiteData>(() =>
+    filterPublicContent({
+      courses: INITIAL_COURSES,
+      faculty: INITIAL_FACULTY,
+      results: INITIAL_RESULTS,
+      notices: INITIAL_NOTICES,
+    }),
+  );
 
-  // Session tokens stay strictly in React memory (never persisted in localStorage)
+  // Admin session token stays strictly in React memory (never persisted in localStorage)
   const [adminToken, setAdminToken] = useState<string | null>(null);
-  const [studentToken, setStudentToken] = useState<string | null>(null);
 
   const refreshPublicData = useCallback(() => {
     api
       .getPublicSite()
-      .then((res) => setSiteData(res))
+      .then((res) => setSiteData(filterPublicContent(res)))
       .catch(() => {
-        // Keep initial safe preview content if API is unavailable (e.g., static preview deploy)
+        // Keep safe verified baseline content if API is temporarily unavailable
       });
   }, []);
 
   useEffect(() => {
     refreshPublicData();
   }, [refreshPublicData]);
+
+  useEffect(() => {
+    applyRouteSeo(path);
+  }, [path]);
 
   useEffect(() => {
     const onPopState = () => setPath(normalizePath(window.location.pathname));
@@ -74,8 +91,7 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const isPortalWorkspace =
-    path.startsWith('/admin') || path.startsWith('/student');
+  const isAdminWorkspace = path === '/admin' || path.startsWith('/admin/');
 
   const waUrl = INSTITUTE_CONFIG.whatsapp
     ? buildWhatsAppUrl(
@@ -89,7 +105,6 @@ export default function App() {
       case '/':
         return (
           <HomePage
-            courses={siteData.courses}
             faculty={siteData.faculty}
             results={siteData.results}
             notices={siteData.notices}
@@ -104,14 +119,6 @@ export default function App() {
         return <CoursesPage courses={siteData.courses} initialProgram="JEE" onNavigate={navigate} />;
       case '/courses/neet':
         return <CoursesPage courses={siteData.courses} initialProgram="NEET" onNavigate={navigate} />;
-      case '/courses/foundation':
-        return (
-          <CoursesPage
-            courses={siteData.courses}
-            initialProgram="FOUNDATION"
-            onNavigate={navigate}
-          />
-        );
       case '/faculty':
         return <FacultyPage faculty={siteData.faculty} onNavigate={navigate} />;
       case '/results':
@@ -122,48 +129,30 @@ export default function App() {
         return <GalleryPage onNavigate={navigate} />;
       case '/contact':
         return <ContactPage />;
-      case '/portals':
-        return <PortalsHubPage onNavigate={navigate} />;
-      case '/student':
-      case '/student/login':
-        return (
-          <StudentPortalPage
-            token={studentToken}
-            onAuthChange={setStudentToken}
-            onNavigate={navigate}
-            initialView="login"
-          />
-        );
-      case '/student/dashboard':
-        return (
-          <StudentPortalPage
-            token={studentToken}
-            onAuthChange={setStudentToken}
-            onNavigate={navigate}
-            initialView="dashboard"
-          />
-        );
       case '/admin':
       case '/admin/login':
       case '/admin/dashboard':
         return (
-          <AdminDashboardPage
-            token={adminToken}
-            onAuthChange={setAdminToken}
-            onPublicDataRefresh={refreshPublicData}
-            onNavigate={navigate}
-          />
+          <Suspense
+            fallback={
+              <div className="min-h-[60vh] flex items-center justify-center bg-[#FAF8FE] px-4">
+                <div className="w-full max-w-md space-y-3" aria-label="Loading admin workspace">
+                  <div className="h-6 w-40 rounded bg-[#EDE5FF] animate-pulse" />
+                  <div className="h-32 rounded-xl bg-[#EDE5FF]/60 animate-pulse" />
+                </div>
+              </div>
+            }
+          >
+            <AdminDashboardPage
+              token={adminToken}
+              onAuthChange={setAdminToken}
+              onPublicDataRefresh={refreshPublicData}
+              onNavigate={navigate}
+            />
+          </Suspense>
         );
       default:
-        return (
-          <HomePage
-            courses={siteData.courses}
-            faculty={siteData.faculty}
-            results={siteData.results}
-            notices={siteData.notices}
-            onNavigate={navigate}
-          />
-        );
+        return <NotFoundPage path={path} onNavigate={navigate} />;
     }
   };
 
@@ -173,22 +162,24 @@ export default function App() {
         <SiteHeader currentPath={path} onNavigate={navigate} />
 
         <div className="flex-1">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={path}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.18, ease: EASE_SETTLE }}
-            >
-              {renderPage()}
-            </motion.div>
-          </AnimatePresence>
+          <ErrorBoundary onReset={() => navigate('/')}>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={path}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18, ease: EASE_SETTLE }}
+              >
+                {renderPage()}
+              </motion.div>
+            </AnimatePresence>
+          </ErrorBoundary>
         </div>
 
-        {!isPortalWorkspace && <SiteFooter onNavigate={navigate} />}
+        {!isAdminWorkspace && <SiteFooter onNavigate={navigate} />}
 
-        {!isPortalWorkspace && waUrl && (
+        {!isAdminWorkspace && waUrl && (
           <a
             href={waUrl}
             target="_blank"
