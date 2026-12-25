@@ -15,6 +15,22 @@ import {
   resultCreateSchema,
 } from './src/lib/validation';
 import {
+  buildAdminCookie,
+  buildClearAdminCookie,
+  extractAuthToken,
+  getSupabaseConfig,
+  hashPassword,
+  isCsrfSafeForCookieMutation,
+  isHttpsRequest,
+  isSupabaseAuthConfigured,
+  revokeSession,
+  safeEqualStrings,
+  signAdminToken,
+  verifyAdminToken,
+  verifyPassword,
+  verifySupabaseAdminCredentials,
+} from './lib/serverAuth';
+import {
   INITIAL_COURSES,
   INITIAL_ENQUIRIES,
   INITIAL_FACULTY,
@@ -40,17 +56,9 @@ interface StoreState {
   auditLogs: AuditLogEntry[];
 }
 
-interface SessionPayload {
-  sub: string;
-  role: 'admin';
-  exp: number;
-}
-
 const PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const STORE_PATH = path.resolve(DATA_DIR, 'store.json');
-const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
-const TOKEN_TTL_MS = 1000 * 60 * 60 * 12;
 
 // Optional server-side Supabase client (configured strictly via environment secrets)
 const SUPABASE_URL = (
@@ -259,58 +267,6 @@ async function recordAudit(
   saveStore(store);
 }
 
-function hashPassword(password: string): string {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
-  return `${salt}:${derived}`;
-}
-
-function verifyPassword(password: string, storedHash: string): boolean {
-  const parts = storedHash.split(':');
-  if (parts.length !== 2) return false;
-  const [salt, keyHex] = parts;
-  if (!salt || !keyHex) return false;
-  const keyBuf = Buffer.from(keyHex, 'hex');
-  const derived = crypto.scryptSync(password, salt, keyBuf.length);
-  if (derived.length !== keyBuf.length) return false;
-  return crypto.timingSafeEqual(derived, keyBuf);
-}
-
-function safeEqualStrings(a: string, b: string): boolean {
-  const hashA = crypto.createHash('sha256').update(a).digest();
-  const hashB = crypto.createHash('sha256').update(b).digest();
-  return crypto.timingSafeEqual(hashA, hashB);
-}
-
-function signToken(payload: SessionPayload): string {
-  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
-  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
-  return `${body}.${sig}`;
-}
-
-function verifyToken(token: string): SessionPayload | null {
-  const parts = token.split('.');
-  if (parts.length !== 2) return null;
-  const [body, sig] = parts;
-  if (!body || !sig) return null;
-  const expectedSig = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
-  if (!safeEqualStrings(sig, expectedSig)) return null;
-  try {
-    const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf-8')) as SessionPayload;
-    if (!parsed || typeof parsed.exp !== 'number' || parsed.exp < Date.now()) return null;
-    if (parsed.role !== 'admin') return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function extractBearer(req: Request): SessionPayload | null {
-  const header = req.headers.authorization;
-  if (!header || !header.startsWith('Bearer ')) return null;
-  return verifyToken(header.slice(7).trim());
-}
-
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 
 function rateLimit(maxRequests: number, windowMs: number) {
@@ -333,10 +289,21 @@ function rateLimit(maxRequests: number, windowMs: number) {
   };
 }
 
+function getReqSession(req: Request) {
+  const { token, source } = extractAuthToken(req.headers);
+  const session = verifyAdminToken(token);
+  if (!session) return { session: null, source: null };
+  return { session, source };
+}
+
 function requireAdmin(req: Request, res: Response, next: NextFunction): void {
-  const session = extractBearer(req);
+  const { session, source } = getReqSession(req);
   if (!session || session.role !== 'admin') {
     res.status(401).json({ error: 'Admin authentication required.' });
+    return;
+  }
+  if (source === 'cookie' && !isCsrfSafeForCookieMutation(req.method, req.headers)) {
+    res.status(403).json({ error: 'Cross-origin request blocked.' });
     return;
   }
   next();
@@ -344,7 +311,7 @@ function requireAdmin(req: Request, res: Response, next: NextFunction): void {
 
 function isAdminSetupRequired(): boolean {
   const envPasscode = process.env.ADMIN_PASSCODE?.trim();
-  if (envPasscode) return false;
+  if (envPasscode || isSupabaseAuthConfigured()) return false;
   return !store.adminPasswordHash;
 }
 
@@ -517,10 +484,45 @@ app.post('/api/enquiries', rateLimit(15, 60_000), async (req, res) => {
 
 // Admin auth status
 app.get('/api/admin/auth/status', (_req, res) => {
+  const { adminPasscode, adminEmail } = getSupabaseConfig();
+  const passcodeEnabled = Boolean(adminPasscode || store.adminPasswordHash);
+  const supabaseAuthEnabled = isSupabaseAuthConfigured();
   res.json({
     setupRequired: isAdminSetupRequired(),
-    envConfigured: Boolean(process.env.ADMIN_PASSCODE?.trim()),
+    envConfigured: passcodeEnabled,
+    supabaseAuthEnabled,
+    adminEmailHint: supabaseAuthEnabled ? adminEmail : undefined,
   });
+});
+
+// Active session verification (preserves login cleanly across browser refresh)
+app.get('/api/admin/auth/me', (req, res) => {
+  const { session } = getReqSession(req);
+  if (!session) {
+    res.status(401).json({ error: 'Not authenticated.' });
+    return;
+  }
+  res.json({
+    authenticated: true,
+    role: 'admin',
+    email: session.email,
+    provider: session.provider,
+  });
+});
+
+// Logout revokes token ID and clears HttpOnly cookie
+app.post('/api/admin/auth/logout', (req, res) => {
+  const { session, source } = getReqSession(req);
+  if (session && source === 'cookie' && !isCsrfSafeForCookieMutation(req.method, req.headers)) {
+    res.status(403).json({ error: 'Cross-origin request blocked.' });
+    return;
+  }
+  if (session) {
+    revokeSession(session.jti, session.exp);
+    void recordAudit('admin.logout', 'auth', session.sub, 'Admin signed out');
+  }
+  res.setHeader('Set-Cookie', buildClearAdminCookie(isHttpsRequest(req.headers)));
+  res.json({ ok: true });
 });
 
 // One-time admin first-run claim
@@ -538,36 +540,56 @@ app.post('/api/admin/auth/setup', rateLimit(10, 60_000), (req, res) => {
   saveStore(store);
   void recordAudit('admin.setup', 'auth', 'admin', 'First-run admin password claimed');
 
-  const token = signToken({ sub: 'admin', role: 'admin', exp: Date.now() + TOKEN_TTL_MS });
-  res.status(201).json({ token, role: 'admin' });
+  const { adminEmail } = getSupabaseConfig();
+  const { token } = signAdminToken({ sub: 'admin', email: adminEmail, provider: 'passcode' });
+  res.setHeader('Set-Cookie', buildAdminCookie(token, isHttpsRequest(req.headers)));
+  res.status(201).json({ token, role: 'admin', email: adminEmail, provider: 'passcode' });
 });
 
-app.post('/api/admin/auth/login', rateLimit(15, 60_000), (req, res) => {
+app.post('/api/admin/auth/login', rateLimit(15, 60_000), async (req, res) => {
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   if (!password) {
     res.status(400).json({ error: 'Enter the admin password.' });
     return;
   }
 
-  const envPasscode = process.env.ADMIN_PASSCODE?.trim();
-  let valid = false;
-  if (store.adminPasswordHash) {
-    valid = verifyPassword(password, store.adminPasswordHash);
-  } else if (envPasscode) {
-    valid = safeEqualStrings(password, envPasscode);
+  const { adminPasscode, adminEmail } = getSupabaseConfig();
+  let sessionInfo: { sub: string; email: string; provider: 'supabase' | 'passcode' } | null = null;
+
+  if (email) {
+    const check = await verifySupabaseAdminCredentials(email, password);
+    if (!check.ok) {
+      res.status(check.status).json({ error: check.error });
+      return;
+    }
+    sessionInfo = { sub: check.userId, email: check.email, provider: 'supabase' };
+  } else if (store.adminPasswordHash) {
+    if (!verifyPassword(password, store.adminPasswordHash)) {
+      res.status(401).json({ error: 'Incorrect admin password.' });
+      return;
+    }
+    sessionInfo = { sub: 'admin', email: adminEmail, provider: 'passcode' };
+  } else if (adminPasscode) {
+    if (!safeEqualStrings(password, adminPasscode)) {
+      res.status(401).json({ error: 'Incorrect admin password.' });
+      return;
+    }
+    sessionInfo = { sub: 'admin', email: adminEmail, provider: 'passcode' };
   } else {
     res.status(409).json({ error: 'Complete first-run admin setup first.' });
     return;
   }
 
-  if (!valid) {
-    res.status(401).json({ error: 'Incorrect admin password.' });
-    return;
-  }
-
-  void recordAudit('admin.login', 'auth', 'admin', 'Admin signed in');
-  const token = signToken({ sub: 'admin', role: 'admin', exp: Date.now() + TOKEN_TTL_MS });
-  res.json({ token, role: 'admin' });
+  void recordAudit('admin.login', 'auth', sessionInfo.sub, `Admin signed in via ${sessionInfo.provider}`);
+  const { token } = signAdminToken(sessionInfo);
+  res.setHeader('Set-Cookie', buildAdminCookie(token, isHttpsRequest(req.headers)));
+  res.json({
+    token,
+    role: 'admin',
+    email: sessionInfo.email,
+    provider: sessionInfo.provider,
+  });
 });
 
 // Protected Admin Overview

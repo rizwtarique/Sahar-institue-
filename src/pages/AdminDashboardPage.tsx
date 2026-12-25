@@ -20,6 +20,7 @@ import type { AdminOverviewData, Enquiry, EnquiryStatus, ProgramType } from '../
 type AdminTab = 'overview' | 'enquiries' | 'courses' | 'faculty' | 'results' | 'notices' | 'audit';
 
 interface AdminDashboardPageProps {
+  currentPath: string;
   token: string | null;
   onAuthChange: (token: string | null) => void;
   onPublicDataRefresh: () => void;
@@ -27,16 +28,24 @@ interface AdminDashboardPageProps {
 }
 
 export function AdminDashboardPage({
+  currentPath,
   token,
   onAuthChange,
   onPublicDataRefresh,
   onNavigate,
 }: AdminDashboardPageProps) {
   const [setupRequired, setSetupRequired] = useState<boolean | null>(null);
+  const [supabaseAuthEnabled, setSupabaseAuthEnabled] = useState(false);
+  const [passcodeEnabled, setPasscodeEnabled] = useState(true);
+  const [authMode, setAuthMode] = useState<'passcode' | 'email'>('passcode');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [cookieAuthenticated, setCookieAuthenticated] = useState(false);
+  const [adminEmail, setAdminEmail] = useState('');
 
   const [tab, setTab] = useState<AdminTab>('overview');
   const [data, setData] = useState<AdminOverviewData | null>(null);
@@ -85,33 +94,96 @@ export function AdminDashboardPage({
     bio: '',
   });
 
-  const loadOverview = useCallback(async (activeToken: string) => {
+  const isAuthenticated = Boolean(token) || cookieAuthenticated;
+  const activeToken = token || '';
+
+  const loadOverview = useCallback(async (tok: string) => {
     setLoading(true);
     try {
-      const overview = await api.getAdminOverview(activeToken);
+      const overview = await api.getAdminOverview(tok);
       setData(overview);
     } catch (err) {
       const e = err as Error & { status?: number };
-      if (e.status === 401) {
+      if (e.status === 401 || e.status === 403) {
+        setCookieAuthenticated(false);
+        setAdminEmail('');
         onAuthChange(null);
+        onNavigate('/admin/login');
       } else {
         setFeedback(e.message || 'Failed to load admin data.');
       }
     } finally {
       setLoading(false);
     }
-  }, [onAuthChange]);
+  }, [onAuthChange, onNavigate]);
+
+  // Restore valid HttpOnly cookie session on mount/refresh & protect /admin/dashboard
+  useEffect(() => {
+    let active = true;
+    const bootstrap = async () => {
+      try {
+        const session = await api.getAdminSession(token);
+        if (!active) return;
+        setCookieAuthenticated(true);
+        setAdminEmail(session.email || '');
+        setCheckingSession(false);
+        void loadOverview(token || '');
+        if (currentPath === '/admin' || currentPath === '/admin/login') {
+          onNavigate('/admin/dashboard');
+        }
+        return;
+      } catch {
+        if (!active) return;
+        setCookieAuthenticated(false);
+        setAdminEmail('');
+        if (token) onAuthChange(null);
+      }
+
+      try {
+        const status = await api.getAdminAuthStatus();
+        if (!active) return;
+        setSetupRequired(status.setupRequired);
+        setSupabaseAuthEnabled(Boolean(status.supabaseAuthEnabled));
+        setPasscodeEnabled(Boolean(status.envConfigured));
+        if (status.adminEmailHint) {
+          setEmail((prev) => prev || status.adminEmailHint || '');
+        }
+        if (status.supabaseAuthEnabled && !status.envConfigured) {
+          setAuthMode('email');
+        } else {
+          setAuthMode('passcode');
+        }
+      } catch (err) {
+        if (!active) return;
+        setSetupRequired(false);
+        const e = err as Error & { status?: number };
+        setAuthError(
+          e.status === 404
+            ? 'Admin authentication endpoint is unavailable (404). Redeploy with /api/admin.ts and vercel.json rewrites enabled.'
+            : 'Unable to reach the authentication server. Check your connection and try again.',
+        );
+      } finally {
+        if (!active) return;
+        setCheckingSession(false);
+        if (currentPath === '/admin/dashboard') {
+          onNavigate('/admin/login');
+        }
+      }
+    };
+
+    void bootstrap();
+    return () => {
+      active = false;
+    };
+    // Run session bootstrap once on mount/refresh; login/logout update state explicitly.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
-    if (token) {
-      void loadOverview(token);
-      return;
+    if (!checkingSession && !isAuthenticated && currentPath === '/admin/dashboard') {
+      onNavigate('/admin/login');
     }
-    api
-      .getAdminAuthStatus()
-      .then((res) => setSetupRequired(res.setupRequired))
-      .catch(() => setSetupRequired(false));
-  }, [token, loadOverview]);
+  }, [checkingSession, isAuthenticated, currentPath, onNavigate]);
 
   const handleAuthSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -125,6 +197,9 @@ export function AdminDashboardPage({
         setAuthError('Passwords do not match.');
         return;
       }
+    } else if (authMode === 'email' && !email.trim()) {
+      setAuthError('Enter your administrator email address.');
+      return;
     } else if (!password) {
       setAuthError('Enter your admin password.');
       return;
@@ -134,16 +209,47 @@ export function AdminDashboardPage({
     try {
       const res = setupRequired
         ? await api.setupAdminPassword(password)
-        : await api.loginAdmin(password);
+        : authMode === 'email'
+          ? await api.loginAdmin(password, email.trim())
+          : await api.loginAdmin(password);
       setPassword('');
       setConfirmPassword('');
+      setCookieAuthenticated(true);
+      setAdminEmail(res.email || '');
       onAuthChange(res.token);
+      void loadOverview(res.token);
       onNavigate('/admin/dashboard');
     } catch (err) {
-      setAuthError((err as Error).message || 'Authentication failed.');
+      const apiErr = err as Error & { status?: number };
+      if (apiErr.status === 404) {
+        setAuthError('Login service returned 404. Please ensure the /api/admin endpoint is deployed.');
+      } else if (apiErr.status === 401) {
+        setAuthError(apiErr.message || 'Incorrect administrator credentials.');
+      } else if (apiErr.status === 403) {
+        setAuthError(apiErr.message || 'This account is not authorized to access the admin portal.');
+      } else if (apiErr.status === 429) {
+        setAuthError('Too many login attempts. Please wait a minute and try again.');
+      } else {
+        setAuthError(apiErr.message || 'Authentication failed. Check your connection and try again.');
+      }
     } finally {
       setAuthBusy(false);
     }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await api.logoutAdmin(activeToken);
+    } catch {
+      // Proceed to clear local session state even if server is briefly unreachable
+    }
+    setCookieAuthenticated(false);
+    setAdminEmail('');
+    setData(null);
+    setPassword('');
+    setAuthError('');
+    onAuthChange(null);
+    onNavigate('/admin/login');
   };
 
   const stats = useMemo(() => computeEnquiryStats(data?.enquiries || []), [data]);
@@ -190,7 +296,19 @@ export function AdminDashboardPage({
     URL.revokeObjectURL(url);
   };
 
-  if (!token) {
+  if (checkingSession) {
+    return (
+      <div className="min-h-[calc(100vh-4rem)] bg-[#F7F3FF] hero-grid-surface flex items-center justify-center px-4 py-14">
+        <div className="w-full max-w-md rounded-2xl border border-[#E8E3EF] bg-white p-8 space-y-3" aria-label="Checking session">
+          <div className="h-6 w-36 rounded bg-[#EDE5FF] animate-pulse" />
+          <div className="h-4 w-56 rounded bg-[#EDE5FF]/70 animate-pulse" />
+          <div className="h-10 rounded-lg bg-[#EDE5FF]/50 animate-pulse mt-4" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
     return (
       <div className="min-h-[calc(100vh-4rem)] bg-[#F7F3FF] hero-grid-surface flex items-center justify-center px-4 py-14">
         <div className="w-full max-w-md rounded-2xl border border-[#E8E3EF] bg-white p-7 sm:p-8 shadow-xs">
@@ -207,8 +325,41 @@ export function AdminDashboardPage({
           <p className="mt-1.5 text-sm text-[#6B6675] leading-relaxed">
             {setupRequired
               ? 'First-run setup: choose a strong password (8+ characters) to secure the admissions and content dashboard. This setup locks automatically once claimed.'
-              : 'Sign in to manage enquiries, courses, faculty, verified results, and notices.'}
+              : 'Sign in with your authorized administrator credentials to manage enquiries, courses, faculty, results, and notices.'}
           </p>
+
+          {!setupRequired && supabaseAuthEnabled && passcodeEnabled && (
+            <div className="mt-5 grid grid-cols-2 gap-1 rounded-lg bg-[#F7F3FF] p-1 border border-[#E8E3EF]">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('passcode');
+                  setAuthError('');
+                }}
+                className={`py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                  authMode === 'passcode'
+                    ? 'bg-[#5420B8] text-white'
+                    : 'text-[#6B6675] hover:text-[#171321]'
+                }`}
+              >
+                Admin Passcode
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('email');
+                  setAuthError('');
+                }}
+                className={`py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                  authMode === 'email'
+                    ? 'bg-[#5420B8] text-white'
+                    : 'text-[#6B6675] hover:text-[#171321]'
+                }`}
+              >
+                Supabase Email
+              </button>
+            </div>
+          )}
 
           {authError && (
             <div role="alert" className="mt-4 rounded-lg border border-[#B42318]/30 bg-[#B42318]/5 px-3.5 py-2.5 text-sm text-[#B42318]">
@@ -217,13 +368,35 @@ export function AdminDashboardPage({
           )}
 
           <form onSubmit={handleAuthSubmit} className="mt-5 space-y-4">
+            {!setupRequired && authMode === 'email' && (
+              <div>
+                <label htmlFor="admin-email" className="block text-sm font-medium text-[#171321] mb-1.5">
+                  Administrator Email
+                </label>
+                <input
+                  id="admin-email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="admin@saharinstitute.in"
+                  className="w-full rounded-lg border border-[#E8E3EF] px-3.5 py-2.5 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                />
+              </div>
+            )}
+
             <div>
               <label htmlFor="admin-pw" className="block text-sm font-medium text-[#171321] mb-1.5">
-                {setupRequired ? 'New Admin Password' : 'Admin Password'}
+                {setupRequired
+                  ? 'New Admin Password'
+                  : authMode === 'email'
+                    ? 'Password'
+                    : 'Admin Passcode'}
               </label>
               <input
                 id="admin-pw"
                 type="password"
+                autoComplete={setupRequired ? 'new-password' : 'current-password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={setupRequired ? 'At least 8 characters' : 'Enter admin password'}
@@ -239,6 +412,7 @@ export function AdminDashboardPage({
                 <input
                   id="admin-pw-confirm"
                   type="password"
+                  autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Re-enter password"
@@ -283,6 +457,9 @@ export function AdminDashboardPage({
           <p className="font-display text-sm font-bold text-[#171321] mt-0.5">
             SAHAR INSTITUTE
           </p>
+          {adminEmail && (
+            <p className="text-[11px] text-[#6B6675] truncate mt-0.5">{adminEmail}</p>
+          )}
         </div>
 
         <nav aria-label="Admin navigation" className="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0">
@@ -308,10 +485,7 @@ export function AdminDashboardPage({
 
         <button
           type="button"
-          onClick={() => {
-            onAuthChange(null);
-            onNavigate('/admin/login');
-          }}
+          onClick={handleLogout}
           className="mt-4 lg:mt-auto inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-[#6B6675] hover:text-[#B42318] hover:bg-[#B42318]/5 transition-colors cursor-pointer"
         >
           <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -332,7 +506,7 @@ export function AdminDashboardPage({
               <p className="mt-1 text-xs text-[#6B6675]">
                 {data.storageMode === 'supabase'
                   ? 'Connected to Supabase PostgreSQL'
-                  : 'Local storage active — configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY on the server to sync with Supabase.'}
+                  : 'Local storage active — connect your server database to sync across deployments.'}
               </p>
             )}
           </div>
@@ -503,9 +677,13 @@ export function AdminDashboardPage({
                             value={e.status}
                             onChange={async (ev) => {
                               const status = ev.target.value as EnquiryStatus;
-                              await api.updateEnquiry(token, e.id, { status });
-                              notify(`Updated ${e.studentName} to ${status}`);
-                              await loadOverview(token);
+                              try {
+                                await api.updateEnquiry(activeToken, e.id, { status });
+                                notify(`Updated ${e.studentName} to ${status}`);
+                                await loadOverview(activeToken);
+                              } catch (err) {
+                                notify((err as Error).message || 'Failed to update status.');
+                              }
                             }}
                             className="rounded-md border border-[#E8E3EF] bg-white px-2 py-1 text-xs font-medium text-[#171321]"
                           >
@@ -531,9 +709,13 @@ export function AdminDashboardPage({
                             type="button"
                             aria-label={`Delete enquiry from ${e.studentName}`}
                             onClick={async () => {
-                              await api.deleteEnquiry(token, e.id);
-                              notify('Enquiry deleted');
-                              await loadOverview(token);
+                              try {
+                                await api.deleteEnquiry(activeToken, e.id);
+                                notify('Enquiry deleted');
+                                await loadOverview(activeToken);
+                              } catch (err) {
+                                notify((err as Error).message || 'Failed to delete enquiry.');
+                              }
                             }}
                             className="text-[#6B6675] hover:text-[#B42318] align-middle cursor-pointer"
                           >
@@ -561,10 +743,14 @@ export function AdminDashboardPage({
                   <button
                     type="button"
                     onClick={async () => {
-                      await api.updateEnquiry(token, selectedEnquiry.id, { adminNotes: noteDraft });
-                      setSelectedEnquiry(null);
-                      notify('Internal note saved');
-                      await loadOverview(token);
+                      try {
+                        await api.updateEnquiry(activeToken, selectedEnquiry.id, { adminNotes: noteDraft });
+                        setSelectedEnquiry(null);
+                        notify('Internal note saved');
+                        await loadOverview(activeToken);
+                      } catch (err) {
+                        notify((err as Error).message || 'Failed to save note.');
+                      }
                     }}
                     className="px-4 py-2 rounded-lg bg-[#5420B8] text-white text-xs font-semibold cursor-pointer"
                   >
@@ -590,14 +776,14 @@ export function AdminDashboardPage({
               onSubmit={async (e) => {
                 e.preventDefault();
                 try {
-                  await api.createCourse(token, {
+                  await api.createCourse(activeToken, {
                     ...newCourse,
                     subjects: newCourse.subjectsText.split(',').map((s) => s.trim()).filter(Boolean),
                     isPublished: true,
                   });
                   setNewCourse({ ...newCourse, name: '', description: '' });
                   notify('Course added');
-                  await loadOverview(token);
+                  await loadOverview(activeToken);
                   onPublicDataRefresh();
                 } catch (err) {
                   notify((err as Error).message);
@@ -627,9 +813,13 @@ export function AdminDashboardPage({
                   <button
                     type="button"
                     onClick={async () => {
-                      await api.toggleCourse(token, c.id, !c.isPublished);
-                      await loadOverview(token);
-                      onPublicDataRefresh();
+                      try {
+                        await api.toggleCourse(activeToken, c.id, !c.isPublished);
+                        await loadOverview(activeToken);
+                        onPublicDataRefresh();
+                      } catch (err) {
+                        notify((err as Error).message || 'Failed to update course.');
+                      }
                     }}
                     className="text-xs font-semibold text-[#5420B8] cursor-pointer"
                   >
@@ -648,10 +838,10 @@ export function AdminDashboardPage({
               onSubmit={async (e) => {
                 e.preventDefault();
                 try {
-                  await api.createFaculty(token, { ...newFaculty, isPublished: true });
+                  await api.createFaculty(activeToken, { ...newFaculty, isPublished: true });
                   setNewFaculty({ displayName: '', subject: 'Physics', qualification: '', experienceText: '', bio: '' });
                   notify('Faculty profile added');
-                  await loadOverview(token);
+                  await loadOverview(activeToken);
                   onPublicDataRefresh();
                 } catch (err) {
                   notify((err as Error).message);
@@ -682,9 +872,13 @@ export function AdminDashboardPage({
                   <button
                     type="button"
                     onClick={async () => {
-                      await api.toggleFaculty(token, f.id, !f.isPublished);
-                      await loadOverview(token);
-                      onPublicDataRefresh();
+                      try {
+                        await api.toggleFaculty(activeToken, f.id, !f.isPublished);
+                        await loadOverview(activeToken);
+                        onPublicDataRefresh();
+                      } catch (err) {
+                        notify((err as Error).message || 'Failed to update faculty profile.');
+                      }
                     }}
                     className="text-xs font-semibold text-[#5420B8] cursor-pointer"
                   >
@@ -703,10 +897,10 @@ export function AdminDashboardPage({
               onSubmit={async (e) => {
                 e.preventDefault();
                 try {
-                  await api.createResult(token, newResult);
+                  await api.createResult(activeToken, newResult);
                   setNewResult({ ...newResult, studentDisplayName: '', achievement: '', rankOrScore: '', permissionConfirmed: false, isPublished: false });
                   notify('Result entry saved');
-                  await loadOverview(token);
+                  await loadOverview(activeToken);
                   onPublicDataRefresh();
                 } catch (err) {
                   notify((err as Error).message);
@@ -748,8 +942,8 @@ export function AdminDashboardPage({
                     type="button"
                     onClick={async () => {
                       try {
-                        await api.updateResult(token, r.id, { isPublished: !r.isPublished });
-                        await loadOverview(token);
+                        await api.updateResult(activeToken, r.id, { isPublished: !r.isPublished });
+                        await loadOverview(activeToken);
                         onPublicDataRefresh();
                       } catch (err) {
                         notify((err as Error).message);
@@ -772,10 +966,10 @@ export function AdminDashboardPage({
               onSubmit={async (e) => {
                 e.preventDefault();
                 try {
-                  await api.createNotice(token, { ...newNotice, isPublished: true });
+                  await api.createNotice(activeToken, { ...newNotice, isPublished: true });
                   setNewNotice({ title: '', body: '', audience: 'all' });
                   notify('Notice published');
-                  await loadOverview(token);
+                  await loadOverview(activeToken);
                   onPublicDataRefresh();
                 } catch (err) {
                   notify((err as Error).message);
@@ -805,9 +999,13 @@ export function AdminDashboardPage({
                   <button
                     type="button"
                     onClick={async () => {
-                      await api.toggleNotice(token, n.id, !n.isPublished);
-                      await loadOverview(token);
-                      onPublicDataRefresh();
+                      try {
+                        await api.toggleNotice(activeToken, n.id, !n.isPublished);
+                        await loadOverview(activeToken);
+                        onPublicDataRefresh();
+                      } catch (err) {
+                        notify((err as Error).message || 'Failed to update notice.');
+                      }
                     }}
                     className="text-xs font-semibold text-[#5420B8] cursor-pointer"
                   >

@@ -144,6 +144,7 @@ export default function App() {
             }
           >
             <AdminDashboardPage
+              currentPath={path}
               token={adminToken}
               onAuthChange={setAdminToken}
               onPublicDataRefresh={refreshPublicData}

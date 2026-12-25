@@ -17,12 +17,13 @@ async function requestJson<T>(
 ): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    'X-Requested-With': 'sahar-admin',
     ...((options.headers as Record<string, string>) || {}),
   };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
-  const res = await fetch(url, { ...options, headers });
+  const res = await fetch(url, { ...options, headers, credentials: 'same-origin' });
   const data = (await res.json().catch(() => ({}))) as T & {
     error?: string;
     fieldErrors?: Record<string, string[]>;
@@ -62,21 +63,45 @@ export const api = {
   },
 
   getAdminAuthStatus() {
-    return requestJson<{ setupRequired: boolean; envConfigured: boolean }>('/api/admin/auth/status');
+    return requestJson<{
+      setupRequired: boolean;
+      envConfigured: boolean;
+      supabaseAuthEnabled?: boolean;
+      adminEmailHint?: string;
+    }>('/api/admin/auth/status');
+  },
+
+  getAdminSession(token?: string | null) {
+    return requestJson<{
+      authenticated: boolean;
+      role: 'admin';
+      email: string;
+      provider: 'supabase' | 'passcode';
+    }>('/api/admin/auth/me', {}, token);
   },
 
   setupAdminPassword(password: string) {
-    return requestJson<{ token: string; role: 'admin' }>('/api/admin/auth/setup', {
-      method: 'POST',
-      body: JSON.stringify({ password }),
-    });
+    return requestJson<{ token: string; role: 'admin'; email?: string; provider?: 'supabase' | 'passcode' }>(
+      '/api/admin/auth/setup',
+      {
+        method: 'POST',
+        body: JSON.stringify({ password }),
+      },
+    );
   },
 
-  loginAdmin(password: string) {
-    return requestJson<{ token: string; role: 'admin' }>('/api/admin/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ password }),
-    });
+  loginAdmin(password: string, email?: string) {
+    return requestJson<{ token: string; role: 'admin'; email?: string; provider?: 'supabase' | 'passcode' }>(
+      '/api/admin/auth/login',
+      {
+        method: 'POST',
+        body: JSON.stringify(email ? { email, password } : { password }),
+      },
+    );
+  },
+
+  logoutAdmin(token?: string | null) {
+    return requestJson<{ ok: boolean }>('/api/admin/auth/logout', { method: 'POST' }, token);
   },
 
   getAdminOverview(token: string) {
