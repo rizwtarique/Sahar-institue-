@@ -17,11 +17,23 @@ import {
   type AdminSessionPayload,
 } from '../lib/serverAuth';
 import {
+  decodeBase64Image,
+  deleteStoredImageAssets,
+  fetchSafeExternalImage,
+  processAndStoreImage,
+  type MediaFolder,
+} from '../lib/mediaService';
+import {
   courseCreateSchema,
   enquiryUpdateSchema,
+  externalImageUrlSchema,
   facultyCreateSchema,
+  facultyUpdateSchema,
   noticeCreateSchema,
   resultCreateSchema,
+  resultUpdateSchema,
+  sortFacultyList,
+  sortResultsList,
 } from '../src/lib/validation';
 import { INITIAL_COURSES, INITIAL_FACULTY, INITIAL_NOTICES } from '../src/lib/seedData';
 
@@ -143,22 +155,33 @@ function mapCourse(row: Record<string, unknown>) {
 
 function mapFaculty(row: Record<string, unknown>) {
   const displayName = String(row.display_name ?? '');
+  const photoUrl = row.photo_path ? String(row.photo_path) : null;
   return {
     id: String(row.id),
     displayName,
     subject: String(row.subject ?? ''),
+    designation: String(row.designation ?? ''),
     qualification: String(row.qualification ?? ''),
     experienceText: String(row.experience_text ?? ''),
-    photoUrl: row.photo_path ? String(row.photo_path) : null,
+    photoUrl,
+    photoDetailUrl: row.photo_detail_url ? String(row.photo_detail_url) : photoUrl,
+    photoThumbUrl: row.photo_thumb_url ? String(row.photo_thumb_url) : photoUrl,
+    photoBlurUrl: row.photo_blur ? String(row.photo_blur) : null,
     initials: makeInitials(displayName),
     bio: String(row.bio ?? ''),
+    achievements: String(row.achievements ?? ''),
     focusAreas: [String(row.subject ?? '')].filter(Boolean),
+    displayOrder: Number(row.display_order ?? 0),
+    isArchived: Boolean(row.is_archived),
     isPublished: Boolean(row.is_published),
     isSample: false,
+    createdAt: String(row.created_at ?? ''),
+    updatedAt: String(row.updated_at ?? row.created_at ?? ''),
   };
 }
 
 function mapResult(row: Record<string, unknown>) {
+  const photoUrl = row.photo_path ? String(row.photo_path) : null;
   return {
     id: String(row.id),
     studentDisplayName: String(row.student_display_name ?? ''),
@@ -166,10 +189,19 @@ function mapResult(row: Record<string, unknown>) {
     examYear: Number(row.exam_year ?? 2026),
     achievement: String(row.achievement ?? ''),
     rankOrScore: String(row.rank_or_score ?? ''),
-    streamNote: 'Classroom Program',
+    percentile: String(row.percentile ?? ''),
+    streamNote: String(row.stream_note ?? 'Classroom Program'),
+    photoUrl,
+    photoDetailUrl: row.photo_detail_url ? String(row.photo_detail_url) : photoUrl,
+    photoThumbUrl: row.photo_thumb_url ? String(row.photo_thumb_url) : photoUrl,
+    photoBlurUrl: row.photo_blur ? String(row.photo_blur) : null,
+    displayOrder: Number(row.display_order ?? 0),
+    isArchived: Boolean(row.is_archived),
     permissionConfirmed: Boolean(row.permission_confirmed),
     isPublished: Boolean(row.is_published),
     isSample: false,
+    createdAt: String(row.created_at ?? ''),
+    updatedAt: String(row.updated_at ?? row.created_at ?? ''),
   };
 }
 
@@ -338,11 +370,80 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
     return;
   }
 
+  // Media routes work with Supabase Storage (and safely validate format, size, and SSRF)
+  if (route === 'media/upload' && method === 'POST') {
+    const body = getBody(req);
+    const folder = body.folder === 'results' ? 'results' : body.folder === 'faculty' ? 'faculty' : null;
+    const dataUrl = typeof body.dataUrl === 'string' ? body.dataUrl : '';
+    if (!folder || !dataUrl) {
+      res.status(400).json({ error: 'Select a valid PNG, JPEG, or WebP image file.' });
+      return;
+    }
+    try {
+      const { buffer, declaredMime } = decodeBase64Image(dataUrl);
+      const asset = await processAndStoreImage({ buffer, declaredMime, folder: folder as MediaFolder });
+      const supabaseClient = createServiceSupabase();
+      await writeAuditLog(
+        supabaseClient,
+        session,
+        'media.uploaded',
+        folder,
+        asset.assetId,
+        `Uploaded optimized WebP (${Math.round(asset.cardBytes / 1024)} KB card / ${Math.round(asset.thumbBytes / 1024)} KB thumb)`,
+      );
+      res.status(201).json({ asset });
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message || 'Image upload failed.' });
+    }
+    return;
+  }
+
+  if (route === 'media/import-url' && method === 'POST') {
+    const parsed = externalImageUrlSchema.safeParse(getBody(req));
+    if (!parsed.success) {
+      res.status(400).json({
+        error: parsed.error.issues[0]?.message || 'Enter a valid public HTTPS image URL.',
+      });
+      return;
+    }
+    try {
+      const { buffer, mimeType } = await fetchSafeExternalImage(parsed.data.url);
+      const asset = await processAndStoreImage({
+        buffer,
+        declaredMime: mimeType,
+        folder: parsed.data.folder,
+      });
+      const supabaseClient = createServiceSupabase();
+      await writeAuditLog(
+        supabaseClient,
+        session,
+        'media.imported',
+        parsed.data.folder,
+        asset.assetId,
+        `Imported and optimized external image to ${Math.round(asset.cardBytes / 1024)} KB WebP`,
+      );
+      res.status(201).json({ asset });
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message || 'Unable to import external image URL.' });
+    }
+    return;
+  }
+
+  if (route === 'media' && method === 'DELETE') {
+    const body = getBody(req);
+    const urls = Array.isArray(body.urls) ? body.urls.filter((u): u is string => typeof u === 'string') : [];
+    if (urls.length > 0) {
+      await deleteStoredImageAssets(urls);
+    }
+    res.status(200).json({ ok: true });
+    return;
+  }
+
   const supabase = createServiceSupabase();
   if (!supabase) {
     res.status(503).json({
       error:
-        'Database storage is not configured on this serverless deployment. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Vercel.',
+        'Database storage is not configured on this serverless deployment. Configure server database credentials in Vercel.',
     });
     return;
   }
@@ -367,9 +468,9 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
             : (coursesRes.data || []).map(mapCourse),
         faculty:
           facultyRes.error || (facultyRes.data || []).length === 0
-            ? INITIAL_FACULTY
-            : (facultyRes.data || []).map(mapFaculty),
-        results: resultsRes.error ? [] : (resultsRes.data || []).map(mapResult),
+            ? sortFacultyList(INITIAL_FACULTY)
+            : sortFacultyList((facultyRes.data || []).map(mapFaculty)),
+        results: resultsRes.error ? [] : sortResultsList((resultsRes.data || []).map(mapResult)),
         notices:
           noticesRes.error || (noticesRes.data || []).length === 0
             ? INITIAL_NOTICES
@@ -496,12 +597,12 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
     }
   }
 
-  // Faculty POST / PATCH
+  // Faculty POST / PATCH / DELETE
   if (resource === 'faculty') {
     if (method === 'POST' && !itemId) {
       const parsed = facultyCreateSchema.safeParse(getBody(req));
       if (!parsed.success) {
-        res.status(400).json({ error: 'Check faculty details and try again.' });
+        res.status(400).json({ error: parsed.error.issues[0]?.message || 'Check faculty details and try again.' });
         return;
       }
       const { data, error } = await supabase
@@ -509,15 +610,23 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
         .insert({
           display_name: parsed.data.displayName,
           subject: parsed.data.subject,
-          qualification: parsed.data.qualification,
-          experience_text: parsed.data.experienceText,
+          designation: parsed.data.designation || '',
+          qualification: parsed.data.qualification || '',
+          experience_text: parsed.data.experienceText || '',
           bio: parsed.data.bio,
-          is_published: parsed.data.isPublished,
+          achievements: parsed.data.achievements || '',
+          photo_path: parsed.data.photoUrl || null,
+          photo_detail_url: parsed.data.photoDetailUrl || null,
+          photo_thumb_url: parsed.data.photoThumbUrl || null,
+          photo_blur: parsed.data.photoBlurUrl || null,
+          display_order: parsed.data.displayOrder ?? 0,
+          is_archived: Boolean(parsed.data.isArchived),
+          is_published: parsed.data.isArchived ? false : parsed.data.isPublished,
         })
         .select()
         .single();
       if (error || !data) {
-        res.status(500).json({ error: 'Failed to create faculty profile.' });
+        res.status(500).json({ error: 'Failed to create faculty profile. Ensure migration 0004 has been applied.' });
         return;
       }
       await writeAuditLog(supabase, session, 'faculty.created', 'faculty', String(data.id), `Added faculty: ${parsed.data.displayName}`);
@@ -525,23 +634,77 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
       return;
     }
     if (method === 'PATCH' && itemId) {
-      const body = getBody(req);
+      const parsed = facultyUpdateSchema.safeParse(getBody(req));
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid faculty update.' });
+        return;
+      }
+      const { data: existing } = await supabase.from('faculty').select('*').eq('id', itemId).maybeSingle();
+      if (!existing) {
+        res.status(404).json({ error: 'Faculty profile not found.' });
+        return;
+      }
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (parsed.data.displayName !== undefined) patch.display_name = parsed.data.displayName;
+      if (parsed.data.subject !== undefined) patch.subject = parsed.data.subject;
+      if (parsed.data.designation !== undefined) patch.designation = parsed.data.designation;
+      if (parsed.data.qualification !== undefined) patch.qualification = parsed.data.qualification;
+      if (parsed.data.experienceText !== undefined) patch.experience_text = parsed.data.experienceText;
+      if (parsed.data.bio !== undefined) patch.bio = parsed.data.bio;
+      if (parsed.data.achievements !== undefined) patch.achievements = parsed.data.achievements;
+      if (parsed.data.displayOrder !== undefined) patch.display_order = parsed.data.displayOrder;
+      if (parsed.data.isArchived !== undefined) {
+        patch.is_archived = parsed.data.isArchived;
+        if (parsed.data.isArchived) patch.is_published = false;
+      }
+      if (parsed.data.isPublished !== undefined) patch.is_published = parsed.data.isPublished;
+      if (parsed.data.photoUrl !== undefined) {
+        patch.photo_path = parsed.data.photoUrl || null;
+        patch.photo_detail_url = parsed.data.photoDetailUrl ?? null;
+        patch.photo_thumb_url = parsed.data.photoThumbUrl ?? null;
+        patch.photo_blur = parsed.data.photoBlurUrl ?? null;
+      }
+
       const { data, error } = await supabase
         .from('faculty')
-        .update({ is_published: Boolean(body.isPublished) })
+        .update(patch)
         .eq('id', itemId)
         .select()
         .single();
       if (error || !data) {
+        res.status(500).json({ error: 'Failed to update faculty profile.' });
+        return;
+      }
+      if (parsed.data.photoUrl !== undefined && existing.photo_path && existing.photo_path !== parsed.data.photoUrl) {
+        await deleteStoredImageAssets([String(existing.photo_path), existing.photo_detail_url ? String(existing.photo_detail_url) : null, existing.photo_thumb_url ? String(existing.photo_thumb_url) : null]);
+      }
+      await writeAuditLog(supabase, session, 'faculty.updated', 'faculty', itemId, `Updated faculty: ${String(data.display_name)}`);
+      res.status(200).json({ faculty: mapFaculty(data) });
+      return;
+    }
+    if (method === 'DELETE' && itemId) {
+      const { data: existing } = await supabase.from('faculty').select('*').eq('id', itemId).maybeSingle();
+      if (!existing) {
         res.status(404).json({ error: 'Faculty profile not found.' });
         return;
       }
-      res.status(200).json({ faculty: mapFaculty(data) });
+      const { error } = await supabase.from('faculty').delete().eq('id', itemId);
+      if (error) {
+        res.status(500).json({ error: 'Failed to delete faculty profile.' });
+        return;
+      }
+      await deleteStoredImageAssets([
+        existing.photo_path ? String(existing.photo_path) : null,
+        existing.photo_detail_url ? String(existing.photo_detail_url) : null,
+        existing.photo_thumb_url ? String(existing.photo_thumb_url) : null,
+      ]);
+      await writeAuditLog(supabase, session, 'faculty.deleted', 'faculty', itemId, `Deleted faculty: ${String(existing.display_name)}`);
+      res.status(200).json({ ok: true });
       return;
     }
   }
 
-  // Results POST / PATCH
+  // Results POST / PATCH / DELETE
   if (resource === 'results') {
     if (method === 'POST' && !itemId) {
       const parsed = resultCreateSchema.safeParse(getBody(req));
@@ -557,15 +720,23 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
           student_display_name: parsed.data.studentDisplayName,
           program: parsed.data.program,
           exam_year: parsed.data.examYear,
-          achievement: parsed.data.achievement,
+          achievement: parsed.data.achievement || '',
           rank_or_score: parsed.data.rankOrScore,
+          percentile: parsed.data.percentile || '',
+          stream_note: parsed.data.streamNote || 'Classroom Program',
+          photo_path: parsed.data.photoUrl || null,
+          photo_detail_url: parsed.data.photoDetailUrl || null,
+          photo_thumb_url: parsed.data.photoThumbUrl || null,
+          photo_blur: parsed.data.photoBlurUrl || null,
+          display_order: parsed.data.displayOrder ?? 0,
+          is_archived: Boolean(parsed.data.isArchived),
           permission_confirmed: parsed.data.permissionConfirmed,
-          is_published: parsed.data.isPublished,
+          is_published: parsed.data.isArchived ? false : parsed.data.isPublished,
         })
         .select()
         .single();
       if (error || !data) {
-        res.status(500).json({ error: 'Failed to save result.' });
+        res.status(500).json({ error: 'Failed to save result. Ensure migration 0004 has been applied.' });
         return;
       }
       await writeAuditLog(supabase, session, 'result.created', 'result', String(data.id), `Added result: ${parsed.data.studentDisplayName}`);
@@ -573,7 +744,11 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
       return;
     }
     if (method === 'PATCH' && itemId) {
-      const body = getBody(req);
+      const parsed = resultUpdateSchema.safeParse(getBody(req));
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid result update.' });
+        return;
+      }
       const { data: current } = await supabase
         .from('public_results')
         .select('*')
@@ -584,21 +759,46 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
         return;
       }
       const nextPermission =
-        typeof body.permissionConfirmed === 'boolean'
-          ? body.permissionConfirmed
+        parsed.data.permissionConfirmed !== undefined
+          ? parsed.data.permissionConfirmed
           : Boolean(current.permission_confirmed);
-      const nextPublished =
-        typeof body.isPublished === 'boolean' ? body.isPublished : Boolean(current.is_published);
+      const nextArchived =
+        parsed.data.isArchived !== undefined
+          ? parsed.data.isArchived
+          : Boolean(current.is_archived);
+      const nextPublished = nextArchived
+        ? false
+        : parsed.data.isPublished !== undefined
+          ? parsed.data.isPublished
+          : Boolean(current.is_published);
       if (nextPublished && !nextPermission) {
         res.status(400).json({ error: 'Student/guardian permission must be confirmed before publishing.' });
         return;
       }
+      const patch: Record<string, unknown> = {
+        permission_confirmed: nextPermission,
+        is_published: nextPublished,
+        is_archived: nextArchived,
+        updated_at: new Date().toISOString(),
+      };
+      if (parsed.data.studentDisplayName !== undefined) patch.student_display_name = parsed.data.studentDisplayName;
+      if (parsed.data.program !== undefined) patch.program = parsed.data.program;
+      if (parsed.data.examYear !== undefined) patch.exam_year = parsed.data.examYear;
+      if (parsed.data.rankOrScore !== undefined) patch.rank_or_score = parsed.data.rankOrScore;
+      if (parsed.data.percentile !== undefined) patch.percentile = parsed.data.percentile;
+      if (parsed.data.achievement !== undefined) patch.achievement = parsed.data.achievement;
+      if (parsed.data.streamNote !== undefined) patch.stream_note = parsed.data.streamNote;
+      if (parsed.data.displayOrder !== undefined) patch.display_order = parsed.data.displayOrder;
+      if (parsed.data.photoUrl !== undefined) {
+        patch.photo_path = parsed.data.photoUrl || null;
+        patch.photo_detail_url = parsed.data.photoDetailUrl ?? null;
+        patch.photo_thumb_url = parsed.data.photoThumbUrl ?? null;
+        patch.photo_blur = parsed.data.photoBlurUrl ?? null;
+      }
+
       const { data, error } = await supabase
         .from('public_results')
-        .update({
-          permission_confirmed: nextPermission,
-          is_published: nextPublished,
-        })
+        .update(patch)
         .eq('id', itemId)
         .select()
         .single();
@@ -606,7 +806,35 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
         res.status(500).json({ error: 'Failed to update result.' });
         return;
       }
+      if (parsed.data.photoUrl !== undefined && current.photo_path && current.photo_path !== parsed.data.photoUrl) {
+        await deleteStoredImageAssets([String(current.photo_path), current.photo_detail_url ? String(current.photo_detail_url) : null, current.photo_thumb_url ? String(current.photo_thumb_url) : null]);
+      }
+      await writeAuditLog(supabase, session, 'result.updated', 'result', itemId, `Updated result: ${String(data.student_display_name)}`);
       res.status(200).json({ result: mapResult(data) });
+      return;
+    }
+    if (method === 'DELETE' && itemId) {
+      const { data: current } = await supabase
+        .from('public_results')
+        .select('*')
+        .eq('id', itemId)
+        .maybeSingle();
+      if (!current) {
+        res.status(404).json({ error: 'Result not found.' });
+        return;
+      }
+      const { error } = await supabase.from('public_results').delete().eq('id', itemId);
+      if (error) {
+        res.status(500).json({ error: 'Failed to delete result.' });
+        return;
+      }
+      await deleteStoredImageAssets([
+        current.photo_path ? String(current.photo_path) : null,
+        current.photo_detail_url ? String(current.photo_detail_url) : null,
+        current.photo_thumb_url ? String(current.photo_thumb_url) : null,
+      ]);
+      await writeAuditLog(supabase, session, 'result.deleted', 'result', itemId, `Deleted result: ${String(current.student_display_name)}`);
+      res.status(200).json({ ok: true });
       return;
     }
   }

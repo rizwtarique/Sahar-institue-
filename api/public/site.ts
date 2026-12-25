@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { INITIAL_COURSES, INITIAL_FACULTY, INITIAL_NOTICES } from '../../src/lib/seedData';
+import { sortFacultyList, sortResultsList } from '../../src/lib/validation';
 
 interface ResLike {
   status: (code: number) => ResLike;
@@ -7,9 +8,21 @@ interface ResLike {
   setHeader: (name: string, value: string) => void;
 }
 
+function makeInitials(name: string): string {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() || '')
+      .join('') || 'SI'
+  );
+}
+
 export default async function handler(_req: unknown, res: ResLike): Promise<void> {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+  // Short CDN TTL so CMS edits propagate quickly while still caching bursts
+  res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=60');
 
   const supabaseUrl = (
     process.env.SUPABASE_URL ||
@@ -30,13 +43,12 @@ export default async function handler(_req: unknown, res: ResLike): Promise<void
       });
       const [coursesRes, facultyRes, resultsRes, noticesRes] = await Promise.all([
         supabase.from('courses').select('*').eq('is_published', true).order('created_at', { ascending: false }),
-        supabase.from('faculty').select('*').eq('is_published', true).order('created_at', { ascending: false }),
+        supabase.from('faculty').select('*').eq('is_published', true),
         supabase
           .from('public_results')
           .select('*')
           .eq('is_published', true)
-          .eq('permission_confirmed', true)
-          .order('created_at', { ascending: false }),
+          .eq('permission_confirmed', true),
         supabase
           .from('notices')
           .select('*')
@@ -46,6 +58,61 @@ export default async function handler(_req: unknown, res: ResLike): Promise<void
       ]);
 
       if (!coursesRes.error && !facultyRes.error && !resultsRes.error && !noticesRes.error) {
+        const facultyRows = (facultyRes.data || []).filter((row) => !Boolean(row.is_archived));
+        const resultRows = (resultsRes.data || []).filter((row) => !Boolean(row.is_archived));
+
+        const mappedFaculty = sortFacultyList(
+          facultyRows.map((row) => {
+            const displayName = String(row.display_name ?? '');
+            return {
+              id: String(row.id),
+              displayName,
+              subject: String(row.subject ?? ''),
+              designation: String(row.designation ?? ''),
+              qualification: String(row.qualification ?? ''),
+              experienceText: String(row.experience_text ?? ''),
+              photoUrl: row.photo_path ? String(row.photo_path) : null,
+              photoDetailUrl: row.photo_detail_url ? String(row.photo_detail_url) : row.photo_path ? String(row.photo_path) : null,
+              photoThumbUrl: row.photo_thumb_url ? String(row.photo_thumb_url) : row.photo_path ? String(row.photo_path) : null,
+              photoBlurUrl: row.photo_blur ? String(row.photo_blur) : null,
+              initials: makeInitials(displayName),
+              bio: String(row.bio ?? ''),
+              achievements: String(row.achievements ?? ''),
+              focusAreas: [String(row.subject ?? '')].filter(Boolean),
+              displayOrder: Number(row.display_order ?? 0),
+              isArchived: false,
+              isPublished: Boolean(row.is_published),
+              isSample: false,
+              createdAt: String(row.created_at ?? ''),
+              updatedAt: String(row.updated_at ?? row.created_at ?? ''),
+            };
+          }),
+        );
+
+        const mappedResults = sortResultsList(
+          resultRows.map((row) => ({
+            id: String(row.id),
+            studentDisplayName: String(row.student_display_name ?? ''),
+            program: (row.program === 'NEET' ? 'NEET' : 'JEE') as 'JEE' | 'NEET',
+            examYear: Number(row.exam_year ?? 2026),
+            achievement: String(row.achievement ?? ''),
+            rankOrScore: String(row.rank_or_score ?? ''),
+            percentile: String(row.percentile ?? ''),
+            streamNote: String(row.stream_note ?? 'Classroom Program'),
+            photoUrl: row.photo_path ? String(row.photo_path) : null,
+            photoDetailUrl: row.photo_detail_url ? String(row.photo_detail_url) : row.photo_path ? String(row.photo_path) : null,
+            photoThumbUrl: row.photo_thumb_url ? String(row.photo_thumb_url) : row.photo_path ? String(row.photo_path) : null,
+            photoBlurUrl: row.photo_blur ? String(row.photo_blur) : null,
+            displayOrder: Number(row.display_order ?? 0),
+            isArchived: false,
+            permissionConfirmed: Boolean(row.permission_confirmed),
+            isPublished: Boolean(row.is_published),
+            isSample: false,
+            createdAt: String(row.created_at ?? ''),
+            updatedAt: String(row.updated_at ?? row.created_at ?? ''),
+          })),
+        );
+
         res.status(200).json({
           courses: (
             (coursesRes.data || []).length > 0
@@ -71,39 +138,8 @@ export default async function handler(_req: unknown, res: ResLike): Promise<void
                 }))
               : INITIAL_COURSES.filter((c) => c.isPublished && !c.isSample)
           ).filter((c) => c.program === 'JEE' || c.program === 'NEET'),
-          faculty:
-            (facultyRes.data || []).length > 0
-              ? (facultyRes.data || []).map((row) => ({
-                  id: String(row.id),
-                  displayName: String(row.display_name ?? ''),
-                  subject: String(row.subject ?? ''),
-                  qualification: String(row.qualification ?? ''),
-                  experienceText: String(row.experience_text ?? ''),
-                  photoUrl: row.photo_path ? String(row.photo_path) : null,
-                  initials: String(row.display_name ?? 'FI')
-                    .split(/\s+/)
-                    .filter(Boolean)
-                    .slice(0, 2)
-                    .map((p) => p[0]?.toUpperCase() || '')
-                    .join(''),
-                  bio: String(row.bio ?? ''),
-                  focusAreas: [String(row.subject ?? '')].filter(Boolean),
-                  isPublished: Boolean(row.is_published),
-                  isSample: false,
-                }))
-              : INITIAL_FACULTY,
-          results: (resultsRes.data || []).map((row) => ({
-            id: String(row.id),
-            studentDisplayName: String(row.student_display_name ?? ''),
-            program: row.program || 'JEE',
-            examYear: Number(row.exam_year ?? 2026),
-            achievement: String(row.achievement ?? ''),
-            rankOrScore: String(row.rank_or_score ?? ''),
-            streamNote: 'Classroom Program',
-            permissionConfirmed: Boolean(row.permission_confirmed),
-            isPublished: Boolean(row.is_published),
-            isSample: false,
-          })),
+          faculty: mappedFaculty.length > 0 ? mappedFaculty : INITIAL_FACULTY,
+          results: mappedResults,
           notices:
             (noticesRes.data || []).length > 0
               ? (noticesRes.data || []).map((row) => ({
@@ -125,7 +161,7 @@ export default async function handler(_req: unknown, res: ResLike): Promise<void
 
   res.status(200).json({
     courses: INITIAL_COURSES.filter((c) => c.isPublished && !c.isSample),
-    faculty: INITIAL_FACULTY,
+    faculty: sortFacultyList(INITIAL_FACULTY.filter((f) => f.isPublished && !f.isArchived && !f.isSample)),
     results: [],
     notices: INITIAL_NOTICES.filter((n) => n.isPublished && n.audience === 'all'),
   });

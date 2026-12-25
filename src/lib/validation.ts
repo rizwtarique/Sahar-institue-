@@ -1,6 +1,78 @@
 import { z } from 'zod';
 import type { AttendanceRecord, Enquiry, EnquiryStatus, TestScore } from './types';
 
+export const MAX_IMAGE_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
+export const ALLOWED_IMAGE_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
+
+export function isValidMediaUrl(value: string | null | undefined): boolean {
+  if (!value) return true;
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  // Allow managed local optimized media routes
+  if (/^\/api\/media\/(faculty|results)\/[a-f0-9-]{8,40}\/(card|detail|thumb)\.webp$/i.test(trimmed)) {
+    return true;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
+}
+
+export function isValidBlurDataUrl(value: string | null | undefined): boolean {
+  if (!value) return true;
+  return /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(value) && value.length <= 4096;
+}
+
+export function isSafeExternalImageUrlSyntax(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return false;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:') return false;
+  if (parsed.username || parsed.password) return false;
+  if (parsed.port && parsed.port !== '443') return false;
+  const host = parsed.hostname.toLowerCase();
+  if (!host || host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
+    return false;
+  }
+  // Reject obvious private/loopback IPv4 literals on the client immediately
+  if (/^(127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) {
+    return false;
+  }
+  return true;
+}
+
+const optionalMediaUrl = z
+  .string()
+  .trim()
+  .max(600)
+  .nullable()
+  .optional()
+  .refine((v) => isValidMediaUrl(v), 'Photo URL must be a valid HTTPS URL or uploaded asset.');
+
+const optionalBlurUrl = z
+  .string()
+  .max(4096)
+  .nullable()
+  .optional()
+  .refine((v) => isValidBlurDataUrl(v), 'Invalid blur placeholder.');
+
+export const externalImageUrlSchema = z.object({
+  url: z
+    .string()
+    .trim()
+    .min(10, 'Enter a valid HTTPS image URL.')
+    .max(1000, 'Image URL is too long.')
+    .refine(isSafeExternalImageUrlSyntax, 'Enter a public HTTPS direct image URL (PNG, JPEG, or WebP).'),
+  folder: z.enum(['faculty', 'results']),
+});
+
 export const enquirySchema = z.object({
   studentName: z
     .string()
@@ -59,29 +131,79 @@ export const courseCreateSchema = z.object({
 });
 
 export const facultyCreateSchema = z.object({
-  displayName: z.string().trim().min(2).max(100),
-  subject: z.string().trim().min(2).max(60),
-  qualification: z.string().trim().max(140).optional().default('Pending verification'),
-  experienceText: z.string().trim().max(100).optional().default('Pending verification'),
-  bio: z.string().trim().min(10).max(500),
+  displayName: z.string().trim().min(2, 'Enter the faculty full name.').max(100),
+  subject: z.string().trim().min(2, 'Select a subject or specialization.').max(80),
+  designation: z.string().trim().max(120).optional().default(''),
+  qualification: z.string().trim().max(140).optional().default(''),
+  experienceText: z.string().trim().max(100).optional().default(''),
+  bio: z.string().trim().min(10, 'Enter a short biography (at least 10 characters).').max(800),
+  achievements: z.string().trim().max(500).optional().default(''),
+  photoUrl: optionalMediaUrl,
+  photoDetailUrl: optionalMediaUrl,
+  photoThumbUrl: optionalMediaUrl,
+  photoBlurUrl: optionalBlurUrl,
+  displayOrder: z.number().int().min(0).max(9999).optional().default(0),
   isPublished: z.boolean().default(true),
+  isArchived: z.boolean().optional().default(false),
+});
+
+export const facultyUpdateSchema = z.object({
+  displayName: z.string().trim().min(2).max(100).optional(),
+  subject: z.string().trim().min(2).max(80).optional(),
+  designation: z.string().trim().max(120).optional(),
+  qualification: z.string().trim().max(140).optional(),
+  experienceText: z.string().trim().max(100).optional(),
+  bio: z.string().trim().min(10).max(800).optional(),
+  achievements: z.string().trim().max(500).optional(),
+  photoUrl: optionalMediaUrl,
+  photoDetailUrl: optionalMediaUrl,
+  photoThumbUrl: optionalMediaUrl,
+  photoBlurUrl: optionalBlurUrl,
+  displayOrder: z.number().int().min(0).max(9999).optional(),
+  isPublished: z.boolean().optional(),
+  isArchived: z.boolean().optional(),
 });
 
 export const resultCreateSchema = z
   .object({
-    studentDisplayName: z.string().trim().min(2).max(100),
+    studentDisplayName: z.string().trim().min(2, 'Enter the student name.').max(100),
     program: z.enum(['JEE', 'NEET']),
-    examYear: z.number().int().min(2020).max(2030),
-    achievement: z.string().trim().min(3).max(160),
-    rankOrScore: z.string().trim().min(1).max(60),
+    examYear: z.number().int().min(2015).max(2035),
+    rankOrScore: z.string().trim().min(1, 'Enter the verified rank or score.').max(80),
+    percentile: z.string().trim().max(80).optional().default(''),
+    achievement: z.string().trim().max(240).optional().default(''),
     streamNote: z.string().trim().max(100).optional().default('Classroom Program'),
+    photoUrl: optionalMediaUrl,
+    photoDetailUrl: optionalMediaUrl,
+    photoThumbUrl: optionalMediaUrl,
+    photoBlurUrl: optionalBlurUrl,
+    displayOrder: z.number().int().min(0).max(9999).optional().default(0),
     permissionConfirmed: z.boolean(),
     isPublished: z.boolean().default(false),
+    isArchived: z.boolean().optional().default(false),
   })
   .refine((data) => !data.isPublished || data.permissionConfirmed, {
     message: 'Student/guardian permission must be confirmed before publishing.',
     path: ['permissionConfirmed'],
   });
+
+export const resultUpdateSchema = z.object({
+  studentDisplayName: z.string().trim().min(2).max(100).optional(),
+  program: z.enum(['JEE', 'NEET']).optional(),
+  examYear: z.number().int().min(2015).max(2035).optional(),
+  rankOrScore: z.string().trim().min(1).max(80).optional(),
+  percentile: z.string().trim().max(80).optional(),
+  achievement: z.string().trim().max(240).optional(),
+  streamNote: z.string().trim().max(100).optional(),
+  photoUrl: optionalMediaUrl,
+  photoDetailUrl: optionalMediaUrl,
+  photoThumbUrl: optionalMediaUrl,
+  photoBlurUrl: optionalBlurUrl,
+  displayOrder: z.number().int().min(0).max(9999).optional(),
+  permissionConfirmed: z.boolean().optional(),
+  isPublished: z.boolean().optional(),
+  isArchived: z.boolean().optional(),
+});
 
 export const noticeCreateSchema = z.object({
   title: z.string().trim().min(3).max(140),
@@ -262,4 +384,32 @@ export function buildEnquiryWhatsAppMessage(details: {
     lines.push(`Enquiry Page: ${details.sourcePage}`);
   }
   return lines.join('\n');
+}
+
+export function formatByteSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function sortFacultyList<T extends { displayOrder?: number; displayName?: string; createdAt?: string }>(
+  items: T[],
+): T[] {
+  return [...items].sort((a, b) => {
+    const orderDiff = (a.displayOrder ?? 0) - (b.displayOrder ?? 0);
+    if (orderDiff !== 0) return orderDiff;
+    return (a.createdAt || '').localeCompare(b.createdAt || '');
+  });
+}
+
+export function sortResultsList<T extends { examYear: number; displayOrder?: number; createdAt?: string }>(
+  items: T[],
+): T[] {
+  return [...items].sort((a, b) => {
+    if (b.examYear !== a.examYear) return b.examYear - a.examYear;
+    const orderDiff = (a.displayOrder ?? 0) - (b.displayOrder ?? 0);
+    if (orderDiff !== 0) return orderDiff;
+    return (b.createdAt || '').localeCompare(a.createdAt || '');
+  });
 }

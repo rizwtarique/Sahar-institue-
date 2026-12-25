@@ -49,14 +49,23 @@ export interface FacultyMember {
   id: string;
   displayName: string;
   subject: string;
+  designation?: string;
   qualification: string;
   experienceText: string;
   photoUrl: string | null;
+  photoDetailUrl?: string | null;
+  photoThumbUrl?: string | null;
+  photoBlurUrl?: string | null;
   initials: string;
   bio: string;
+  achievements?: string;
   focusAreas: string[];
+  displayOrder?: number;
+  isArchived?: boolean;
   isPublished: boolean;
   isSample?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface PublicResult {
@@ -66,10 +75,35 @@ export interface PublicResult {
   examYear: number;
   achievement: string;
   rankOrScore: string;
+  percentile?: string;
   streamNote: string;
+  photoUrl?: string | null;
+  photoDetailUrl?: string | null;
+  photoThumbUrl?: string | null;
+  photoBlurUrl?: string | null;
+  displayOrder?: number;
+  isArchived?: boolean;
   permissionConfirmed: boolean;
   isPublished: boolean;
   isSample?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface MediaUploadResult {
+  assetId: string;
+  folder: 'faculty' | 'results';
+  photoUrl: string;
+  photoDetailUrl: string;
+  photoThumbUrl: string;
+  photoBlurUrl: string;
+  originalBytes: number;
+  cardBytes: number;
+  thumbBytes: number;
+  detailBytes: number;
+  width: number;
+  height: number;
+  storageBackend: 'supabase' | 'local';
 }
 
 export interface Notice {

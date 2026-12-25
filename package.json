@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/lib/validation.test.ts"
+    "test": "tsx --test src/lib/validation.test.ts lib/mediaService.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -23,6 +23,7 @@
     "lucide-react": "^0.546.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
+    "sharp": "^0.35.6",
     "vite": "^8.3.0",
     "zod": "^4.6.7"
   },

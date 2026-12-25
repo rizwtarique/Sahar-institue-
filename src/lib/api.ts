@@ -4,6 +4,7 @@ import type {
   Enquiry,
   EnquiryStatus,
   FacultyMember,
+  MediaUploadResult,
   Notice,
   ProgramType,
   PublicResult,
@@ -40,9 +41,44 @@ async function requestJson<T>(
   return data;
 }
 
+export interface FacultyPayload {
+  displayName: string;
+  subject: string;
+  designation?: string;
+  qualification?: string;
+  experienceText?: string;
+  bio: string;
+  achievements?: string;
+  photoUrl?: string | null;
+  photoDetailUrl?: string | null;
+  photoThumbUrl?: string | null;
+  photoBlurUrl?: string | null;
+  displayOrder?: number;
+  isPublished?: boolean;
+  isArchived?: boolean;
+}
+
+export interface ResultPayload {
+  studentDisplayName: string;
+  program: 'JEE' | 'NEET';
+  examYear: number;
+  rankOrScore: string;
+  percentile?: string;
+  achievement?: string;
+  streamNote?: string;
+  photoUrl?: string | null;
+  photoDetailUrl?: string | null;
+  photoThumbUrl?: string | null;
+  photoBlurUrl?: string | null;
+  displayOrder?: number;
+  permissionConfirmed: boolean;
+  isPublished: boolean;
+  isArchived?: boolean;
+}
+
 export const api = {
   getPublicSite(): Promise<PublicSiteData> {
-    return requestJson<PublicSiteData>('/api/public/site');
+    return requestJson<PublicSiteData>('/api/public/site', { cache: 'no-store' });
   },
 
   submitEnquiry(payload: {
@@ -105,13 +141,39 @@ export const api = {
   },
 
   getAdminOverview(token: string) {
-    return requestJson<AdminOverviewData>('/api/admin/overview', {}, token);
+    return requestJson<AdminOverviewData>('/api/admin/overview', { cache: 'no-store' }, token);
   },
 
   getAuditLogs(token: string) {
     return requestJson<{ auditLogs: import('./types').AuditLogEntry[] }>('/api/admin/audit-logs', {}, token);
   },
 
+  // Media upload & SSRF-safe external HTTPS import
+  uploadMedia(token: string, payload: { folder: 'faculty' | 'results'; dataUrl: string; filename?: string }) {
+    return requestJson<{ asset: MediaUploadResult }>(
+      '/api/admin/media/upload',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token,
+    );
+  },
+
+  importMediaFromUrl(token: string, payload: { folder: 'faculty' | 'results'; url: string }) {
+    return requestJson<{ asset: MediaUploadResult }>(
+      '/api/admin/media/import-url',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token,
+    );
+  },
+
+  deleteMedia(token: string, urls: string[]) {
+    return requestJson<{ ok: boolean }>(
+      '/api/admin/media',
+      { method: 'DELETE', body: JSON.stringify({ urls }) },
+      token,
+    );
+  },
+
+  // Enquiries
   updateEnquiry(token: string, id: string, payload: { status?: EnquiryStatus; adminNotes?: string }) {
     return requestJson<{ enquiry: Enquiry }>(
       `/api/admin/enquiries/${encodeURIComponent(id)}`,
@@ -128,6 +190,7 @@ export const api = {
     );
   },
 
+  // Courses
   createCourse(
     token: string,
     payload: {
@@ -156,20 +219,19 @@ export const api = {
     );
   },
 
-  createFaculty(
-    token: string,
-    payload: {
-      displayName: string;
-      subject: string;
-      qualification: string;
-      experienceText: string;
-      bio: string;
-      isPublished: boolean;
-    },
-  ) {
+  // Faculty CMS
+  createFaculty(token: string, payload: FacultyPayload) {
     return requestJson<{ faculty: FacultyMember }>(
       '/api/admin/faculty',
       { method: 'POST', body: JSON.stringify(payload) },
+      token,
+    );
+  },
+
+  updateFaculty(token: string, id: string, payload: Partial<FacultyPayload>) {
+    return requestJson<{ faculty: FacultyMember }>(
+      `/api/admin/faculty/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
       token,
     );
   },
@@ -182,19 +244,16 @@ export const api = {
     );
   },
 
-  createResult(
-    token: string,
-    payload: {
-      studentDisplayName: string;
-      program: 'JEE' | 'NEET';
-      examYear: number;
-      achievement: string;
-      rankOrScore: string;
-      streamNote: string;
-      permissionConfirmed: boolean;
-      isPublished: boolean;
-    },
-  ) {
+  deleteFaculty(token: string, id: string) {
+    return requestJson<{ ok: boolean }>(
+      `/api/admin/faculty/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+      token,
+    );
+  },
+
+  // Results CMS
+  createResult(token: string, payload: ResultPayload) {
     return requestJson<{ result: PublicResult }>(
       '/api/admin/results',
       { method: 'POST', body: JSON.stringify(payload) },
@@ -202,11 +261,7 @@ export const api = {
     );
   },
 
-  updateResult(
-    token: string,
-    id: string,
-    payload: { permissionConfirmed?: boolean; isPublished?: boolean },
-  ) {
+  updateResult(token: string, id: string, payload: Partial<ResultPayload>) {
     return requestJson<{ result: PublicResult }>(
       `/api/admin/results/${encodeURIComponent(id)}`,
       { method: 'PATCH', body: JSON.stringify(payload) },
@@ -214,6 +269,15 @@ export const api = {
     );
   },
 
+  deleteResult(token: string, id: string) {
+    return requestJson<{ ok: boolean }>(
+      `/api/admin/results/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+      token,
+    );
+  },
+
+  // Notices
   createNotice(
     token: string,
     payload: { title: string; body: string; audience: 'all' | 'students' | 'faculty'; isPublished: boolean },

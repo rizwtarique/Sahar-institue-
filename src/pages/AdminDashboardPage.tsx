@@ -15,6 +15,8 @@ import {
 import { api } from '../lib/api';
 import { computeEnquiryStats, sanitizeCsvCell } from '../lib/validation';
 import { BrandMark, FilterTabs } from '../components/ui/Primitives';
+import { FacultyManager } from '../components/admin/FacultyManager';
+import { ResultsManager } from '../components/admin/ResultsManager';
 import type { AdminOverviewData, Enquiry, EnquiryStatus, ProgramType } from '../lib/types';
 
 type AdminTab = 'overview' | 'enquiries' | 'courses' | 'faculty' | 'results' | 'notices' | 'audit';
@@ -58,18 +60,6 @@ export function AdminDashboardPage({
   const [selectedEnquiry, setSelectedEnquiry] = useState<Enquiry | null>(null);
   const [noteDraft, setNoteDraft] = useState('');
 
-  // Inline create forms state
-  const [newResult, setNewResult] = useState({
-    studentDisplayName: '',
-    program: 'JEE' as 'JEE' | 'NEET',
-    examYear: 2026,
-    achievement: '',
-    rankOrScore: '',
-    streamNote: 'Classroom Program',
-    permissionConfirmed: false,
-    isPublished: false,
-  });
-
   const [newNotice, setNewNotice] = useState({
     title: '',
     body: '',
@@ -84,14 +74,6 @@ export function AdminDashboardPage({
     weeklyHours: '18 hrs / week',
     description: '',
     subjectsText: 'Physics, Chemistry, Mathematics',
-  });
-
-  const [newFaculty, setNewFaculty] = useState({
-    displayName: '',
-    subject: 'Physics',
-    qualification: '',
-    experienceText: '',
-    bio: '',
   });
 
   const isAuthenticated = Boolean(token) || cookieAuthenticated;
@@ -831,132 +813,26 @@ export function AdminDashboardPage({
           </div>
         )}
 
-        {/* FACULTY */}
+        {/* FACULTY CMS */}
         {data && tab === 'faculty' && (
-          <div className="space-y-6">
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                try {
-                  await api.createFaculty(activeToken, { ...newFaculty, isPublished: true });
-                  setNewFaculty({ displayName: '', subject: 'Physics', qualification: '', experienceText: '', bio: '' });
-                  notify('Faculty profile added');
-                  await loadOverview(activeToken);
-                  onPublicDataRefresh();
-                } catch (err) {
-                  notify((err as Error).message);
-                }
-              }}
-              className="rounded-xl border border-[#E8E3EF] bg-white p-6 grid grid-cols-1 md:grid-cols-2 gap-3"
-            >
-              <input required placeholder="Approved display name" value={newFaculty.displayName} onChange={(e) => setNewFaculty({ ...newFaculty, displayName: e.target.value })} className="rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm" />
-              <select value={newFaculty.subject} onChange={(e) => setNewFaculty({ ...newFaculty, subject: e.target.value })} className="rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-sm">
-                <option value="Physics">Physics</option>
-                <option value="Chemistry">Chemistry</option>
-                <option value="Mathematics">Mathematics</option>
-                <option value="Biology">Biology</option>
-              </select>
-              <input placeholder="Verified qualification" value={newFaculty.qualification} onChange={(e) => setNewFaculty({ ...newFaculty, qualification: e.target.value })} className="rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm" />
-              <input placeholder="Verified experience" value={newFaculty.experienceText} onChange={(e) => setNewFaculty({ ...newFaculty, experienceText: e.target.value })} className="rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm" />
-              <textarea required placeholder="Short biography (min 10 chars)" value={newFaculty.bio} onChange={(e) => setNewFaculty({ ...newFaculty, bio: e.target.value })} className="md:col-span-2 rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm" rows={2} />
-              <button type="submit" className="md:col-span-2 sm:w-fit px-5 py-2 rounded-lg bg-[#5420B8] text-white text-sm font-semibold cursor-pointer">Add Faculty Profile</button>
-            </form>
-
-            <div className="rounded-xl border border-[#E8E3EF] bg-white divide-y divide-[#E8E3EF]">
-              {data.faculty.map((f) => (
-                <div key={f.id} className="p-4 flex items-center justify-between gap-4 text-sm">
-                  <div>
-                    <p className="font-semibold text-[#171321]">{f.displayName}</p>
-                    <p className="text-xs text-[#6B6675]">{f.subject} · {f.qualification}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        await api.toggleFaculty(activeToken, f.id, !f.isPublished);
-                        await loadOverview(activeToken);
-                        onPublicDataRefresh();
-                      } catch (err) {
-                        notify((err as Error).message || 'Failed to update faculty profile.');
-                      }
-                    }}
-                    className="text-xs font-semibold text-[#5420B8] cursor-pointer"
-                  >
-                    {f.isPublished ? 'Unpublish' : 'Publish'}
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
+          <FacultyManager
+            token={activeToken}
+            faculty={data.faculty}
+            onRefresh={() => loadOverview(activeToken)}
+            onPublicRefresh={onPublicDataRefresh}
+            onNotify={notify}
+          />
         )}
 
-        {/* RESULTS (with permission_confirmed gate) */}
+        {/* RESULTS CMS */}
         {data && tab === 'results' && (
-          <div className="space-y-6">
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                try {
-                  await api.createResult(activeToken, newResult);
-                  setNewResult({ ...newResult, studentDisplayName: '', achievement: '', rankOrScore: '', permissionConfirmed: false, isPublished: false });
-                  notify('Result entry saved');
-                  await loadOverview(activeToken);
-                  onPublicDataRefresh();
-                } catch (err) {
-                  notify((err as Error).message);
-                }
-              }}
-              className="rounded-xl border border-[#E8E3EF] bg-white p-6 grid grid-cols-1 md:grid-cols-2 gap-3"
-            >
-              <input required placeholder="Student display name" value={newResult.studentDisplayName} onChange={(e) => setNewResult({ ...newResult, studentDisplayName: e.target.value })} className="rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm" />
-              <select value={newResult.program} onChange={(e) => setNewResult({ ...newResult, program: e.target.value as 'JEE' | 'NEET' })} className="rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-sm">
-                <option value="JEE">JEE</option>
-                <option value="NEET">NEET</option>
-              </select>
-              <input required placeholder="Verified Rank or Score" value={newResult.rankOrScore} onChange={(e) => setNewResult({ ...newResult, rankOrScore: e.target.value })} className="rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm" />
-              <input required type="number" min={2020} max={2030} value={newResult.examYear} onChange={(e) => setNewResult({ ...newResult, examYear: Number(e.target.value) })} className="rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm tabular-nums" />
-              <input required placeholder="Achievement description" value={newResult.achievement} onChange={(e) => setNewResult({ ...newResult, achievement: e.target.value })} className="md:col-span-2 rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm" />
-              <label className="md:col-span-2 flex items-center gap-2 text-xs text-[#171321] cursor-pointer">
-                <input type="checkbox" checked={newResult.permissionConfirmed} onChange={(e) => setNewResult({ ...newResult, permissionConfirmed: e.target.checked })} />
-                <span>I confirm supporting evidence and student/guardian permission are verified.</span>
-              </label>
-              <label className="md:col-span-2 flex items-center gap-2 text-xs text-[#6B6675] cursor-pointer">
-                <input type="checkbox" checked={newResult.isPublished} onChange={(e) => setNewResult({ ...newResult, isPublished: e.target.checked })} />
-                <span>Publish immediately on public Results page (requires permission checked above)</span>
-              </label>
-              <button type="submit" className="md:col-span-2 sm:w-fit px-5 py-2 rounded-lg bg-[#5420B8] text-white text-sm font-semibold cursor-pointer">Save Result</button>
-            </form>
-
-            <div className="rounded-xl border border-[#E8E3EF] bg-white divide-y divide-[#E8E3EF]">
-              {data.results.map((r) => (
-                <div key={r.id} className="p-4 flex items-center justify-between gap-4 text-sm">
-                  <div>
-                    <p className="font-semibold text-[#171321]">
-                      {r.studentDisplayName} · {r.rankOrScore}
-                    </p>
-                    <p className="text-xs text-[#6B6675]">
-                      {r.program} {r.examYear} · {r.permissionConfirmed ? 'Permission confirmed' : 'Permission pending'}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        await api.updateResult(activeToken, r.id, { isPublished: !r.isPublished });
-                        await loadOverview(activeToken);
-                        onPublicDataRefresh();
-                      } catch (err) {
-                        notify((err as Error).message);
-                      }
-                    }}
-                    className="text-xs font-semibold text-[#5420B8] cursor-pointer"
-                  >
-                    {r.isPublished ? 'Unpublish' : 'Publish'}
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
+          <ResultsManager
+            token={activeToken}
+            results={data.results}
+            onRefresh={() => loadOverview(activeToken)}
+            onPublicRefresh={onPublicDataRefresh}
+            onNotify={notify}
+          />
         )}
 
         {/* NOTICES */}

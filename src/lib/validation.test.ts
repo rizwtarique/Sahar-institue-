@@ -7,11 +7,20 @@ import {
   computeEnquiryStats,
   computeTestSummary,
   enquirySchema,
+  externalImageUrlSchema,
+  facultyCreateSchema,
+  formatByteSize,
   isHoneypotTriggered,
+  isSafeExternalImageUrlSyntax,
   isSafeHref,
+  isValidBlurDataUrl,
+  isValidMediaUrl,
   normalizeIndianPhone,
   resultCreateSchema,
+  resultUpdateSchema,
   sanitizeCsvCell,
+  sortFacultyList,
+  sortResultsList,
 } from './validation';
 import { getRouteMeta, isKnownRoute, normalizePath } from './routes';
 import { INITIAL_COURSES, INITIAL_ENQUIRIES, INITIAL_FACULTY, INITIAL_RESULTS } from './seedData';
@@ -201,4 +210,82 @@ test('default seed data has official faculty, JEE/NEET only courses, and no samp
     true,
   );
 });
+
+test('media URL, blur placeholder, and external URL syntax validators enforce HTTPS and safe formats', () => {
+  assert.equal(isValidMediaUrl('/api/media/faculty/12345678-1234-1234-1234-1234567890ab/card.webp'), true);
+  assert.equal(isValidMediaUrl('https://utbfokrqojltzrylefju.supabase.co/storage/v1/object/public/sahar-media/faculty/a/card.webp'), true);
+  assert.equal(isValidMediaUrl('http://example.com/photo.jpg'), false);
+  assert.equal(isValidMediaUrl('javascript:alert(1)'), false);
+  assert.equal(isValidMediaUrl('/api/media/faculty/../../secret/card.webp'), false);
+
+  assert.equal(isValidBlurDataUrl('data:image/webp;base64,UklGRh4AAABXRUJQ'), true);
+  assert.equal(isValidBlurDataUrl('data:image/svg+xml;base64,PHN2Zz4='), false);
+
+  assert.equal(isSafeExternalImageUrlSyntax('https://i.ibb.co/sJXggJjC/photo.jpg'), true);
+  assert.equal(isSafeExternalImageUrlSyntax('http://i.ibb.co/sJXggJjC/photo.jpg'), false);
+  assert.equal(isSafeExternalImageUrlSyntax('https://localhost/a.png'), false);
+  assert.equal(isSafeExternalImageUrlSyntax('https://127.0.0.1/a.png'), false);
+  assert.equal(isSafeExternalImageUrlSyntax('https://192.168.1.5/a.png'), false);
+  assert.equal(isSafeExternalImageUrlSyntax('https://169.254.169.254/a.png'), false);
+  assert.equal(isSafeExternalImageUrlSyntax('https://user:pass@i.ibb.co/a.png'), false);
+  assert.equal(isSafeExternalImageUrlSyntax('https://i.ibb.co:8443/a.png'), false);
+
+  assert.equal(
+    externalImageUrlSchema.safeParse({ url: 'https://i.ibb.co/sJXggJjC/photo.jpg', folder: 'faculty' }).success,
+    true,
+  );
+  assert.equal(
+    externalImageUrlSchema.safeParse({ url: 'http://127.0.0.1/photo.jpg', folder: 'faculty' }).success,
+    false,
+  );
+});
+
+test('faculty and result CMS schemas validate fields and reject invalid media URLs', () => {
+  const validFaculty = facultyCreateSchema.safeParse({
+    displayName: 'Dr. Test Mentor',
+    subject: 'Physics',
+    designation: 'Senior Faculty',
+    qualification: 'M.Sc. Physics',
+    experienceText: '10+ years',
+    bio: 'Teaches conceptual mechanics and electromagnetism for JEE and NEET batches.',
+    achievements: 'Guided top qualifiers',
+    photoUrl: '/api/media/faculty/12345678-1234-1234-1234-1234567890ab/card.webp',
+    displayOrder: 5,
+    isPublished: true,
+  });
+  assert.equal(validFaculty.success, true);
+
+  const badFaculty = facultyCreateSchema.safeParse({
+    displayName: 'Dr. Test Mentor',
+    subject: 'Physics',
+    bio: 'Valid biography length here.',
+    photoUrl: 'javascript:alert(1)',
+    isPublished: true,
+  });
+  assert.equal(badFaculty.success, false);
+
+  assert.equal(resultUpdateSchema.safeParse({ percentile: '99.4 %ile', photoUrl: null }).success, true);
+});
+
+test('formatByteSize, sortFacultyList, and sortResultsList behave deterministically', () => {
+  assert.equal(formatByteSize(0), '0 B');
+  assert.equal(formatByteSize(512), '512 B');
+  assert.equal(formatByteSize(42 * 1024), '42 KB');
+  assert.equal(formatByteSize(2 * 1024 * 1024), '2.00 MB');
+
+  const sortedFaculty = sortFacultyList([
+    { displayName: 'B', displayOrder: 2, createdAt: '2026-01-01' },
+    { displayName: 'A', displayOrder: 1, createdAt: '2026-01-02' },
+    { displayName: 'C', displayOrder: 2, createdAt: '2026-01-03' },
+  ]);
+  assert.deepEqual(sortedFaculty.map((f) => f.displayName), ['A', 'B', 'C']);
+
+  const sortedResults = sortResultsList([
+    { id: 'r1', examYear: 2025, displayOrder: 1, createdAt: '2025-07-01' },
+    { id: 'r2', examYear: 2026, displayOrder: 2, createdAt: '2026-07-01' },
+    { id: 'r3', examYear: 2026, displayOrder: 1, createdAt: '2026-07-02' },
+  ]);
+  assert.deepEqual(sortedResults.map((r) => r.id), ['r3', 'r2', 'r1']);
+});
+
 

@@ -20,6 +20,7 @@ import {
   SafeImage,
   SectionHeading,
 } from '../components/ui/Primitives';
+import { OptimizedImage } from '../components/ui/OptimizedImage';
 import { INSTITUTE_CONFIG } from '../lib/config';
 import { ACADEMIC_DEPARTMENTS, HERO_MEDIA, INSTITUTE_FAQS } from '../lib/seedData';
 import { buildWhatsAppUrl } from '../lib/validation';
@@ -516,30 +517,28 @@ export function HomePage({ faculty, results, notices, onNavigate }: HomePageProp
                     className="w-full h-full text-left group rounded-xl border border-[#E8E3EF] bg-white overflow-hidden hover:border-[#C4B5FD] transition-colors flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5420B8]"
                   >
                     <div className="aspect-square bg-[#F7F3FF] overflow-hidden border-b border-[#E8E3EF]">
-                      {member.photoUrl ? (
-                        <SafeImage
-                          src={member.photoUrl}
-                          alt={member.displayName}
-                          className="w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
-                          fallbackLabel={member.initials}
-                        />
-                      ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#F7F3FF] to-[#EDE5FF] text-[#5420B8]">
-                          <span className="font-display text-4xl font-extrabold tracking-tight">
-                            {member.initials}
-                          </span>
-                          <span className="mt-2 text-xs font-medium text-[#6B6675]">
-                            {member.subject} Department
-                          </span>
-                        </div>
-                      )}
+                      <OptimizedImage
+                        src={member.photoUrl}
+                        thumbSrc={member.photoThumbUrl}
+                        detailSrc={member.photoDetailUrl}
+                        blurDataUrl={member.photoBlurUrl}
+                        alt={member.displayName}
+                        variant="card"
+                        loading="lazy"
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 280px"
+                        className="w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
+                        fallbackLabel={member.initials}
+                        fallbackSubtitle={`${member.subject} Department`}
+                      />
                     </div>
                     <div className="p-4 flex-1 flex flex-col">
                       <p className="text-xs text-[#5420B8] font-medium">{member.subject}</p>
                       <h3 className="mt-1 font-display text-base font-bold text-[#171321] leading-snug">
                         {member.displayName}
                       </h3>
-                      <p className="mt-1 text-xs font-medium text-[#171321]/80">{member.experienceText}</p>
+                      <p className="mt-1 text-xs font-medium text-[#171321]/80">
+                        {member.designation || member.experienceText}
+                      </p>
                       <p className="mt-0.5 text-xs text-[#6B6675]">{member.qualification}</p>
                     </div>
                   </button>
@@ -602,19 +601,46 @@ export function HomePage({ faculty, results, notices, onNavigate }: HomePageProp
                   className="rounded-xl border border-[#E8E3EF] bg-white p-5 flex flex-col justify-between"
                 >
                   <div>
-                    <div className="flex items-center justify-between text-xs text-[#6B6675]">
-                      <span className="font-semibold text-[#5420B8]">{item.program}</span>
-                      <span className="font-mono tabular-nums">{item.examYear}</span>
+                    <div className="flex items-start gap-3">
+                      <div className="h-12 w-12 rounded-lg overflow-hidden border border-[#E8E3EF] bg-[#F7F3FF] shrink-0">
+                        <OptimizedImage
+                          src={item.photoUrl}
+                          thumbSrc={item.photoThumbUrl}
+                          blurDataUrl={item.photoBlurUrl}
+                          alt={item.studentDisplayName}
+                          variant="thumb"
+                          loading="lazy"
+                          fallbackLabel={
+                            item.studentDisplayName
+                              .split(/\s+/)
+                              .filter(Boolean)
+                              .slice(0, 2)
+                              .map((p) => p[0]?.toUpperCase() || '')
+                              .join('') || 'SI'
+                          }
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between text-xs text-[#6B6675]">
+                          <span className="font-semibold text-[#5420B8]">{item.program}</span>
+                          <span className="font-mono tabular-nums">{item.examYear}</span>
+                        </div>
+                        <p className="mt-1 font-display text-lg font-bold text-[#171321] tabular-nums">
+                          {item.rankOrScore}
+                        </p>
+                      </div>
                     </div>
-                    <p className="mt-3 font-display text-lg font-bold text-[#171321]">
-                      {item.rankOrScore}
-                    </p>
-                    <p className="mt-1 text-sm font-medium text-[#171321]">
+                    <p className="mt-3 text-sm font-semibold text-[#171321]">
                       {item.studentDisplayName}
                     </p>
-                    <p className="mt-1.5 text-xs text-[#6B6675] leading-relaxed">
-                      {item.achievement}
-                    </p>
+                    {item.percentile && (
+                      <p className="text-xs font-medium text-[#5420B8] mt-0.5">{item.percentile}</p>
+                    )}
+                    {item.achievement && (
+                      <p className="mt-1.5 text-xs text-[#6B6675] leading-relaxed">
+                        {item.achievement}
+                      </p>
+                    )}
                   </div>
                   <div className="mt-4 pt-3 border-t border-[#E8E3EF] flex items-center gap-1.5 text-xs text-[#6B6675]">
                     <ShieldCheck className="h-3.5 w-3.5 text-[#5420B8]" aria-hidden="true" />

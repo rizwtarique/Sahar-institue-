@@ -143,7 +143,7 @@ export function FilterTabs<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[#F7F3FF] border border-[#E8E3EF]"
+      className="inline-flex flex-nowrap overflow-x-auto max-w-full items-center gap-1 p-1 rounded-lg bg-[#F7F3FF] border border-[#E8E3EF]"
     >
       {options.map((opt) => {
         const active = value === opt.value;

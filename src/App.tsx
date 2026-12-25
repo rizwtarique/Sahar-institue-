@@ -25,7 +25,7 @@ import {
   INITIAL_NOTICES,
   INITIAL_RESULTS,
 } from './lib/seedData';
-import { buildWhatsAppUrl } from './lib/validation';
+import { buildWhatsAppUrl, sortFacultyList, sortResultsList } from './lib/validation';
 import { EASE_SETTLE } from './components/ui/Primitives';
 import type { PublicSiteData } from './lib/types';
 
@@ -37,9 +37,13 @@ const AdminDashboardPage = lazy(() =>
 function filterPublicContent(data: PublicSiteData): PublicSiteData {
   return {
     courses: (data.courses || []).filter((c) => c.isPublished && !c.isSample),
-    faculty: (data.faculty || []).filter((f) => f.isPublished && !f.isSample),
-    results: (data.results || []).filter(
-      (r) => r.isPublished && r.permissionConfirmed && !r.isSample,
+    faculty: sortFacultyList(
+      (data.faculty || []).filter((f) => f.isPublished && !f.isArchived && !f.isSample),
+    ),
+    results: sortResultsList(
+      (data.results || []).filter(
+        (r) => r.isPublished && r.permissionConfirmed && !r.isArchived && !r.isSample,
+      ),
     ),
     notices: (data.notices || []).filter((n) => n.isPublished && n.audience === 'all'),
   };
