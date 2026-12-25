@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildEnquiryWhatsAppMessage,
   buildWhatsAppUrl,
   computeAttendanceRate,
   computeEnquiryStats,
@@ -145,6 +146,29 @@ test('isSafeHref and buildWhatsAppUrl block unsafe URL schemes', () => {
     'https://wa.me/919876543210?text=Hi',
   );
   assert.equal(buildWhatsAppUrl('', 'Hello'), '');
+});
+
+test('buildEnquiryWhatsAppMessage formats complete counselling enquiry cleanly', () => {
+  const msg = buildEnquiryWhatsAppMessage({
+    studentName: 'Ayaan Siddiqui',
+    parentName: 'Rashid Siddiqui',
+    phone: '9811022334',
+    program: 'JEE',
+    currentClass: 'Class 11',
+    preferredCallbackTime: 'Evening (4 PM – 7 PM)',
+    sourcePage: '/contact',
+  });
+  assert.match(msg, /SAHAR INSTITUTE/);
+  assert.match(msg, /Student Name: Ayaan Siddiqui/);
+  assert.match(msg, /Parent \/ Guardian: Rashid Siddiqui/);
+  assert.match(msg, /Mobile Number: 9811022334/);
+  assert.match(msg, /Program: IIT-JEE \(Main & Advanced\)/);
+  assert.match(msg, /Current Class: Class 11/);
+  assert.match(msg, /Preferred Callback: Evening \(4 PM – 7 PM\)/);
+  assert.match(msg, /Enquiry Page: \/contact/);
+
+  const url = buildWhatsAppUrl('917990097502', msg);
+  assert.equal(url.startsWith('https://wa.me/917990097502?text='), true);
 });
 
 test('route table identifies valid routes and flags unknown or removed paths for 404', () => {

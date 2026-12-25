@@ -551,10 +551,10 @@ app.post('/api/admin/auth/login', rateLimit(15, 60_000), (req, res) => {
 
   const envPasscode = process.env.ADMIN_PASSCODE?.trim();
   let valid = false;
-  if (envPasscode) {
-    valid = safeEqualStrings(password, envPasscode);
-  } else if (store.adminPasswordHash) {
+  if (store.adminPasswordHash) {
     valid = verifyPassword(password, store.adminPasswordHash);
+  } else if (envPasscode) {
+    valid = safeEqualStrings(password, envPasscode);
   } else {
     res.status(409).json({ error: 'Complete first-run admin setup first.' });
     return;

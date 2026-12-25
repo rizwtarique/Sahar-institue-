@@ -236,3 +236,30 @@ export function buildWhatsAppUrl(rawPhone: string, message: string): string {
   const encoded = encodeURIComponent(message);
   return `https://wa.me/${withCountry}?text=${encoded}`;
 }
+
+export function buildEnquiryWhatsAppMessage(details: {
+  studentName: string;
+  parentName?: string;
+  phone: string;
+  program: 'JEE' | 'NEET';
+  currentClass: string;
+  preferredCallbackTime: string;
+  sourcePage?: string;
+}): string {
+  const programLabel =
+    details.program === 'JEE' ? 'IIT-JEE (Main & Advanced)' : 'NEET-UG (Medical)';
+  const lines = [
+    'Hello SAHAR INSTITUTE, I would like to book admission counselling.',
+    '',
+    `Student Name: ${details.studentName}`,
+    ...(details.parentName ? [`Parent / Guardian: ${details.parentName}`] : []),
+    `Mobile Number: ${details.phone}`,
+    `Program: ${programLabel}`,
+    `Current Class: ${details.currentClass}`,
+    `Preferred Callback: ${details.preferredCallbackTime}`,
+  ];
+  if (details.sourcePage) {
+    lines.push(`Enquiry Page: ${details.sourcePage}`);
+  }
+  return lines.join('\n');
+}

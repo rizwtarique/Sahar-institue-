@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { CheckCircle2, MessageCircle } from 'lucide-react';
+import { Check, CheckCircle2, Copy, MessageCircle } from 'lucide-react';
 import { api } from '../../lib/api';
 import { INSTITUTE_CONFIG } from '../../lib/config';
-import { buildWhatsAppUrl, enquirySchema } from '../../lib/validation';
+import {
+  buildEnquiryWhatsAppMessage,
+  buildWhatsAppUrl,
+  enquirySchema,
+} from '../../lib/validation';
 import type { ProgramType } from '../../lib/types';
 
 interface AdmissionEnquiryFormProps {
@@ -26,12 +30,23 @@ const CALLBACK_OPTIONS = [
   'Anytime (10 AM – 7 PM)',
 ];
 
+function triggerExternalLink(href: string) {
+  const anchor = document.createElement('a');
+  anchor.href = href;
+  anchor.target = '_blank';
+  anchor.rel = 'noopener noreferrer';
+  anchor.style.display = 'none';
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+}
+
 export function AdmissionEnquiryForm({
   defaultProgram = 'JEE',
   sourcePage = '/',
   compact = false,
   heading = 'Request Admission Counselling',
-  subheading = 'Share basic details below. Our Batla House admissions desk will contact you with verified batch timings and fee details.',
+  subheading = 'Fill in your details below to send your enquiry straight to our Batla House admissions team on WhatsApp.',
 }: AdmissionEnquiryFormProps) {
   const [studentName, setStudentName] = useState('');
   const [parentName, setParentName] = useState('');
@@ -42,24 +57,32 @@ export function AdmissionEnquiryForm({
   const [consentToContact, setConsentToContact] = useState(false);
   const [website, setWebsite] = useState('');
 
-  const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [copied, setCopied] = useState(false);
   const [submittedInfo, setSubmittedInfo] = useState<{
-    id: string;
+    id: string | null;
     studentName: string;
     program: ProgramType;
+    message: string;
+    waUrl: string;
   } | null>(null);
 
-  const inFlightRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     setProgram(defaultProgram);
   }, [defaultProgram]);
 
-  const handleSubmit = async (e: FormEvent) => {
+  const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (inFlightRef.current) return;
     setFormError('');
     setFieldErrors({});
 
@@ -85,10 +108,45 @@ export function AdmissionEnquiryForm({
       return;
     }
 
-    inFlightRef.current = true;
-    setSubmitting(true);
-    try {
-      const res = await api.submitEnquiry({
+    // Silently ignore automated spam submissions filled into the honeypot field
+    if (website.trim().length > 0) {
+      return;
+    }
+
+    const message = buildEnquiryWhatsAppMessage({
+      studentName: parsed.data.studentName,
+      parentName: parsed.data.parentName,
+      phone: parsed.data.phone,
+      program: parsed.data.program,
+      currentClass: parsed.data.currentClass,
+      preferredCallbackTime: parsed.data.preferredCallbackTime,
+      sourcePage,
+    });
+
+    const waUrl = INSTITUTE_CONFIG.whatsapp
+      ? buildWhatsAppUrl(INSTITUTE_CONFIG.whatsapp, message)
+      : '';
+
+    if (!waUrl) {
+      setFormError('WhatsApp number is unavailable right now. Please call our office directly.');
+      return;
+    }
+
+    setCopied(false);
+    setSubmittedInfo({
+      id: null,
+      studentName: parsed.data.studentName,
+      program: parsed.data.program,
+      message,
+      waUrl,
+    });
+
+    // Open WhatsApp directly inside the synchronous user-gesture submit handler
+    triggerExternalLink(waUrl);
+
+    // Best-effort backup save to Admin Dashboard / Supabase without blocking WhatsApp
+    api
+      .submitEnquiry({
         studentName: parsed.data.studentName,
         parentName: parsed.data.parentName,
         phone: parsed.data.phone,
@@ -98,42 +156,30 @@ export function AdmissionEnquiryForm({
         consentToContact: true,
         sourcePage,
         website,
-      });
-      setFormError('');
-      setFieldErrors({});
-      setSubmittedInfo({
-        id: res.enquiry.id,
-        studentName: parsed.data.studentName,
-        program: parsed.data.program,
-      });
-    } catch (err) {
-      const apiErr = err as Error & { status?: number; fieldErrors?: Record<string, string[]> };
-      setFormError(
-        apiErr.status === 404
-          ? 'The enquiry service is temporarily unavailable. Please reach us directly on WhatsApp or phone.'
-          : apiErr.message || 'Unable to submit enquiry right now.',
-      );
-      if (apiErr.fieldErrors) {
-        const nextErrors: Record<string, string> = {};
-        for (const [k, msgs] of Object.entries(apiErr.fieldErrors)) {
-          if (msgs && msgs[0]) nextErrors[k] = msgs[0];
+      })
+      .then((res) => {
+        if (mountedRef.current && res?.enquiry?.id) {
+          setSubmittedInfo((prev) => (prev ? { ...prev, id: res.enquiry.id } : prev));
         }
-        setFieldErrors(nextErrors);
-      }
-    } finally {
-      inFlightRef.current = false;
-      setSubmitting(false);
+      })
+      .catch(() => {
+        // WhatsApp remains the primary channel; do not interrupt the user if backup storage is offline
+      });
+  };
+
+  const handleCopyMessage = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => {
+        if (mountedRef.current) setCopied(false);
+      }, 2500);
+    } catch {
+      // Clipboard API may be blocked in restricted contexts
     }
   };
 
   if (submittedInfo) {
-    const waUrl = INSTITUTE_CONFIG.whatsapp
-      ? buildWhatsAppUrl(
-          INSTITUTE_CONFIG.whatsapp,
-          `Hello Sahar Institute, I submitted an enquiry (${submittedInfo.id}) for ${submittedInfo.studentName} (${submittedInfo.program}). Please share batch details.`,
-        )
-      : '';
-
     return (
       <div
         role="status"
@@ -142,26 +188,61 @@ export function AdmissionEnquiryForm({
       >
         <div className="flex items-start gap-3">
           <CheckCircle2 className="h-6 w-6 text-[#15803D] shrink-0 mt-0.5" aria-hidden="true" />
-          <div>
-            <h3 className="font-display text-xl font-bold text-[#171321]">Enquiry received</h3>
+          <div className="min-w-0 flex-1">
+            <h3 className="font-display text-xl font-bold text-[#171321]">
+              Enquiry ready on WhatsApp
+            </h3>
             <p className="mt-2 text-sm text-[#6B6675] leading-relaxed">
-              Thank you, <span className="font-semibold text-[#171321]">{submittedInfo.studentName}</span>. Your{' '}
-              {submittedInfo.program} enquiry has been saved with reference{' '}
-              <span className="font-mono text-xs text-[#5420B8] tabular-nums">{submittedInfo.id}</span>. Our admissions
-              team will call you during your preferred window.
-            </p>
-            <div className="mt-5 flex flex-wrap items-center gap-3">
-              {waUrl && (
-                <a
-                  href={waUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#15803D] text-white text-sm font-semibold hover:opacity-95 transition-opacity"
-                >
-                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                  <span>Continue on WhatsApp</span>
-                </a>
+              Thank you,{' '}
+              <span className="font-semibold text-[#171321]">{submittedInfo.studentName}</span>.
+              Your {submittedInfo.program} enquiry has been prepared for{' '}
+              <span className="font-mono text-xs text-[#171321] tabular-nums">
+                {INSTITUTE_CONFIG.phone}
+              </span>
+              . Tap <strong>Open WhatsApp Now</strong> if it did not launch automatically, then
+              press Send in WhatsApp.
+              {submittedInfo.id && (
+                <>
+                  {' '}
+                  Reference:{' '}
+                  <span className="font-mono text-xs text-[#5420B8] tabular-nums">
+                    {submittedInfo.id}
+                  </span>
+                </>
               )}
+            </p>
+
+            <pre className="mt-4 whitespace-pre-wrap rounded-lg border border-[#E8E3EF] bg-[#FAF8FE] p-3.5 text-xs text-[#171321] font-sans leading-relaxed">
+              {submittedInfo.message}
+            </pre>
+
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <a
+                href={submittedInfo.waUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#15803D] text-white text-sm font-semibold hover:opacity-95 transition-opacity"
+              >
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                <span>Open WhatsApp Now</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => handleCopyMessage(submittedInfo.message)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border border-[#E8E3EF] text-sm font-medium text-[#171321] hover:bg-[#F7F3FF] transition-colors cursor-pointer"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-4 w-4 text-[#15803D]" aria-hidden="true" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4" aria-hidden="true" />
+                    <span>Copy Message</span>
+                  </>
+                )}
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -171,7 +252,7 @@ export function AdmissionEnquiryForm({
                   setPhone('');
                   setConsentToContact(false);
                 }}
-                className="px-4 py-2 rounded-lg border border-[#E8E3EF] text-sm font-medium text-[#171321] hover:bg-[#F7F3FF] transition-colors cursor-pointer"
+                className="px-4 py-2.5 rounded-lg text-sm font-medium text-[#6B6675] hover:text-[#171321] transition-colors cursor-pointer"
               >
                 Submit another enquiry
               </button>
@@ -336,11 +417,14 @@ export function AdmissionEnquiryForm({
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <button
           type="submit"
-          disabled={submitting}
-          className="inline-flex items-center justify-center px-6 py-2.5 rounded-lg bg-[#5420B8] text-white text-sm font-semibold hover:bg-[#6D28D9] disabled:opacity-60 active:scale-[0.98] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5420B8] focus-visible:ring-offset-2"
+          className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-[#15803D] text-white text-sm font-semibold hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-2"
         >
-          {submitting ? 'Submitting...' : 'Submit Admission Enquiry'}
+          <MessageCircle className="h-4 w-4" aria-hidden="true" />
+          <span>Send Enquiry on WhatsApp</span>
         </button>
+        <span className="text-xs text-[#6B6675]">
+          Opens WhatsApp ({INSTITUTE_CONFIG.phone}) with your details pre-filled.
+        </span>
       </div>
     </form>
   );
