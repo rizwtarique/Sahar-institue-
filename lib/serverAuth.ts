@@ -4,6 +4,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 export const ADMIN_COOKIE_NAME = 'sahar_admin_session';
 export const TOKEN_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
 export const DEFAULT_ADMIN_EMAIL = 'rizwtarique4@gmail.com';
+const ADMIN_PASSCODE = 'Sahar@SI11';
 
 export interface AdminSessionPayload {
   sub: string;
@@ -28,7 +29,7 @@ function getSessionSecret(): string {
     const entropy =
       process.env.SUPABASE_SECRET_KEY?.trim() ||
       process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
-      process.env.ADMIN_PASSCODE?.trim();
+      ADMIN_PASSCODE
     if (entropy) {
       cachedSecret = crypto.createHash('sha256').update(`sahar-session:${entropy}`).digest('hex');
     } else {
