@@ -42,6 +42,11 @@ export const ROUTE_META: Record<string, RouteMeta> = {
     description:
       'Review SAHAR INSTITUTE’s evidence-and-consent result publishing policy and verified student achievements for JEE and NEET.',
   },
+  '/success-stories': {
+    title: `Student Success Stories — ${SITE_SUFFIX}`,
+    description:
+      'Explore verified JEE and NEET student success stories, achievements, and consented video testimonials from SAHAR INSTITUTE, Batla House.',
+  },
   '/admissions': {
     title: `Admissions & Counselling — ${SITE_SUFFIX}`,
     description:

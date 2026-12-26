@@ -1,9 +1,16 @@
-import { createClient } from '@supabase/supabase-js';
-import { enquirySchema, isHoneypotTriggered } from '../src/lib/validation';
+import { enquirySchema, isHoneypotTriggered } from '../src/lib/validation.js';
+import {
+  checkRateLimit,
+  getClientIp,
+  RATE_LIMITS,
+  setRateLimitHeaders,
+} from '../lib/security.js';
+import { createServiceSupabase } from '../lib/serverAuth.js';
 
 interface ReqLike {
   method?: string;
   body?: unknown;
+  headers?: Record<string, string | string[] | undefined>;
 }
 
 interface ResLike {
@@ -19,6 +26,16 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     res.status(405).json({ error: 'Method not allowed.' });
+    return;
+  }
+
+  const clientIp = getClientIp(req.headers);
+  const rl = checkRateLimit(RATE_LIMITS.enquirySubmit, clientIp);
+  setRateLimitHeaders(res, rl);
+  if (!rl.allowed) {
+    res.status(429).json({
+      error: RATE_LIMITS.enquirySubmit.message || 'Too many requests. Please try again later.',
+    });
     return;
   }
 
@@ -39,28 +56,13 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
     return;
   }
 
-  const supabaseUrl = (
-    process.env.SUPABASE_URL ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    process.env.VITE_SUPABASE_URL ||
-    ''
-  ).trim();
-  const secretKey = (
-    process.env.SUPABASE_SECRET_KEY ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    ''
-  ).trim();
-
-  if (!supabaseUrl || !secretKey) {
+  const supabase = createServiceSupabase();
+  if (!supabase) {
     res.status(503).json({
       error: 'Enquiry storage is not configured on this deployment. Please contact admissions via WhatsApp or phone.',
     });
     return;
   }
-
-  const supabase = createClient(supabaseUrl, secretKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
 
   const { data, error } = await supabase
     .from('enquiries')

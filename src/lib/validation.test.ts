@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildEnquiryWhatsAppMessage,
+  buildTelHref,
   buildWhatsAppUrl,
   computeAttendanceRate,
   computeEnquiryStats,
@@ -155,6 +156,9 @@ test('isSafeHref and buildWhatsAppUrl block unsafe URL schemes', () => {
     'https://wa.me/919876543210?text=Hi',
   );
   assert.equal(buildWhatsAppUrl('', 'Hello'), '');
+  assert.equal(buildTelHref('9811022334'), 'tel:+919811022334');
+  assert.equal(buildTelHref('+91 98765-43210'), 'tel:+919876543210');
+  assert.equal(buildTelHref(''), '');
 });
 
 test('buildEnquiryWhatsAppMessage formats complete counselling enquiry cleanly', () => {

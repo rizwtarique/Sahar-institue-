@@ -56,6 +56,10 @@ export interface FacultyPayload {
   displayOrder?: number;
   isPublished?: boolean;
   isArchived?: boolean;
+  videoUrl?: string | null;
+  videoThumbnailUrl?: string | null;
+  videoDescription?: string;
+  videoPublished?: boolean;
 }
 
 export interface ResultPayload {
@@ -116,22 +120,34 @@ export const api = {
     }>('/api/admin/auth/me', {}, token);
   },
 
-  setupAdminPassword(password: string) {
+  getAdminCaptcha() {
+    return requestJson<{
+      captchaToken: string;
+      imageDataUrl: string;
+      expiresAt: number;
+    }>('/api/admin/auth/captcha', { cache: 'no-store' });
+  },
+
+  setupAdminPassword(password: string, captchaToken: string, captchaAnswer: string) {
     return requestJson<{ token: string; role: 'admin'; email?: string; provider?: 'supabase' | 'passcode' }>(
       '/api/admin/auth/setup',
       {
         method: 'POST',
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ password, captchaToken, captchaAnswer }),
       },
     );
   },
 
-  loginAdmin(password: string, email?: string) {
+  loginAdmin(password: string, captchaToken: string, captchaAnswer: string, email?: string) {
     return requestJson<{ token: string; role: 'admin'; email?: string; provider?: 'supabase' | 'passcode' }>(
       '/api/admin/auth/login',
       {
         method: 'POST',
-        body: JSON.stringify(email ? { email, password } : { password }),
+        body: JSON.stringify(
+          email
+            ? { email, password, captchaToken, captchaAnswer }
+            : { password, captchaToken, captchaAnswer },
+        ),
       },
     );
   },
@@ -293,6 +309,160 @@ export const api = {
     return requestJson<{ notice: Notice }>(
       `/api/admin/notices/${encodeURIComponent(id)}`,
       { method: 'PATCH', body: JSON.stringify({ isPublished }) },
+      token,
+    );
+  },
+
+  // Public Extras & Counselling Booking
+  getPublicExtras() {
+    return requestJson<import('./advancedTypes').PublicExtrasData>('/api/public/extras', { cache: 'no-store' });
+  },
+
+  bookPublicAppointment(payload: {
+    studentName: string;
+    phone: string;
+    program: 'JEE' | 'NEET' | 'OTHER';
+    appointmentDate: string;
+    appointmentTime: string;
+    notes?: string;
+  }) {
+    return requestJson<{ ok: boolean; appointment: import('./advancedTypes').CounsellingAppointment }>(
+      '/api/public/appointments',
+      { method: 'POST', body: JSON.stringify(payload) },
+    );
+  },
+
+  // Admin CRM, Intelligence, Success Stories, Prospectuses, WhatsApp, Settings
+  getAdminCrm(token: string) {
+    return requestJson<import('./advancedTypes').AdminCrmPayload>('/api/admin/crm', { cache: 'no-store' }, token);
+  },
+
+  getAdminAnalytics(
+    token: string,
+    params: { preset: import('./advancedTypes').AnalyticsRangePreset; startDate?: string; endDate?: string },
+  ) {
+    const qs = new URLSearchParams({ preset: params.preset });
+    if (params.startDate) qs.set('startDate', params.startDate);
+    if (params.endDate) qs.set('endDate', params.endDate);
+    return requestJson<{ report: import('./advancedTypes').AdmissionsAnalyticsReport }>(
+      `/api/admin/analytics?${qs.toString()}`,
+      { cache: 'no-store' },
+      token,
+    );
+  },
+
+  updateEnquiryCrm(token: string, id: string, payload: Record<string, unknown>) {
+    return requestJson<{ enquiry: Enquiry }>(
+      `/api/admin/enquiries/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      token,
+    );
+  },
+
+  refreshGoogleReviews(token: string) {
+    return requestJson<{ googleReviews: import('./advancedTypes').GoogleReviewsPayload }>(
+      '/api/admin/google-reviews/refresh',
+      { method: 'POST' },
+      token,
+    );
+  },
+
+  createAppointment(token: string, payload: Partial<import('./advancedTypes').CounsellingAppointment>) {
+    return requestJson<{ appointment: import('./advancedTypes').CounsellingAppointment }>(
+      '/api/admin/appointments',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token,
+    );
+  },
+
+  updateAppointment(token: string, id: string, payload: Partial<import('./advancedTypes').CounsellingAppointment>) {
+    return requestJson<{ appointment: import('./advancedTypes').CounsellingAppointment }>(
+      `/api/admin/appointments/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      token,
+    );
+  },
+
+  deleteAppointment(token: string, id: string) {
+    return requestJson<{ ok: boolean }>(
+      `/api/admin/appointments/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+      token,
+    );
+  },
+
+  createSuccessStory(token: string, payload: Partial<import('./advancedTypes').SuccessStory>) {
+    return requestJson<{ story: import('./advancedTypes').SuccessStory }>(
+      '/api/admin/success-stories',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token,
+    );
+  },
+
+  updateSuccessStory(token: string, id: string, payload: Partial<import('./advancedTypes').SuccessStory>) {
+    return requestJson<{ story: import('./advancedTypes').SuccessStory }>(
+      `/api/admin/success-stories/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      token,
+    );
+  },
+
+  deleteSuccessStory(token: string, id: string) {
+    return requestJson<{ ok: boolean }>(
+      `/api/admin/success-stories/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+      token,
+    );
+  },
+
+  uploadProspectus(
+    token: string,
+    payload: { title: string; academicYear: string; description: string; published: boolean; dataUrl: string },
+  ) {
+    return requestJson<{ prospectus: import('./advancedTypes').ProspectusRecord }>(
+      '/api/admin/prospectuses',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token,
+    );
+  },
+
+  updateProspectus(token: string, id: string, payload: Partial<import('./advancedTypes').ProspectusRecord>) {
+    return requestJson<{ prospectus: import('./advancedTypes').ProspectusRecord }>(
+      `/api/admin/prospectuses/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      token,
+    );
+  },
+
+  deleteProspectus(token: string, id: string) {
+    return requestJson<{ ok: boolean }>(
+      `/api/admin/prospectuses/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+      token,
+    );
+  },
+
+  updateAdminSettings(token: string, payload: Partial<import('./advancedTypes').SiteSettings>) {
+    return requestJson<{ siteSettings: import('./advancedTypes').SiteSettings }>(
+      '/api/admin/settings',
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      token,
+    );
+  },
+
+  updateFacultyVideo(
+    token: string,
+    id: string,
+    payload: {
+      videoUrl?: string | null;
+      videoThumbnailUrl?: string | null;
+      videoDescription?: string;
+      videoPublished?: boolean;
+    },
+  ) {
+    return requestJson<{ faculty: FacultyMember }>(
+      `/api/admin/faculty/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
       token,
     );
   },

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { Play, X } from 'lucide-react';
 import { FilterTabs, RevealSection, SectionHeading } from '../components/ui/Primitives';
 import { OptimizedImage } from '../components/ui/OptimizedImage';
+import { LazyVideoEmbed } from '../components/ui/LazyVideoEmbed';
 import { ACADEMIC_DEPARTMENTS } from '../lib/seedData';
+import { parseSafeVideoEmbed } from '../lib/advancedUtils';
 import { sortFacultyList } from '../lib/validation';
 import type { FacultyMember } from '../lib/types';
 
@@ -34,11 +36,16 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
       ? ACADEMIC_DEPARTMENTS
       : ACADEMIC_DEPARTMENTS.filter((d) => d.subject.toLowerCase() === subject.toLowerCase());
 
+  const videoFaculty = filtered.filter(
+    (f) => Boolean(f.videoPublished) && Boolean(parseSafeVideoEmbed(f.videoUrl)),
+  );
+
   return (
     <div className="bg-white">
       <section className="bg-[#F7F3FF] hero-grid-surface border-b border-[#E8E3EF] py-14 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <SectionHeading
+            as="h1"
             kicker="Faculty & Departments"
             title={visibleFaculty.length > 0 ? 'Meet the subject mentors' : 'Core academic departments'}
             description={
@@ -75,7 +82,7 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
                     onClick={() => setSelected(member)}
                     className="w-full h-full text-left group rounded-xl border border-[#E8E3EF] bg-white overflow-hidden hover:border-[#C4B5FD] transition-colors flex flex-col cursor-pointer"
                   >
-                    <div className="aspect-square bg-[#F7F3FF] overflow-hidden border-b border-[#E8E3EF]">
+                    <div className="relative aspect-square bg-[#F7F3FF] overflow-hidden border-b border-[#E8E3EF]">
                       <OptimizedImage
                         src={member.photoUrl}
                         thumbSrc={member.photoThumbUrl}
@@ -89,6 +96,12 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
                         fallbackLabel={member.initials}
                         fallbackSubtitle={member.subject}
                       />
+                      {member.videoPublished && member.videoUrl && (
+                        <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-semibold text-white">
+                          <Play className="h-3 w-3 fill-current" />
+                          Intro Video
+                        </span>
+                      )}
                     </div>
                     <div className="p-5 flex-1 flex flex-col">
                       <p className="text-xs font-semibold text-[#5420B8]">{member.subject}</p>
@@ -130,6 +143,50 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
                 </RevealSection>
               ))}
             </div>
+          )}
+
+          {videoFaculty.length > 0 && (
+            <section aria-labelledby="faculty-videos-heading" className="mt-16 pt-12 border-t border-[#E8E3EF]">
+              <div className="mb-8">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#5420B8]">
+                  Classroom Teaching Style
+                </p>
+                <h2
+                  id="faculty-videos-heading"
+                  className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-[#171321]"
+                >
+                  Faculty Introduction Videos
+                </h2>
+                <p className="mt-2 max-w-2xl text-sm text-[#6B6675]">
+                  Watch short subject introductions from our mentors before visiting the Batla House campus.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {videoFaculty.map((member) => (
+                  <article
+                    key={`video-${member.id}`}
+                    className="rounded-xl border border-[#E8E3EF] bg-white p-4 shadow-xs flex flex-col"
+                  >
+                    <LazyVideoEmbed
+                      videoUrl={member.videoUrl}
+                      thumbnailUrl={member.videoThumbnailUrl || member.photoUrl}
+                      title={`${member.displayName} — ${member.subject}`}
+                    />
+                    <div className="mt-3.5 flex-1">
+                      <p className="text-xs font-semibold text-[#5420B8]">{member.subject}</p>
+                      <h3 className="mt-0.5 font-display text-base font-bold text-[#171321]">
+                        {member.displayName}
+                      </h3>
+                      {member.videoDescription && (
+                        <p className="mt-1.5 text-xs text-[#6B6675] leading-relaxed">
+                          {member.videoDescription}
+                        </p>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
           )}
 
           <div className="mt-12 rounded-xl border border-[#E8E3EF] bg-[#FAF8FE] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -200,6 +257,19 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
                 <div className="mt-5 pt-4 border-t border-[#E8E3EF]">
                   <p className="text-xs font-semibold text-[#171321] mb-1.5">Highlights &amp; Achievements</p>
                   <p className="text-sm text-[#6B6675] leading-relaxed">{selected.achievements}</p>
+                </div>
+              )}
+              {selected.videoPublished && selected.videoUrl && (
+                <div className="mt-5 pt-4 border-t border-[#E8E3EF]">
+                  <p className="text-xs font-semibold text-[#171321] mb-2">Faculty Introduction</p>
+                  <LazyVideoEmbed
+                    videoUrl={selected.videoUrl}
+                    thumbnailUrl={selected.videoThumbnailUrl || selected.photoUrl}
+                    title={`${selected.displayName} — Introduction`}
+                  />
+                  {selected.videoDescription && (
+                    <p className="mt-2 text-xs text-[#6B6675]">{selected.videoDescription}</p>
+                  )}
                 </div>
               )}
               {selected.focusAreas.length > 0 && (

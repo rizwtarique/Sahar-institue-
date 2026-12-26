@@ -21,15 +21,20 @@ import {
   SectionHeading,
 } from '../components/ui/Primitives';
 import { OptimizedImage } from '../components/ui/OptimizedImage';
+import { ProspectusBanner } from '../components/public/ProspectusBanner';
+import { GoogleReviewsSection } from '../components/public/GoogleReviewsSection';
 import { INSTITUTE_CONFIG } from '../lib/config';
 import { ACADEMIC_DEPARTMENTS, HERO_MEDIA, INSTITUTE_FAQS } from '../lib/seedData';
 import { buildWhatsAppUrl } from '../lib/validation';
 import type { FacultyMember, Notice, PublicResult } from '../lib/types';
+import type { GoogleReviewsPayload, ProspectusRecord } from '../lib/advancedTypes';
 
 interface HomePageProps {
   faculty: FacultyMember[];
   results: PublicResult[];
   notices: Notice[];
+  prospectus?: ProspectusRecord | null;
+  googleReviews?: GoogleReviewsPayload | null;
   onNavigate: (path: string) => void;
 }
 
@@ -83,7 +88,14 @@ const METHODOLOGY_STEPS = [
   },
 ];
 
-export function HomePage({ faculty, results, notices, onNavigate }: HomePageProps) {
+export function HomePage({
+  faculty,
+  results,
+  notices,
+  prospectus,
+  googleReviews,
+  onNavigate,
+}: HomePageProps) {
   const [resultFilter, setResultFilter] = useState<'ALL' | 'JEE' | 'NEET'>('ALL');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
@@ -823,6 +835,14 @@ export function HomePage({ faculty, results, notices, onNavigate }: HomePageProp
           </div>
         </div>
       </section>
+
+      {prospectus && prospectus.published && !prospectus.isArchived && (
+        <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+          <ProspectusBanner prospectus={prospectus} />
+        </section>
+      )}
+
+      <GoogleReviewsSection data={googleReviews} />
     </div>
   );
 }

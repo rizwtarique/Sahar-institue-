@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isValidSafeVideoUrl } from './advancedUtils.js';
 import type { AttendanceRecord, Enquiry, EnquiryStatus, TestScore } from './types';
 
 export const MAX_IMAGE_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -112,11 +113,23 @@ export const enquirySchema = z.object({
 export type EnquiryInput = z.input<typeof enquirySchema>;
 export type ValidatedEnquiry = z.output<typeof enquirySchema>;
 
-export const enquiryStatusSchema = z.enum(['new', 'contacted', 'counselling', 'admitted', 'closed']);
+export const enquiryStatusSchema = z.enum([
+  'new',
+  'contacted',
+  'interested',
+  'counselling',
+  'followup_required',
+  'admitted',
+  'not_interested',
+  'closed',
+]);
 
 export const enquiryUpdateSchema = z.object({
   status: enquiryStatusSchema.optional(),
-  adminNotes: z.string().max(1000).optional(),
+  adminNotes: z.string().max(1500).optional(),
+  email: z.string().trim().max(160).optional(),
+  enquirySource: z.string().trim().max(80).optional(),
+  isTestOrArchived: z.boolean().optional(),
 });
 
 export const courseCreateSchema = z.object({
@@ -145,6 +158,16 @@ export const facultyCreateSchema = z.object({
   displayOrder: z.number().int().min(0).max(9999).optional().default(0),
   isPublished: z.boolean().default(true),
   isArchived: z.boolean().optional().default(false),
+  videoUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .nullable()
+    .optional()
+    .refine((v) => isValidSafeVideoUrl(v), 'Enter a valid YouTube or Vimeo HTTPS video link.'),
+  videoThumbnailUrl: optionalMediaUrl,
+  videoDescription: z.string().trim().max(600).optional().default(''),
+  videoPublished: z.boolean().optional().default(false),
 });
 
 export const facultyUpdateSchema = z.object({
@@ -162,6 +185,16 @@ export const facultyUpdateSchema = z.object({
   displayOrder: z.number().int().min(0).max(9999).optional(),
   isPublished: z.boolean().optional(),
   isArchived: z.boolean().optional(),
+  videoUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .nullable()
+    .optional()
+    .refine((v) => isValidSafeVideoUrl(v), 'Enter a valid YouTube or Vimeo HTTPS video link.'),
+  videoThumbnailUrl: optionalMediaUrl,
+  videoDescription: z.string().trim().max(600).optional(),
+  videoPublished: z.boolean().optional(),
 });
 
 export const resultCreateSchema = z
@@ -275,8 +308,11 @@ export function computeEnquiryStats(enquiries: Pick<Enquiry, 'status' | 'program
   const byStatus: Record<EnquiryStatus, number> = {
     new: 0,
     contacted: 0,
+    interested: 0,
     counselling: 0,
+    followup_required: 0,
     admitted: 0,
+    not_interested: 0,
     closed: 0,
   };
   const byProgram = { JEE: 0, NEET: 0 };
@@ -349,6 +385,15 @@ export function isSafeHref(url: string): boolean {
   } catch {
     return false;
   }
+}
+
+export function buildTelHref(rawPhone: string): string {
+  const trimmed = rawPhone.trim();
+  const digits = trimmed.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length === 10) return `tel:+91${digits}`;
+  if (digits.length === 12 && digits.startsWith('91')) return `tel:+${digits}`;
+  return trimmed.startsWith('+') ? `tel:+${digits}` : `tel:${digits}`;
 }
 
 export function buildWhatsAppUrl(rawPhone: string, message: string): string {

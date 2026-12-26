@@ -87,13 +87,16 @@ export function SectionHeading({
   description,
   dark = false,
   action,
+  as = 'h2',
 }: {
   kicker?: string;
   title: string;
   description?: string;
   dark?: boolean;
   action?: ReactNode;
+  as?: 'h1' | 'h2';
 }) {
+  const HeadingTag = as;
   return (
     <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
       <div className="max-w-2xl">
@@ -106,13 +109,13 @@ export function SectionHeading({
             {kicker}
           </p>
         )}
-        <h2
+        <HeadingTag
           className={`font-display text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-balance ${
             dark ? 'text-white' : 'text-[#171321]'
           }`}
         >
           {title}
-        </h2>
+        </HeadingTag>
         {description && (
           <p
             className={`mt-3 text-[15px] sm:text-base leading-relaxed max-w-xl ${

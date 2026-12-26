@@ -8,6 +8,7 @@ import { HomePage } from './pages/HomePage';
 import { CoursesPage } from './pages/CoursesPage';
 import { FacultyPage } from './pages/FacultyPage';
 import { ResultsPage } from './pages/ResultsPage';
+import { SuccessStoriesPage } from './pages/SuccessStoriesPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import {
   AboutPage,
@@ -28,6 +29,7 @@ import {
 import { buildWhatsAppUrl, sortFacultyList, sortResultsList } from './lib/validation';
 import { EASE_SETTLE } from './components/ui/Primitives';
 import type { PublicSiteData } from './lib/types';
+import type { PublicExtrasData } from './lib/advancedTypes';
 
 // Code-split the admin workspace so public visitors never download dashboard JS
 const AdminDashboardPage = lazy(() =>
@@ -62,6 +64,20 @@ export default function App() {
 
   // Admin session token stays strictly in React memory (never persisted in localStorage)
   const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [extras, setExtras] = useState<PublicExtrasData>({
+    successStories: [],
+    prospectus: null,
+    googleReviews: {
+      configured: false,
+      visible: true,
+      status: 'unconfigured',
+      reviewsUrl: INSTITUTE_CONFIG.mapsUrl,
+      rating: null,
+      totalReviews: null,
+      reviews: [],
+    },
+  });
+  const [extrasLoading, setExtrasLoading] = useState(true);
 
   const refreshPublicData = useCallback(() => {
     api
@@ -70,6 +86,13 @@ export default function App() {
       .catch(() => {
         // Keep safe verified baseline content if API is temporarily unavailable
       });
+    api
+      .getPublicExtras()
+      .then((res) => setExtras(res))
+      .catch(() => {
+        // Keep honest empty/unconfigured fallback
+      })
+      .finally(() => setExtrasLoading(false));
   }, []);
 
   useEffect(() => {
@@ -112,6 +135,8 @@ export default function App() {
             faculty={siteData.faculty}
             results={siteData.results}
             notices={siteData.notices}
+            prospectus={extras.prospectus}
+            googleReviews={extras.googleReviews}
             onNavigate={navigate}
           />
         );
@@ -127,8 +152,16 @@ export default function App() {
         return <FacultyPage faculty={siteData.faculty} onNavigate={navigate} />;
       case '/results':
         return <ResultsPage results={siteData.results} onNavigate={navigate} />;
+      case '/success-stories':
+        return (
+          <SuccessStoriesPage
+            stories={extras.successStories}
+            loading={extrasLoading}
+            onNavigate={navigate}
+          />
+        );
       case '/admissions':
-        return <AdmissionsPage />;
+        return <AdmissionsPage prospectus={extras.prospectus} />;
       case '/gallery':
         return <GalleryPage onNavigate={navigate} />;
       case '/contact':

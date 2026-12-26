@@ -1,25 +1,53 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Activity,
+  Award,
+  BarChart3,
   Bell,
   BookOpen,
-  Download,
+  Calendar,
+  FileText,
   Inbox,
   LayoutDashboard,
   LogOut,
-  Search,
+  Phone,
+  Settings,
   ShieldCheck,
-  Trash2,
+  Star,
   Users,
+  Video,
 } from 'lucide-react';
 import { api } from '../lib/api';
-import { computeEnquiryStats, sanitizeCsvCell } from '../lib/validation';
-import { BrandMark, FilterTabs } from '../components/ui/Primitives';
+import { buildTelHref, computeEnquiryStats } from '../lib/validation';
+import { isEnquiryDone } from '../lib/advancedUtils';
+import { BrandMark } from '../components/ui/Primitives';
 import { FacultyManager } from '../components/admin/FacultyManager';
 import { ResultsManager } from '../components/admin/ResultsManager';
-import type { AdminOverviewData, Enquiry, EnquiryStatus, ProgramType } from '../lib/types';
+import { AdminCaptcha } from '../components/admin/AdminCaptcha';
+import { AnalyticsPanel } from '../components/admin/AnalyticsPanel';
+import { EnquiriesManager } from '../components/admin/EnquiriesManager';
+import { AppointmentsManager } from '../components/admin/AppointmentsManager';
+import { SuccessStoriesManager } from '../components/admin/SuccessStoriesManager';
+import { FacultyVideosManager } from '../components/admin/FacultyVideosManager';
+import { GrowthToolsPanel } from '../components/admin/GrowthToolsPanel';
+import type { AdminOverviewData, ProgramType } from '../lib/types';
+import type { AdminCrmPayload } from '../lib/advancedTypes';
 
-type AdminTab = 'overview' | 'enquiries' | 'courses' | 'faculty' | 'results' | 'notices' | 'audit';
+type AdminTab =
+  | 'overview'
+  | 'enquiries'
+  | 'appointments'
+  | 'stories'
+  | 'faculty'
+  | 'faculty_videos'
+  | 'results'
+  | 'notices'
+  | 'courses'
+  | 'prospectus'
+  | 'reviews'
+  | 'analytics'
+  | 'settings'
+  | 'audit';
 
 interface AdminDashboardPageProps {
   currentPath: string;
@@ -48,17 +76,16 @@ export function AdminDashboardPage({
   const [checkingSession, setCheckingSession] = useState(true);
   const [cookieAuthenticated, setCookieAuthenticated] = useState(false);
   const [adminEmail, setAdminEmail] = useState('');
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaImage, setCaptchaImage] = useState('');
+  const [captchaAnswer, setCaptchaAnswer] = useState('');
+  const [captchaLoading, setCaptchaLoading] = useState(false);
 
   const [tab, setTab] = useState<AdminTab>('overview');
   const [data, setData] = useState<AdminOverviewData | null>(null);
+  const [crm, setCrm] = useState<AdminCrmPayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState('');
-
-  // Enquiry filters
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | EnquiryStatus>('ALL');
-  const [selectedEnquiry, setSelectedEnquiry] = useState<Enquiry | null>(null);
-  const [noteDraft, setNoteDraft] = useState('');
 
   const [newNotice, setNewNotice] = useState({
     title: '',
@@ -79,11 +106,30 @@ export function AdminDashboardPage({
   const isAuthenticated = Boolean(token) || cookieAuthenticated;
   const activeToken = token || '';
 
+  const loadCaptcha = useCallback(async () => {
+    setCaptchaLoading(true);
+    setCaptchaAnswer('');
+    try {
+      const challenge = await api.getAdminCaptcha();
+      setCaptchaToken(challenge.captchaToken);
+      setCaptchaImage(challenge.imageDataUrl);
+    } catch {
+      setCaptchaToken('');
+      setCaptchaImage('');
+    } finally {
+      setCaptchaLoading(false);
+    }
+  }, []);
+
   const loadOverview = useCallback(async (tok: string) => {
     setLoading(true);
     try {
-      const overview = await api.getAdminOverview(tok);
+      const [overview, crmRes] = await Promise.all([
+        api.getAdminOverview(tok),
+        api.getAdminCrm(tok).catch(() => null),
+      ]);
       setData(overview);
+      if (crmRes) setCrm(crmRes);
     } catch (err) {
       const e = err as Error & { status?: number };
       if (e.status === 401 || e.status === 403) {
@@ -146,6 +192,7 @@ export function AdminDashboardPage({
         );
       } finally {
         if (!active) return;
+        void loadCaptcha();
         setCheckingSession(false);
         if (currentPath === '/admin/dashboard') {
           onNavigate('/admin/login');
@@ -186,16 +233,21 @@ export function AdminDashboardPage({
       setAuthError('Enter your admin password.');
       return;
     }
+    if (!captchaToken || !captchaAnswer.trim()) {
+      setAuthError('Enter the security verification code shown below.');
+      return;
+    }
 
     setAuthBusy(true);
     try {
       const res = setupRequired
-        ? await api.setupAdminPassword(password)
+        ? await api.setupAdminPassword(password, captchaToken, captchaAnswer.trim())
         : authMode === 'email'
-          ? await api.loginAdmin(password, email.trim())
-          : await api.loginAdmin(password);
+          ? await api.loginAdmin(password, captchaToken, captchaAnswer.trim(), email.trim())
+          : await api.loginAdmin(password, captchaToken, captchaAnswer.trim());
       setPassword('');
       setConfirmPassword('');
+      setCaptchaAnswer('');
       setCookieAuthenticated(true);
       setAdminEmail(res.email || '');
       onAuthChange(res.token);
@@ -203,6 +255,7 @@ export function AdminDashboardPage({
       onNavigate('/admin/dashboard');
     } catch (err) {
       const apiErr = err as Error & { status?: number };
+      void loadCaptcha();
       if (apiErr.status === 404) {
         setAuthError('Login service returned 404. Please ensure the /api/admin endpoint is deployed.');
       } else if (apiErr.status === 401) {
@@ -210,7 +263,7 @@ export function AdminDashboardPage({
       } else if (apiErr.status === 403) {
         setAuthError(apiErr.message || 'This account is not authorized to access the admin portal.');
       } else if (apiErr.status === 429) {
-        setAuthError('Too many login attempts. Please wait a minute and try again.');
+        setAuthError(apiErr.message || 'Too many login attempts. Please wait a minute and try again.');
       } else {
         setAuthError(apiErr.message || 'Authentication failed. Check your connection and try again.');
       }
@@ -231,52 +284,22 @@ export function AdminDashboardPage({
     setPassword('');
     setAuthError('');
     onAuthChange(null);
+    void loadCaptcha();
     onNavigate('/admin/login');
   };
 
   const stats = useMemo(() => computeEnquiryStats(data?.enquiries || []), [data]);
 
-  const filteredEnquiries = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return (data?.enquiries || []).filter((item) => {
-      if (statusFilter !== 'ALL' && item.status !== statusFilter) return false;
-      if (!q) return true;
-      return (
-        item.studentName.toLowerCase().includes(q) ||
-        item.phone.includes(q) ||
-        item.program.toLowerCase().includes(q) ||
-        item.currentClass.toLowerCase().includes(q)
-      );
-    });
-  }, [data, search, statusFilter]);
-
-  const exportCsv = () => {
-    if (!data) return;
-    const headers = ['ID', 'Student Name', 'Parent Name', 'Phone', 'Program', 'Class', 'Status', 'Created At', 'Notes'];
-    const rows = data.enquiries.map((e) =>
-      [
-        e.id,
-        e.studentName,
-        e.parentName,
-        e.phone,
-        e.program,
-        e.currentClass,
-        e.status,
-        e.createdAt,
-        e.adminNotes,
-      ]
-        .map(sanitizeCsvCell)
-        .join(','),
-    );
-    const csv = [headers.join(','), ...rows].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'sahar-enquiries.csv';
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const callQueueCounts = useMemo(() => {
+    const list = data?.enquiries || [];
+    let pending = 0;
+    let done = 0;
+    for (const item of list) {
+      if (isEnquiryDone(item.status)) done += 1;
+      else pending += 1;
+    }
+    return { pending, done };
+  }, [data]);
 
   if (checkingSession) {
     return (
@@ -403,9 +426,18 @@ export function AdminDashboardPage({
               </div>
             )}
 
+            <AdminCaptcha
+              imageDataUrl={captchaImage}
+              answer={captchaAnswer}
+              loading={captchaLoading}
+              onAnswerChange={setCaptchaAnswer}
+              onRefresh={() => void loadCaptcha()}
+              disabled={authBusy}
+            />
+
             <button
               type="submit"
-              disabled={authBusy || setupRequired === null}
+              disabled={authBusy || setupRequired === null || captchaLoading}
               className="w-full py-2.5 px-4 rounded-lg bg-[#5420B8] text-white text-sm font-semibold hover:bg-[#6D28D9] disabled:opacity-60 transition-colors cursor-pointer"
             >
               {authBusy ? 'Verifying...' : setupRequired ? 'Save Password & Enter' : 'Sign In'}
@@ -418,15 +450,24 @@ export function AdminDashboardPage({
 
   const NAV_ITEMS: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashboard }> = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'enquiries', label: 'Enquiries', icon: Inbox },
-    { id: 'courses', label: 'Courses', icon: BookOpen },
+    { id: 'enquiries', label: 'Manage Enquiries', icon: Inbox },
+    { id: 'appointments', label: 'Appointments', icon: Calendar },
+    { id: 'stories', label: 'Success Stories', icon: Award },
     { id: 'faculty', label: 'Faculty', icon: Users },
+    { id: 'faculty_videos', label: 'Faculty Videos', icon: Video },
     { id: 'results', label: 'Results', icon: ShieldCheck },
     { id: 'notices', label: 'Notices', icon: Bell },
-    { id: 'audit', label: 'Audit Log', icon: Activity },
+    { id: 'courses', label: 'Courses', icon: BookOpen },
+    { id: 'prospectus', label: 'Prospectus', icon: FileText },
+    { id: 'reviews', label: 'Google Reviews', icon: Star },
+    { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+    { id: 'settings', label: 'Settings', icon: Settings },
+    { id: 'audit', label: 'Audit Logs', icon: Activity },
   ];
 
-  const notify = (msg: string) => {
+  const activeNavLabel = NAV_ITEMS.find((item) => item.id === tab)?.label || tab;
+
+  const notify = (msg: string, _type?: 'success' | 'error') => {
     setFeedback(msg);
     setTimeout(() => setFeedback(''), 3500);
   };
@@ -479,10 +520,10 @@ export function AdminDashboardPage({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-[#E8E3EF] mb-6">
           <div>
             <p className="text-xs text-[#6B6675]">
-              Admin / <span className="text-[#171321] font-medium capitalize">{tab}</span>
+              Admin / <span className="text-[#171321] font-medium">{activeNavLabel}</span>
             </p>
-            <h1 className="font-display text-2xl font-bold text-[#171321] mt-1 capitalize">
-              {tab === 'overview' ? 'Admissions & Content Overview' : tab}
+            <h1 className="font-display text-2xl font-bold text-[#171321] mt-1">
+              {tab === 'overview' ? 'Admissions & Content Overview' : activeNavLabel}
             </h1>
             {data && tab === 'overview' && (
               <p className="mt-1 text-xs text-[#6B6675]">
@@ -499,18 +540,14 @@ export function AdminDashboardPage({
                 {feedback}
               </span>
             )}
-            {tab === 'enquiries' && (
-              <button
-                type="button"
-                onClick={exportCsv}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#E8E3EF] bg-white text-xs font-semibold text-[#171321] hover:bg-[#F7F3FF] cursor-pointer"
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Export CSV</span>
-              </button>
-            )}
           </div>
         </div>
+
+        {crm?.migrationNote && (
+          <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+            <strong>Database notice:</strong> {crm.migrationNote}
+          </div>
+        )}
 
         {loading && !data && (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -526,9 +563,9 @@ export function AdminDashboardPage({
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {[
                 ['Total Enquiries', stats.total],
-                ['New Pending', stats.byStatus.new],
-                ['Counselling Stage', stats.byStatus.counselling],
-                ['Admitted Students', `${stats.byStatus.admitted} (${stats.conversionRate}%)`],
+                ['Pending Calls', callQueueCounts.pending],
+                ['Marked Done', callQueueCounts.done],
+                ['JEE / NEET', `${stats.byProgram.JEE} / ${stats.byProgram.NEET}`],
               ].map(([label, val]) => (
                 <div key={String(label)} className="rounded-xl border border-[#E8E3EF] bg-white p-5">
                   <p className="text-xs text-[#6B6675]">{label}</p>
@@ -552,19 +589,37 @@ export function AdminDashboardPage({
                   </button>
                 </div>
                 <div className="divide-y divide-[#E8E3EF]">
-                  {data.enquiries.slice(0, 5).map((e) => (
-                    <div key={e.id} className="py-3 flex items-center justify-between gap-4 text-sm">
-                      <div className="min-w-0">
-                        <p className="font-medium text-[#171321] truncate">{e.studentName}</p>
-                        <p className="text-xs text-[#6B6675]">
-                          {e.program} · {e.currentClass} · <span className="font-mono tabular-nums">{e.phone}</span>
-                        </p>
+                  {data.enquiries.slice(0, 5).map((e) => {
+                    const done = isEnquiryDone(e.status);
+                    const telHref = buildTelHref(e.phone);
+                    return (
+                      <div key={e.id} className="py-3 flex items-center justify-between gap-4 text-sm">
+                        <div className="min-w-0">
+                          <p className="font-medium text-[#171321] truncate">{e.studentName}</p>
+                          <p className="text-xs text-[#6B6675]">
+                            {e.program} · {e.currentClass} · <span className="font-mono tabular-nums">{e.phone}</span>
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {telHref && (
+                            <a
+                              href={telHref}
+                              className="inline-flex items-center gap-1 rounded-md border border-[#E8E3EF] px-2.5 py-1 text-xs font-semibold text-[#5420B8] hover:bg-[#F7F3FF]"
+                            >
+                              <Phone className="h-3 w-3" /> Call
+                            </a>
+                          )}
+                          <span
+                            className={`text-xs font-semibold ${
+                              done ? 'text-emerald-700' : 'text-amber-700'
+                            }`}
+                          >
+                            {done ? 'Done' : 'Pending'}
+                          </span>
+                        </div>
                       </div>
-                      <span className="text-xs font-semibold capitalize text-[#5420B8] shrink-0">
-                        {e.status}
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
 
@@ -596,160 +651,71 @@ export function AdminDashboardPage({
           </div>
         )}
 
-        {/* ENQUIRIES */}
+        {/* MANAGE ENQUIRIES */}
         {data && tab === 'enquiries' && (
-          <div className="space-y-5">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="relative max-w-sm w-full">
-                <Search className="h-4 w-4 text-[#6B6675] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search student, phone, or track..."
-                  aria-label="Search enquiries"
-                  className="w-full rounded-lg border border-[#E8E3EF] bg-white pl-9 pr-3.5 py-2 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
-                />
-              </div>
-
-              <FilterTabs
-                ariaLabel="Filter enquiries by status"
-                value={statusFilter}
-                onChange={setStatusFilter}
-                options={[
-                  { value: 'ALL', label: 'All' },
-                  { value: 'new', label: 'New' },
-                  { value: 'contacted', label: 'Contacted' },
-                  { value: 'counselling', label: 'Counselling' },
-                  { value: 'admitted', label: 'Admitted' },
-                ]}
-              />
-            </div>
-
-            <div className="rounded-xl border border-[#E8E3EF] bg-white overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-[#E8E3EF] bg-[#FAF8FE] text-xs text-[#6B6675]">
-                  <tr>
-                    <th className="px-4 py-3 font-medium">Student</th>
-                    <th className="px-4 py-3 font-medium">Phone</th>
-                    <th className="px-4 py-3 font-medium">Program</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
-                    <th className="px-4 py-3 font-medium text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E8E3EF]">
-                  {filteredEnquiries.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="px-4 py-8 text-center text-[#6B6675]">
-                        No enquiries match your search or status filter.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredEnquiries.map((e) => (
-                      <tr key={e.id} className="hover:bg-[#FAF8FE]/60">
-                        <td className="px-4 py-3">
-                          <p className="font-medium text-[#171321]">{e.studentName}</p>
-                          <p className="text-xs text-[#6B6675]">{e.currentClass} · {e.preferredCallbackTime}</p>
-                        </td>
-                        <td className="px-4 py-3 font-mono text-xs tabular-nums text-[#171321]">{e.phone}</td>
-                        <td className="px-4 py-3 text-xs font-semibold text-[#5420B8]">{e.program}</td>
-                        <td className="px-4 py-3">
-                          <select
-                            aria-label={`Status for ${e.studentName}`}
-                            value={e.status}
-                            onChange={async (ev) => {
-                              const status = ev.target.value as EnquiryStatus;
-                              try {
-                                await api.updateEnquiry(activeToken, e.id, { status });
-                                notify(`Updated ${e.studentName} to ${status}`);
-                                await loadOverview(activeToken);
-                              } catch (err) {
-                                notify((err as Error).message || 'Failed to update status.');
-                              }
-                            }}
-                            className="rounded-md border border-[#E8E3EF] bg-white px-2 py-1 text-xs font-medium text-[#171321]"
-                          >
-                            <option value="new">New</option>
-                            <option value="contacted">Contacted</option>
-                            <option value="counselling">Counselling</option>
-                            <option value="admitted">Admitted</option>
-                            <option value="closed">Closed</option>
-                          </select>
-                        </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedEnquiry(e);
-                              setNoteDraft(e.adminNotes);
-                            }}
-                            className="text-xs font-semibold text-[#5420B8] mr-3 cursor-pointer"
-                          >
-                            Notes
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`Delete enquiry from ${e.studentName}`}
-                            onClick={async () => {
-                              try {
-                                await api.deleteEnquiry(activeToken, e.id);
-                                notify('Enquiry deleted');
-                                await loadOverview(activeToken);
-                              } catch (err) {
-                                notify((err as Error).message || 'Failed to delete enquiry.');
-                              }
-                            }}
-                            className="text-[#6B6675] hover:text-[#B42318] align-middle cursor-pointer"
-                          >
-                            <Trash2 className="h-4 w-4 inline" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {selectedEnquiry && (
-              <div className="rounded-xl border border-[#C4B5FD] bg-white p-5 max-w-2xl">
-                <p className="text-xs font-semibold text-[#5420B8]">Internal Notes — {selectedEnquiry.studentName}</p>
-                <textarea
-                  rows={3}
-                  value={noteDraft}
-                  onChange={(e) => setNoteDraft(e.target.value)}
-                  className="mt-2 w-full rounded-lg border border-[#E8E3EF] p-3 text-sm focus:border-[#5420B8] focus:outline-none"
-                  placeholder="Add counselling follow-up note..."
-                />
-                <div className="mt-3 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        await api.updateEnquiry(activeToken, selectedEnquiry.id, { adminNotes: noteDraft });
-                        setSelectedEnquiry(null);
-                        notify('Internal note saved');
-                        await loadOverview(activeToken);
-                      } catch (err) {
-                        notify((err as Error).message || 'Failed to save note.');
-                      }
-                    }}
-                    className="px-4 py-2 rounded-lg bg-[#5420B8] text-white text-xs font-semibold cursor-pointer"
-                  >
-                    Save Note
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedEnquiry(null)}
-                    className="px-4 py-2 rounded-lg border border-[#E8E3EF] text-xs font-medium cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
+          <EnquiriesManager
+            token={activeToken}
+            enquiries={data.enquiries}
+            onRefresh={() => loadOverview(activeToken)}
+            onToast={notify}
+          />
         )}
+
+        {/* COUNSELLING APPOINTMENTS */}
+        {crm && tab === 'appointments' && (
+          <AppointmentsManager
+            token={activeToken}
+            appointments={crm.appointments}
+            counsellors={crm.siteSettings.counsellors}
+            onRefresh={() => loadOverview(activeToken)}
+            onToast={notify}
+          />
+        )}
+
+        {/* STUDENT SUCCESS STORIES */}
+        {crm && tab === 'stories' && (
+          <SuccessStoriesManager
+            token={activeToken}
+            stories={crm.successStories}
+            onRefresh={async () => {
+              await loadOverview(activeToken);
+              onPublicDataRefresh();
+            }}
+            onToast={notify}
+          />
+        )}
+
+        {/* FACULTY VIDEOS */}
+        {data && tab === 'faculty_videos' && (
+          <FacultyVideosManager
+            token={activeToken}
+            faculty={data.faculty}
+            onRefresh={async () => {
+              await loadOverview(activeToken);
+              onPublicDataRefresh();
+            }}
+            onToast={notify}
+          />
+        )}
+
+        {/* PROSPECTUS, GOOGLE REVIEWS, SETTINGS */}
+        {crm && (tab === 'prospectus' || tab === 'reviews' || tab === 'settings') && (
+          <GrowthToolsPanel
+            mode={tab}
+            token={activeToken}
+            prospectuses={crm.prospectuses}
+            siteSettings={crm.siteSettings}
+            googleReviewsStatus={crm.googleReviewsStatus}
+            onRefresh={async () => {
+              await loadOverview(activeToken);
+              onPublicDataRefresh();
+            }}
+            onToast={notify}
+          />
+        )}
+
+        {/* ANALYTICS & REPORTS */}
+        {tab === 'analytics' && <AnalyticsPanel token={activeToken} />}
 
         {/* COURSES */}
         {data && tab === 'courses' && (

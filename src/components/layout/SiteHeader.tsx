@@ -12,6 +12,7 @@ const NAV_LINKS = [
   { label: 'Courses', path: '/courses' },
   { label: 'Faculty', path: '/faculty' },
   { label: 'Results', path: '/results' },
+  { label: 'Success', path: '/success-stories' },
   { label: 'Gallery', path: '/gallery' },
   { label: 'Contact', path: '/contact' },
 ];

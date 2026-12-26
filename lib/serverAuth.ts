@@ -4,7 +4,6 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 export const ADMIN_COOKIE_NAME = 'sahar_admin_session';
 export const TOKEN_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
 export const DEFAULT_ADMIN_EMAIL = 'rizwtarique4@gmail.com';
-const ADMIN_PASSCODE = 'Sahar@SI11';
 
 export interface AdminSessionPayload {
   sub: string;
@@ -20,7 +19,7 @@ const revokedJtis = new Map<string, number>();
 
 // Fallback signing secret stays in memory (never written to disk or .env.example)
 let cachedSecret: string | null = null;
-function getSessionSecret(): string {
+export function getSessionSecret(): string {
   if (process.env.SESSION_SECRET?.trim()) {
     return process.env.SESSION_SECRET.trim();
   }
@@ -29,7 +28,7 @@ function getSessionSecret(): string {
     const entropy =
       process.env.SUPABASE_SECRET_KEY?.trim() ||
       process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
-      ADMIN_PASSCODE
+      process.env.ADMIN_PASSCODE?.trim();
     if (entropy) {
       cachedSecret = crypto.createHash('sha256').update(`sahar-session:${entropy}`).digest('hex');
     } else {
@@ -46,11 +45,11 @@ export function getSupabaseConfig() {
     process.env.VITE_SUPABASE_URL ||
     ''
   ).trim();
-  const serviceKey = (
-    process.env.SUPABASE_SECRET_KEY ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    ''
-  ).trim();
+  const rawSecret = (process.env.SUPABASE_SECRET_KEY || '').trim();
+  const rawServiceRole = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const serviceKey =
+    (rawSecret && !rawSecret.startsWith('sb_publishable_') ? rawSecret : '') ||
+    (rawServiceRole && !rawServiceRole.startsWith('sb_publishable_') ? rawServiceRole : '');
   const anonKey = (
     process.env.SUPABASE_ANON_KEY ||
     process.env.VITE_SUPABASE_ANON_KEY ||

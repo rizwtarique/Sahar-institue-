@@ -57,6 +57,7 @@ export function ResultsPage({ results, onNavigate }: ResultsPageProps) {
       <section className="bg-[#F7F3FF] hero-grid-surface border-b border-[#E8E3EF] py-14 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <SectionHeading
+            as="h1"
             kicker="Verified Results"
             title="Student achievements & verification policy"
             description="SAHAR INSTITUTE publishes student ranks and scores only after supporting evidence and student/guardian permission are confirmed."

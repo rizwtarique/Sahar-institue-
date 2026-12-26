@@ -60,8 +60,9 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
               <li>{link('About Sahar', '/about')}</li>
               <li>{link('Faculty', '/faculty')}</li>
               <li>{link('Results', '/results')}</li>
+              <li>{link('Success Stories', '/success-stories')}</li>
               <li>{link('Campus Gallery', '/gallery')}</li>
-              <li>{link('Admissions', '/admissions')}</li>
+              <li>{link('Book Counselling', '/admissions')}</li>
               <li>{link('Contact', '/contact')}</li>
             </ul>
           </div>

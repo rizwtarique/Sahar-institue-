@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Clock,
@@ -12,10 +12,13 @@ import {
   Youtube,
 } from 'lucide-react';
 import { AdmissionEnquiryForm } from '../components/forms/AdmissionEnquiryForm';
+import { CounsellingBookingForm } from '../components/forms/CounsellingBookingForm';
+import { ProspectusBanner } from '../components/public/ProspectusBanner';
 import { RevealSection, SafeImage, SectionHeading } from '../components/ui/Primitives';
 import { INSTITUTE_CONFIG } from '../lib/config';
 import { HERO_MEDIA, INSTITUTE_FAQS } from '../lib/seedData';
 import { buildWhatsAppUrl } from '../lib/validation';
+import type { ProspectusRecord } from '../lib/advancedTypes';
 
 /* ---------------- ABOUT PAGE ---------------- */
 export function AboutPage({ onNavigate }: { onNavigate: (path: string) => void }) {
@@ -24,6 +27,7 @@ export function AboutPage({ onNavigate }: { onNavigate: (path: string) => void }
       <section className="bg-[#F7F3FF] hero-grid-surface border-b border-[#E8E3EF] py-14 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <SectionHeading
+            as="h1"
             kicker="About SAHAR INSTITUTE"
             title="Consistent classroom coaching, without shortcuts"
             description="Located in Batla House, Okhla, Delhi, Sahar Institute focuses on structured offline preparation for IIT-JEE and NEET-UG students (Classes 11, 12 & Droppers)."
@@ -80,12 +84,13 @@ export function AboutPage({ onNavigate }: { onNavigate: (path: string) => void }
 }
 
 /* ---------------- ADMISSIONS PAGE ---------------- */
-export function AdmissionsPage() {
+export function AdmissionsPage({ prospectus }: { prospectus?: ProspectusRecord | null }) {
   return (
     <div className="bg-white">
       <section className="bg-[#F7F3FF] hero-grid-surface border-b border-[#E8E3EF] py-14 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <SectionHeading
+            as="h1"
             kicker="Admissions"
             title="Four straightforward steps to enroll"
             description="Submit an enquiry online to schedule a campus visit or counselling callback for JEE and NEET batches (Classes 11, 12 & Droppers)."
@@ -108,19 +113,25 @@ export function AdmissionsPage() {
       </section>
 
       <section className="py-14 lg:py-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-          <div className="lg:col-span-7">
-            <AdmissionEnquiryForm sourcePage="/admissions" />
-          </div>
-          <div className="lg:col-span-5">
-            <h3 className="font-display text-xl font-bold text-[#171321] mb-4">Admission FAQs</h3>
-            <div className="divide-y divide-[#E8E3EF] border-t border-b border-[#E8E3EF]">
-              {INSTITUTE_FAQS.slice(0, 4).map((faq) => (
-                <div key={faq.question} className="py-4">
-                  <p className="font-display text-sm font-semibold text-[#171321]">{faq.question}</p>
-                  <p className="mt-1.5 text-xs text-[#6B6675] leading-relaxed">{faq.answer}</p>
-                </div>
-              ))}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+          {prospectus && prospectus.published && !prospectus.isArchived && (
+            <ProspectusBanner prospectus={prospectus} compact />
+          )}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+            <div className="lg:col-span-7 space-y-8">
+              <AdmissionEnquiryForm sourcePage="/admissions" />
+              <CounsellingBookingForm />
+            </div>
+            <div className="lg:col-span-5">
+              <h3 className="font-display text-xl font-bold text-[#171321] mb-4">Admission FAQs</h3>
+              <div className="divide-y divide-[#E8E3EF] border-t border-b border-[#E8E3EF]">
+                {INSTITUTE_FAQS.slice(0, 4).map((faq) => (
+                  <div key={faq.question} className="py-4">
+                    <p className="font-display text-sm font-semibold text-[#171321]">{faq.question}</p>
+                    <p className="mt-1.5 text-xs text-[#6B6675] leading-relaxed">{faq.answer}</p>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>
@@ -156,11 +167,21 @@ const GALLERY_ITEMS: GalleryItem[] = [
 export function GalleryPage({ onNavigate }: { onNavigate: (path: string) => void }) {
   const [lightbox, setLightbox] = useState<GalleryItem | null>(null);
 
+  useEffect(() => {
+    if (!lightbox) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightbox(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightbox]);
+
   return (
     <div className="bg-white">
       <section className="bg-[#F7F3FF] hero-grid-surface border-b border-[#E8E3EF] py-14 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <SectionHeading
+            as="h1"
             kicker="Campus Gallery"
             title="Inside the learning environment"
             description="A look at our distraction-free offline study environment designed for JEE and NEET batches (Classes 11, 12 & Droppers) in Batla House, Okhla."
@@ -267,6 +288,7 @@ export function ContactPage() {
       <section className="bg-[#F7F3FF] hero-grid-surface border-b border-[#E8E3EF] py-14 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <SectionHeading
+            as="h1"
             kicker="Contact Us"
             title="Visit or reach the Batla House campus"
             description="Call, email, or message our admissions desk directly on WhatsApp to confirm batch schedules and visit timings."

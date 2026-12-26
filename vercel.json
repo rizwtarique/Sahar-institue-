@@ -5,6 +5,8 @@
   "outputDirectory": "dist",
   "rewrites": [
     { "source": "/api/admin/(.*)", "destination": "/api/admin?route=$1" },
+    { "source": "/api/public/appointments", "destination": "/api/public/extras" },
+    { "source": "/api/prospectus/:id/download", "destination": "/api/prospectus/download?id=:id" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],
   "headers": [

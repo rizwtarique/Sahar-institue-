@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Check, CheckCircle2, Copy, MessageCircle } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, Copy, MessageCircle, RefreshCw } from 'lucide-react';
 import { api } from '../../lib/api';
 import { INSTITUTE_CONFIG } from '../../lib/config';
 import {
@@ -66,6 +66,19 @@ export function AdmissionEnquiryForm({
     program: ProgramType;
     message: string;
     waUrl: string;
+    saveState: 'saving' | 'saved' | 'error';
+    saveError?: string;
+    payload: {
+      studentName: string;
+      parentName: string;
+      phone: string;
+      program: ProgramType;
+      currentClass: string;
+      preferredCallbackTime: string;
+      consentToContact: true;
+      sourcePage: string;
+      website: string;
+    };
   } | null>(null);
 
   const mountedRef = useRef(true);
@@ -132,6 +145,18 @@ export function AdmissionEnquiryForm({
       return;
     }
 
+    const payload = {
+      studentName: parsed.data.studentName,
+      parentName: parsed.data.parentName,
+      phone: parsed.data.phone,
+      program: parsed.data.program,
+      currentClass: parsed.data.currentClass,
+      preferredCallbackTime: parsed.data.preferredCallbackTime,
+      consentToContact: true as const,
+      sourcePage,
+      website,
+    };
+
     setCopied(false);
     setSubmittedInfo({
       id: null,
@@ -139,32 +164,52 @@ export function AdmissionEnquiryForm({
       program: parsed.data.program,
       message,
       waUrl,
+      saveState: 'saving',
+      payload,
     });
 
     // Open WhatsApp directly inside the synchronous user-gesture submit handler
     triggerExternalLink(waUrl);
 
-    // Best-effort backup save to Admin Dashboard / Supabase without blocking WhatsApp
-    api
-      .submitEnquiry({
-        studentName: parsed.data.studentName,
-        parentName: parsed.data.parentName,
-        phone: parsed.data.phone,
-        program: parsed.data.program,
-        currentClass: parsed.data.currentClass,
-        preferredCallbackTime: parsed.data.preferredCallbackTime,
-        consentToContact: true,
-        sourcePage,
-        website,
-      })
-      .then((res) => {
-        if (mountedRef.current && res?.enquiry?.id) {
-          setSubmittedInfo((prev) => (prev ? { ...prev, id: res.enquiry.id } : prev));
-        }
-      })
-      .catch(() => {
-        // WhatsApp remains the primary channel; do not interrupt the user if backup storage is offline
-      });
+    void persistEnquiryToDesk(payload);
+  };
+
+  const persistEnquiryToDesk = async (payload: {
+    studentName: string;
+    parentName: string;
+    phone: string;
+    program: ProgramType;
+    currentClass: string;
+    preferredCallbackTime: string;
+    consentToContact: true;
+    sourcePage: string;
+    website: string;
+  }) => {
+    try {
+      const res = await api.submitEnquiry(payload);
+      if (!mountedRef.current) return;
+      setSubmittedInfo((prev) =>
+        prev
+          ? {
+              ...prev,
+              id: res?.enquiry?.id ?? prev.id,
+              saveState: 'saved',
+              saveError: undefined,
+            }
+          : prev,
+      );
+    } catch (err) {
+      if (!mountedRef.current) return;
+      setSubmittedInfo((prev) =>
+        prev
+          ? {
+              ...prev,
+              saveState: 'error',
+              saveError: (err as Error)?.message || 'Could not record enquiry on Admissions Desk.',
+            }
+          : prev,
+      );
+    }
   };
 
   const handleCopyMessage = async (text: string) => {
@@ -211,6 +256,34 @@ export function AdmissionEnquiryForm({
                 </>
               )}
             </p>
+
+            {submittedInfo.saveState === 'error' && (
+              <div
+                role="alert"
+                className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                  <span>
+                    WhatsApp message is ready, but saving a copy to our Admissions Desk failed (
+                    {submittedInfo.saveError}). Please send on WhatsApp or retry saving.
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSubmittedInfo((prev) =>
+                      prev ? { ...prev, saveState: 'saving', saveError: undefined } : prev,
+                    );
+                    void persistEnquiryToDesk(submittedInfo.payload);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md border border-amber-400 bg-white px-2.5 py-1 font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"
+                >
+                  <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                  Retry Save
+                </button>
+              </div>
+            )}
 
             <pre className="mt-4 whitespace-pre-wrap rounded-lg border border-[#E8E3EF] bg-[#FAF8FE] p-3.5 text-xs text-[#171321] font-sans leading-relaxed">
               {submittedInfo.message}

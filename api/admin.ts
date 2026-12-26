@@ -16,6 +16,14 @@ import {
   verifySupabaseAdminCredentials,
   type AdminSessionPayload,
 } from '../lib/serverAuth.js';
+import {
+  checkRateLimit,
+  createCaptchaChallenge,
+  getClientIp,
+  RATE_LIMITS,
+  setRateLimitHeaders,
+  verifyCaptchaChallenge,
+} from '../lib/security.js';
 import type { MediaFolder } from '../lib/mediaService.js';
 import {
   courseCreateSchema,
@@ -29,6 +37,21 @@ import {
   sortFacultyList,
   sortResultsList,
 } from '../src/lib/validation.js';
+import {
+  appointmentSchema,
+  computeAdmissionsAnalytics,
+  siteSettingsSchema,
+  successStorySchema,
+} from '../src/lib/advancedUtils.js';
+import type { AnalyticsRangePreset } from '../src/lib/advancedTypes.js';
+import {
+  decodeAndValidatePdfBase64,
+  DEFAULT_GOOGLE_REVIEWS_URL,
+  deleteStoredProspectusPdf,
+  fetchGoogleReviews,
+  getGoogleReviewsConfig,
+  storeProspectusPdf,
+} from '../lib/integrations.js';
 import { INITIAL_COURSES, INITIAL_FACULTY, INITIAL_NOTICES } from '../src/lib/seedData.js';
 
 interface ReqLike {
@@ -131,6 +154,9 @@ function mapEnquiry(row: Record<string, unknown>) {
     status: String(row.status ?? 'new'),
     sourcePage: String(row.source_page ?? '/'),
     adminNotes: String(row.admin_notes ?? ''),
+    email: row.email ? String(row.email) : '',
+    enquirySource: row.enquiry_source ? String(row.enquiry_source) : String(row.source_page ?? 'website'),
+    isTestOrArchived: Boolean(row.is_test_or_archived),
     createdAt: String(row.created_at ?? new Date().toISOString()),
     updatedAt: String(row.updated_at ?? new Date().toISOString()),
   };
@@ -181,6 +207,10 @@ function mapFaculty(row: Record<string, unknown>) {
     isArchived: Boolean(row.is_archived),
     isPublished: Boolean(row.is_published),
     isSample: false,
+    videoUrl: row.video_url ? String(row.video_url) : null,
+    videoThumbnailUrl: row.video_thumbnail_url ? String(row.video_thumbnail_url) : null,
+    videoDescription: row.video_description ? String(row.video_description) : '',
+    videoPublished: Boolean(row.video_published),
     createdAt: String(row.created_at ?? ''),
     updatedAt: String(row.updated_at ?? row.created_at ?? ''),
   };
@@ -234,6 +264,71 @@ function mapAudit(row: Record<string, unknown>) {
   };
 }
 
+function mapAppointment(row: Record<string, unknown>) {
+  return {
+    id: String(row.id),
+    enquiryId: row.enquiry_id ? String(row.enquiry_id) : null,
+    studentName: String(row.student_name ?? ''),
+    phone: String(row.phone ?? ''),
+    program: (row.program === 'NEET' ? 'NEET' : row.program === 'OTHER' ? 'OTHER' : 'JEE') as 'JEE' | 'NEET' | 'OTHER',
+    appointmentDate: String(row.appointment_date ?? ''),
+    appointmentTime: String(row.appointment_time ?? ''),
+    counsellor: String(row.counsellor ?? ''),
+    status: String(row.status ?? 'scheduled'),
+    notes: String(row.notes ?? ''),
+    reminderScheduledAt: row.reminder_scheduled_at ? String(row.reminder_scheduled_at) : null,
+    createdAt: String(row.created_at ?? ''),
+    updatedAt: String(row.updated_at ?? row.created_at ?? ''),
+  };
+}
+
+function mapSuccessStory(row: Record<string, unknown>) {
+  return {
+    id: String(row.id),
+    studentName: String(row.student_name ?? ''),
+    examType: (row.exam_type === 'NEET' ? 'NEET' : row.exam_type === 'OTHER' ? 'OTHER' : 'JEE') as 'JEE' | 'NEET' | 'OTHER',
+    academicYear: Number(row.academic_year ?? new Date().getFullYear()),
+    rankText: String(row.rank_text ?? ''),
+    percentile: String(row.percentile ?? ''),
+    instituteSelection: String(row.institute_selection ?? ''),
+    achievementTitle: String(row.achievement_title ?? ''),
+    description: String(row.description ?? ''),
+    imageUrl: row.image_url ? String(row.image_url) : null,
+    imageThumbUrl: row.image_thumb_url ? String(row.image_thumb_url) : null,
+    imageBlurUrl: row.image_blur ? String(row.image_blur) : null,
+    videoUrl: row.video_url ? String(row.video_url) : null,
+    verificationStatus: String(row.verification_status ?? 'draft'),
+    verificationEvidence: String(row.verification_evidence ?? ''),
+    verifiedAt: row.verified_at ? String(row.verified_at) : null,
+    verifiedBy: row.verified_by ? String(row.verified_by) : null,
+    consentName: Boolean(row.consent_name),
+    consentPhoto: Boolean(row.consent_photo),
+    consentRank: Boolean(row.consent_rank),
+    consentVideo: Boolean(row.consent_video),
+    isFeatured: Boolean(row.is_featured),
+    isArchived: Boolean(row.is_archived),
+    published: Boolean(row.published),
+    displayOrder: Number(row.display_order ?? 0),
+    createdAt: String(row.created_at ?? ''),
+    updatedAt: String(row.updated_at ?? row.created_at ?? ''),
+  };
+}
+
+function mapProspectus(row: Record<string, unknown>) {
+  return {
+    id: String(row.id),
+    title: String(row.title ?? 'SAHAR Institute Prospectus'),
+    academicYear: String(row.academic_year ?? ''),
+    description: String(row.description ?? ''),
+    fileUrl: String(row.file_url ?? ''),
+    filePath: row.file_path ? String(row.file_path) : undefined,
+    fileSizeBytes: Number(row.file_size_bytes ?? 0),
+    published: Boolean(row.published),
+    isArchived: Boolean(row.is_archived),
+    uploadedAt: String(row.uploaded_at ?? row.created_at ?? ''),
+  };
+}
+
 function authenticate(headers: Record<string, string | string[] | undefined>): {
   session: AdminSessionPayload | null;
   source: 'bearer' | 'cookie' | null;
@@ -252,9 +347,43 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
     const headers = req.headers || {};
     const method = (req.method || 'GET').toUpperCase();
     const route = parseRoute(req);
+    const clientIp = getClientIp(headers);
     const secureCookie = isHttpsRequest(headers);
     const { adminPasscode, adminEmail } = getSupabaseConfig();
     const supabaseAuthEnabled = isSupabaseAuthConfigured();
+
+    // Enforce route-specific rate limiting on every admin endpoint
+    const ratePolicy =
+      route === 'auth/captcha'
+        ? RATE_LIMITS.adminCaptcha
+        : route === 'auth/login' && method === 'POST'
+          ? RATE_LIMITS.adminLogin
+          : route === 'auth/setup' && method === 'POST'
+            ? RATE_LIMITS.adminSetup
+            : route.startsWith('auth/')
+              ? RATE_LIMITS.adminAuthMeta
+              : route === 'media/upload' && method === 'POST'
+                ? RATE_LIMITS.adminMediaUpload
+                : route === 'media/import-url' && method === 'POST'
+                  ? RATE_LIMITS.adminMediaImport
+                  : method === 'GET' || method === 'HEAD'
+                    ? RATE_LIMITS.adminRead
+                    : RATE_LIMITS.adminWrite;
+
+    const rl = checkRateLimit(ratePolicy, clientIp);
+    setRateLimitHeaders(res, rl);
+    if (!rl.allowed) {
+      res.status(429).json({
+        error: ratePolicy.message || 'Too many requests. Please try again later.',
+      });
+      return;
+    }
+
+  // Public CAPTCHA challenge endpoint for admin login
+  if (method === 'GET' && route === 'auth/captcha') {
+    res.status(200).json(createCaptchaChallenge());
+    return;
+  }
 
   // Public auth status endpoint
   if (method === 'GET' && route === 'auth/status') {
@@ -310,9 +439,15 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
     return;
   }
 
-  // Administrator login endpoint (supports Supabase Auth email+password OR server ADMIN_PASSCODE)
+  // Administrator login endpoint (CAPTCHA + Supabase Auth email+password OR server ADMIN_PASSCODE)
   if (method === 'POST' && route === 'auth/login') {
     const body = getBody(req);
+    const captchaCheck = verifyCaptchaChallenge(body.captchaToken, body.captchaAnswer);
+    if (!captchaCheck.ok) {
+      res.status(400).json({ error: captchaCheck.error, code: 'CAPTCHA_FAILED' });
+      return;
+    }
+
     const email = typeof body.email === 'string' ? body.email.trim() : '';
     const password = typeof body.password === 'string' ? body.password : '';
 
@@ -533,15 +668,26 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
         res.status(400).json({ error: 'Invalid enquiry update.' });
         return;
       }
-      const patch: Record<string, unknown> = {};
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
       if (parsed.data.status) patch.status = parsed.data.status;
       if (typeof parsed.data.adminNotes === 'string') patch.admin_notes = parsed.data.adminNotes;
-      const { data, error } = await supabase
+      if (typeof parsed.data.email === 'string') patch.email = parsed.data.email;
+      if (typeof parsed.data.enquirySource === 'string') patch.enquiry_source = parsed.data.enquirySource;
+      if (typeof parsed.data.isTestOrArchived === 'boolean') patch.is_test_or_archived = parsed.data.isTestOrArchived;
+      let { data, error } = await supabase
         .from('enquiries')
         .update(patch)
         .eq('id', itemId)
         .select()
         .single();
+      if (error?.code === '42703') {
+        const basePatch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+        if (parsed.data.status) basePatch.status = parsed.data.status;
+        if (typeof parsed.data.adminNotes === 'string') basePatch.admin_notes = parsed.data.adminNotes;
+        const retry = await supabase.from('enquiries').update(basePatch).eq('id', itemId).select().single();
+        data = retry.data;
+        error = retry.error;
+      }
       if (error || !data) {
         res.status(404).json({ error: 'Enquiry not found.' });
         return;
@@ -643,11 +789,15 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
           display_order: parsed.data.displayOrder ?? 0,
           is_archived: Boolean(parsed.data.isArchived),
           is_published: parsed.data.isArchived ? false : parsed.data.isPublished,
+          video_url: parsed.data.videoUrl || null,
+          video_thumbnail_url: parsed.data.videoThumbnailUrl || null,
+          video_description: parsed.data.videoDescription || '',
+          video_published: Boolean(parsed.data.videoPublished),
         })
         .select()
         .single();
       if (error || !data) {
-        res.status(500).json({ error: 'Failed to create faculty profile. Ensure migration 0004 has been applied.' });
+        res.status(500).json({ error: 'Failed to create faculty profile. Ensure migrations 0004 & 0005 have been applied.' });
         return;
       }
       await writeAuditLog(supabase, session, 'faculty.created', 'faculty', String(data.id), `Added faculty: ${parsed.data.displayName}`);
@@ -658,11 +808,6 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
       const parsed = facultyUpdateSchema.safeParse(getBody(req));
       if (!parsed.success) {
         res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid faculty update.' });
-        return;
-      }
-      const { data: existing } = await supabase.from('faculty').select('*').eq('id', itemId).maybeSingle();
-      if (!existing) {
-        res.status(404).json({ error: 'Faculty profile not found.' });
         return;
       }
       const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
@@ -685,6 +830,73 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
         patch.photo_thumb_url = parsed.data.photoThumbUrl ?? null;
         patch.photo_blur = parsed.data.photoBlurUrl ?? null;
       }
+      if (parsed.data.videoUrl !== undefined) patch.video_url = parsed.data.videoUrl || null;
+      if (parsed.data.videoThumbnailUrl !== undefined) patch.video_thumbnail_url = parsed.data.videoThumbnailUrl || null;
+      if (parsed.data.videoDescription !== undefined) patch.video_description = parsed.data.videoDescription;
+      if (parsed.data.videoPublished !== undefined) patch.video_published = parsed.data.videoPublished;
+
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(itemId);
+      const { data: existing } = isUuid
+        ? await supabase.from('faculty').select('*').eq('id', itemId).maybeSingle()
+        : { data: null };
+
+      if (!existing && itemId.startsWith('fac-')) {
+        const seedTarget = INITIAL_FACULTY.find((f) => f.id === itemId);
+        if (seedTarget) {
+          // Promote all default seed faculty into Supabase so saving one keeps the rest visible
+          const { count } = await supabase.from('faculty').select('id', { count: 'exact', head: true });
+          if ((count ?? 0) === 0) {
+            const seedRows = INITIAL_FACULTY.map((f) => {
+              const base: Record<string, unknown> = {
+                display_name: f.displayName,
+                subject: f.subject,
+                designation: f.designation || '',
+                qualification: f.qualification || '',
+                experience_text: f.experienceText || '',
+                bio: f.bio,
+                achievements: f.achievements || '',
+                photo_path: f.photoUrl || null,
+                photo_detail_url: f.photoDetailUrl || null,
+                photo_thumb_url: f.photoThumbUrl || null,
+                photo_blur: f.photoBlurUrl || null,
+                display_order: f.displayOrder ?? 0,
+                is_archived: Boolean(f.isArchived),
+                is_published: Boolean(f.isPublished),
+                video_url: f.videoUrl || null,
+                video_thumbnail_url: f.videoThumbnailUrl || null,
+                video_description: f.videoDescription || '',
+                video_published: Boolean(f.videoPublished),
+              };
+              if (f.id === itemId) {
+                Object.assign(base, patch);
+              }
+              return base;
+            });
+            const { data: insertedRows, error: insertErr } = await supabase
+              .from('faculty')
+              .insert(seedRows)
+              .select();
+            if (insertErr || !insertedRows) {
+              res.status(500).json({
+                error: insertErr?.code === '42703'
+                  ? 'Run supabase/migrations/0005_advanced_platform.sql in Supabase SQL Editor to enable faculty video fields.'
+                  : 'Failed to initialize faculty profile in database.',
+              });
+              return;
+            }
+            const targetName = String(patch.display_name || seedTarget.displayName);
+            const matched = insertedRows.find((r) => String(r.display_name) === targetName) || insertedRows[0];
+            await writeAuditLog(supabase, session, 'faculty.updated', 'faculty', String(matched.id), `Updated faculty: ${targetName}`);
+            res.status(200).json({ faculty: mapFaculty(matched) });
+            return;
+          }
+        }
+      }
+
+      if (!existing) {
+        res.status(404).json({ error: 'Faculty profile not found.' });
+        return;
+      }
 
       const { data, error } = await supabase
         .from('faculty')
@@ -693,7 +905,11 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
         .select()
         .single();
       if (error || !data) {
-        res.status(500).json({ error: 'Failed to update faculty profile.' });
+        res.status(500).json({
+          error: error?.code === '42703'
+            ? 'Run supabase/migrations/0005_advanced_platform.sql in Supabase SQL Editor to enable faculty video fields.'
+            : 'Failed to update faculty profile.',
+        });
         return;
       }
       if (parsed.data.photoUrl !== undefined && existing.photo_path && existing.photo_path !== parsed.data.photoUrl) {
@@ -904,7 +1120,535 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
     }
   }
 
-    res.status(404).json({ error: `Admin endpoint not found: /api/admin/${route}` });
+  // GET /api/admin/crm
+  if (method === 'GET' && route === 'crm') {
+    const [aptRes, storyRes, prospRes, setRes] = await Promise.all([
+      supabase.from('counselling_appointments').select('*').order('appointment_date', { ascending: false }),
+      supabase.from('success_stories').select('*').order('display_order', { ascending: true }),
+      supabase.from('prospectuses').select('*').order('uploaded_at', { ascending: false }),
+      supabase.from('site_settings').select('*').eq('id', 'default').maybeSingle(),
+    ]);
+    const hasMissing =
+      Boolean(aptRes.error) ||
+      Boolean(storyRes.error) ||
+      Boolean(prospRes.error);
+    const settingsRow = (setRes.data ?? {}) as Record<string, unknown>;
+    const siteSettings = {
+      googleReviewsUrl: String(settingsRow.google_reviews_url || DEFAULT_GOOGLE_REVIEWS_URL),
+      googleReviewsVisible: settingsRow.google_reviews_visible !== false,
+      googleReviewsHiddenIds: Array.isArray(settingsRow.google_reviews_hidden_ids)
+        ? settingsRow.google_reviews_hidden_ids.map(String)
+        : [],
+      counsellors: Array.isArray(settingsRow.counsellors) ? settingsRow.counsellors.map(String) : ['Admissions Desk'],
+    };
+    const gCfg = getGoogleReviewsConfig(siteSettings.googleReviewsUrl);
+    res.status(200).json({
+      appointments: aptRes.error ? [] : (aptRes.data || []).map((r) => mapAppointment(r as Record<string, unknown>)),
+      successStories: storyRes.error
+        ? []
+        : (storyRes.data || []).map((r) => mapSuccessStory(r as Record<string, unknown>)),
+      prospectuses: prospRes.error
+        ? []
+        : (prospRes.data || []).map((r) => mapProspectus(r as Record<string, unknown>)),
+      siteSettings,
+      googleReviewsStatus: {
+        configured: gCfg.configured,
+        missingVars: gCfg.missingVars,
+        reviewsUrl: gCfg.reviewsUrl,
+      },
+      storageMode: 'supabase',
+      migrationNote: hasMissing
+        ? 'Run supabase/migrations/0005_advanced_platform.sql in Supabase SQL Editor to enable full persistence for appointments, stories, and prospectus.'
+        : undefined,
+    });
+    return;
+  }
+
+  // GET /api/admin/analytics
+  if (method === 'GET' && route === 'analytics') {
+    const rawPreset = typeof req.query?.preset === 'string' ? req.query.preset : '30d';
+    const preset = (['today', '7d', '30d', 'month', '3m', 'custom'].includes(rawPreset)
+      ? rawPreset
+      : '30d') as AnalyticsRangePreset;
+    const startDate = typeof req.query?.startDate === 'string' ? req.query.startDate : undefined;
+    const endDate = typeof req.query?.endDate === 'string' ? req.query.endDate : undefined;
+    const enqRes = await supabase
+      .from('enquiries')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(2000);
+    const enquiries = enqRes.error ? [] : (enqRes.data || []).map(mapEnquiry);
+    res.status(200).json({ report: computeAdmissionsAnalytics(enquiries, { preset, startDate, endDate }) });
+    return;
+  }
+
+  // Counselling Appointments CRUD
+  if (resource === 'appointments') {
+    if (method === 'POST' && !itemId) {
+      const parsed = appointmentSchema.safeParse(getBody(req));
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid appointment.' });
+        return;
+      }
+      const { data, error } = await supabase
+        .from('counselling_appointments')
+        .insert({
+          enquiry_id: parsed.data.enquiryId || null,
+          student_name: parsed.data.studentName,
+          phone: parsed.data.phone,
+          program: parsed.data.program,
+          appointment_date: parsed.data.appointmentDate,
+          appointment_time: parsed.data.appointmentTime,
+          counsellor: parsed.data.counsellor || '',
+          status: parsed.data.status || 'scheduled',
+          notes: parsed.data.notes || '',
+        })
+        .select()
+        .single();
+      if (error || !data) {
+        res.status(500).json({ error: 'Unable to save appointment. Ensure migration 0005 is applied.' });
+        return;
+      }
+      const appointment = mapAppointment(data as Record<string, unknown>);
+      await writeAuditLog(
+        supabase,
+        session,
+        'appointment.created',
+        'appointment',
+        appointment.id,
+        `Booked counselling for ${appointment.studentName}`,
+      );
+      res.status(201).json({ appointment });
+      return;
+    }
+    if (method === 'PATCH' && itemId) {
+      const b = getBody(req);
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (typeof b.appointmentDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.appointmentDate)) {
+        patch.appointment_date = b.appointmentDate;
+      }
+      if (typeof b.appointmentTime === 'string' && b.appointmentTime.trim()) {
+        patch.appointment_time = b.appointmentTime.trim().slice(0, 60);
+      }
+      if (typeof b.counsellor === 'string') {
+        patch.counsellor = b.counsellor.trim().slice(0, 80);
+      }
+      if (typeof b.status === 'string') {
+        if (!['scheduled', 'confirmed', 'completed', 'cancelled', 'no_show'].includes(b.status)) {
+          res.status(400).json({ error: 'Invalid appointment status.' });
+          return;
+        }
+        patch.status = b.status;
+      }
+      if (typeof b.notes === 'string') {
+        patch.notes = b.notes.trim().slice(0, 600);
+      }
+      const { data, error } = await supabase
+        .from('counselling_appointments')
+        .update(patch)
+        .eq('id', itemId)
+        .select()
+        .single();
+      if (error || !data) {
+        res.status(404).json({ error: 'Appointment not found.' });
+        return;
+      }
+      const appointment = mapAppointment(data as Record<string, unknown>);
+      await writeAuditLog(
+        supabase,
+        session,
+        'appointment.updated',
+        'appointment',
+        appointment.id,
+        `Updated appointment for ${appointment.studentName} (${appointment.status})`,
+      );
+      res.status(200).json({ appointment });
+      return;
+    }
+    if (method === 'DELETE' && itemId) {
+      const { data: existing } = await supabase
+        .from('counselling_appointments')
+        .select('id, student_name')
+        .eq('id', itemId)
+        .maybeSingle();
+      if (!existing) {
+        res.status(404).json({ error: 'Appointment not found.' });
+        return;
+      }
+      const { error } = await supabase.from('counselling_appointments').delete().eq('id', itemId);
+      if (error) {
+        res.status(500).json({ error: 'Failed to delete appointment.' });
+        return;
+      }
+      await writeAuditLog(
+        supabase,
+        session,
+        'appointment.deleted',
+        'appointment',
+        itemId,
+        `Deleted appointment for ${String(existing.student_name ?? itemId)}`,
+      );
+      res.status(200).json({ ok: true });
+      return;
+    }
+  }
+
+  // Success Stories CRUD
+  if (resource === 'success-stories') {
+    if (method === 'POST' && !itemId) {
+      const parsed = successStorySchema.safeParse(getBody(req));
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message || 'Check success story details.' });
+        return;
+      }
+      const d = parsed.data;
+      const wantsPublish = d.published || d.verificationStatus === 'published';
+      if (wantsPublish && !d.consentName) {
+        res.status(400).json({ error: 'Confirm student/parent consent before publishing.' });
+        return;
+      }
+      const now = new Date().toISOString();
+      const isVerifiedOrPublished = d.verificationStatus === 'verified' || wantsPublish;
+      const nextStatus = d.isArchived ? 'draft' : wantsPublish ? 'published' : d.verificationStatus;
+      const { data, error } = await supabase
+        .from('success_stories')
+        .insert({
+          student_name: d.studentName,
+          exam_type: d.examType,
+          academic_year: d.academicYear,
+          rank_text: d.rankText,
+          percentile: d.percentile,
+          institute_selection: d.instituteSelection,
+          achievement_title: d.achievementTitle,
+          description: d.description,
+          image_url: d.imageUrl,
+          image_thumb_url: d.imageThumbUrl,
+          image_blur: d.imageBlurUrl,
+          video_url: d.videoUrl,
+          verification_status: nextStatus,
+          verification_evidence: d.verificationEvidence,
+          verified_at: isVerifiedOrPublished ? now : null,
+          verified_by: isVerifiedOrPublished ? session.email || 'admin' : null,
+          consent_name: d.consentName,
+          consent_photo: d.consentPhoto,
+          consent_rank: d.consentRank,
+          consent_video: d.consentVideo,
+          is_featured: d.isFeatured,
+          is_archived: d.isArchived,
+          published: d.isArchived ? false : wantsPublish,
+          display_order: d.displayOrder,
+        })
+        .select()
+        .single();
+      if (error || !data) {
+        res.status(500).json({ error: 'Unable to save success story. Ensure migration 0005 is applied.' });
+        return;
+      }
+      const story = mapSuccessStory(data as Record<string, unknown>);
+      await writeAuditLog(
+        supabase,
+        session,
+        'story.created',
+        'success_story',
+        story.id,
+        `Added success story: ${story.studentName} (${story.verificationStatus})`,
+      );
+      res.status(201).json({ story });
+      return;
+    }
+    if (method === 'PATCH' && itemId) {
+      const { data: current } = await supabase
+        .from('success_stories')
+        .select('*')
+        .eq('id', itemId)
+        .maybeSingle();
+      if (!current) {
+        res.status(404).json({ error: 'Success story not found.' });
+        return;
+      }
+      const currentMapped = mapSuccessStory(current as Record<string, unknown>);
+      const parsed = successStorySchema.safeParse({ ...currentMapped, ...getBody(req) });
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid success story update.' });
+        return;
+      }
+      const d = parsed.data;
+      const wantsPublish = d.published || d.verificationStatus === 'published';
+      if (wantsPublish && !d.consentName) {
+        res.status(400).json({ error: 'Confirm student/parent consent before publishing.' });
+        return;
+      }
+      const now = new Date().toISOString();
+      const isVerifiedOrPublished = d.verificationStatus === 'verified' || wantsPublish;
+      const nextStatus = d.isArchived ? 'draft' : wantsPublish ? 'published' : d.verificationStatus;
+      const { data, error } = await supabase
+        .from('success_stories')
+        .update({
+          student_name: d.studentName,
+          exam_type: d.examType,
+          academic_year: d.academicYear,
+          rank_text: d.rankText,
+          percentile: d.percentile,
+          institute_selection: d.instituteSelection,
+          achievement_title: d.achievementTitle,
+          description: d.description,
+          image_url: d.imageUrl,
+          image_thumb_url: d.imageThumbUrl,
+          image_blur: d.imageBlurUrl,
+          video_url: d.videoUrl,
+          verification_status: nextStatus,
+          verification_evidence: d.verificationEvidence,
+          verified_at: isVerifiedOrPublished ? currentMapped.verifiedAt || now : null,
+          verified_by: isVerifiedOrPublished ? currentMapped.verifiedBy || session.email || 'admin' : null,
+          consent_name: d.consentName,
+          consent_photo: d.consentPhoto,
+          consent_rank: d.consentRank,
+          consent_video: d.consentVideo,
+          is_featured: d.isFeatured,
+          is_archived: d.isArchived,
+          published: d.isArchived ? false : wantsPublish,
+          display_order: d.displayOrder,
+          updated_at: now,
+        })
+        .eq('id', itemId)
+        .select()
+        .single();
+      if (error || !data) {
+        res.status(500).json({ error: 'Failed to update success story.' });
+        return;
+      }
+      if (current.image_url && current.image_url !== d.imageUrl) {
+        await safeDeleteMediaAssets([
+          String(current.image_url),
+          current.image_thumb_url ? String(current.image_thumb_url) : null,
+        ]);
+      }
+      const story = mapSuccessStory(data as Record<string, unknown>);
+      await writeAuditLog(
+        supabase,
+        session,
+        'story.updated',
+        'success_story',
+        story.id,
+        `Updated success story: ${story.studentName} (${story.verificationStatus})`,
+      );
+      res.status(200).json({ story });
+      return;
+    }
+    if (method === 'DELETE' && itemId) {
+      const { data: current } = await supabase
+        .from('success_stories')
+        .select('*')
+        .eq('id', itemId)
+        .maybeSingle();
+      if (!current) {
+        res.status(404).json({ error: 'Success story not found.' });
+        return;
+      }
+      const { error } = await supabase.from('success_stories').delete().eq('id', itemId);
+      if (error) {
+        res.status(500).json({ error: 'Failed to delete success story.' });
+        return;
+      }
+      await safeDeleteMediaAssets([
+        current.image_url ? String(current.image_url) : null,
+        current.image_thumb_url ? String(current.image_thumb_url) : null,
+      ]);
+      await writeAuditLog(
+        supabase,
+        session,
+        'story.deleted',
+        'success_story',
+        itemId,
+        `Deleted success story: ${String(current.student_name ?? itemId)}`,
+      );
+      res.status(200).json({ ok: true });
+      return;
+    }
+  }
+
+  // Prospectus PDF upload / publish / archive / delete
+  if (resource === 'prospectuses') {
+    if (method === 'POST' && !itemId) {
+      try {
+        const b = getBody(req);
+        const { buffer, sizeBytes } = decodeAndValidatePdfBase64(typeof b.dataUrl === 'string' ? b.dataUrl : '');
+        const id = crypto.randomUUID();
+        const title =
+          typeof b.title === 'string' && b.title.trim()
+            ? b.title.trim().slice(0, 140)
+            : 'SAHAR Institute Prospectus';
+        const academicYear =
+          typeof b.academicYear === 'string' && b.academicYear.trim()
+            ? b.academicYear.trim().slice(0, 30)
+            : '2026-27';
+        const description = typeof b.description === 'string' ? b.description.trim().slice(0, 500) : '';
+        const wantsPublish = Boolean(b.published);
+        const stored = await storeProspectusPdf(id, buffer);
+        if (wantsPublish) {
+          await supabase.from('prospectuses').update({ published: false }).eq('published', true).neq('id', id);
+        }
+        const { data, error } = await supabase
+          .from('prospectuses')
+          .insert({
+            id,
+            title,
+            academic_year: academicYear,
+            description,
+            file_url: stored.fileUrl,
+            file_path: stored.filePath,
+            file_size_bytes: sizeBytes,
+            published: wantsPublish,
+            is_archived: false,
+          })
+          .select()
+          .single();
+        if (error || !data) {
+          await deleteStoredProspectusPdf(id, stored.filePath);
+          res.status(500).json({ error: 'Unable to save prospectus metadata. Ensure migration 0005 is applied.' });
+          return;
+        }
+        const prospectus = mapProspectus(data as Record<string, unknown>);
+        await writeAuditLog(
+          supabase,
+          session,
+          'prospectus.uploaded',
+          'prospectus',
+          prospectus.id,
+          `Uploaded PDF prospectus: ${prospectus.title} (${prospectus.academicYear})`,
+        );
+        res.status(201).json({ prospectus });
+        return;
+      } catch (err) {
+        res.status(400).json({ error: (err as Error).message || 'Invalid PDF upload.' });
+        return;
+      }
+    }
+    if (method === 'PATCH' && itemId) {
+      const { data: current } = await supabase
+        .from('prospectuses')
+        .select('*')
+        .eq('id', itemId)
+        .maybeSingle();
+      if (!current) {
+        res.status(404).json({ error: 'Prospectus not found.' });
+        return;
+      }
+      const b = getBody(req);
+      const nextArchived =
+        typeof b.isArchived === 'boolean' ? b.isArchived : Boolean(current.is_archived);
+      const nextPublished = nextArchived
+        ? false
+        : typeof b.published === 'boolean'
+          ? b.published
+          : Boolean(current.published);
+
+      if (nextPublished) {
+        await supabase.from('prospectuses').update({ published: false }).eq('published', true).neq('id', itemId);
+      }
+
+      const patch: Record<string, unknown> = {
+        is_archived: nextArchived,
+        published: nextPublished,
+        updated_at: new Date().toISOString(),
+      };
+      if (typeof b.title === 'string' && b.title.trim()) patch.title = b.title.trim().slice(0, 140);
+      if (typeof b.academicYear === 'string') patch.academic_year = b.academicYear.trim().slice(0, 30);
+      if (typeof b.description === 'string') patch.description = b.description.trim().slice(0, 500);
+
+      const { data, error } = await supabase
+        .from('prospectuses')
+        .update(patch)
+        .eq('id', itemId)
+        .select()
+        .single();
+      if (error || !data) {
+        res.status(500).json({ error: 'Failed to update prospectus.' });
+        return;
+      }
+      const prospectus = mapProspectus(data as Record<string, unknown>);
+      await writeAuditLog(
+        supabase,
+        session,
+        'prospectus.updated',
+        'prospectus',
+        prospectus.id,
+        `Updated prospectus: ${prospectus.title}`,
+      );
+      res.status(200).json({ prospectus });
+      return;
+    }
+    if (method === 'DELETE' && itemId) {
+      const { data: current } = await supabase
+        .from('prospectuses')
+        .select('*')
+        .eq('id', itemId)
+        .maybeSingle();
+      if (!current) {
+        res.status(404).json({ error: 'Prospectus not found.' });
+        return;
+      }
+      const { error } = await supabase.from('prospectuses').delete().eq('id', itemId);
+      if (error) {
+        res.status(500).json({ error: 'Failed to delete prospectus.' });
+        return;
+      }
+      await deleteStoredProspectusPdf(itemId, current.file_path ? String(current.file_path) : null);
+      await writeAuditLog(
+        supabase,
+        session,
+        'prospectus.deleted',
+        'prospectus',
+        itemId,
+        `Deleted prospectus: ${String(current.title ?? itemId)}`,
+      );
+      res.status(200).json({ ok: true });
+      return;
+    }
+  }
+
+  // Refresh live Google Maps Reviews directly via Google Places API
+  if (route === 'google-reviews/refresh' && (method === 'POST' || method === 'GET')) {
+    const { data: setRow } = await supabase.from('site_settings').select('*').eq('id', 'default').maybeSingle();
+    const s = (setRow ?? {}) as Record<string, unknown>;
+    const googleReviews = await fetchGoogleReviews({
+      overrideUrl: s.google_reviews_url ? String(s.google_reviews_url) : undefined,
+      visible: s.google_reviews_visible !== false,
+      hiddenIds: Array.isArray(s.google_reviews_hidden_ids) ? s.google_reviews_hidden_ids.map(String) : [],
+      forceRefresh: true,
+    });
+    res.status(200).json({ googleReviews });
+    return;
+  }
+
+  // Website Settings PATCH
+  if (route === 'settings' && method === 'PATCH') {
+    const parsed = siteSettingsSchema.safeParse(getBody(req));
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid settings.' });
+      return;
+    }
+    const { data, error } = await supabase
+      .from('site_settings')
+      .upsert({
+        id: 'default',
+        google_reviews_url: parsed.data.googleReviewsUrl,
+        google_reviews_visible: parsed.data.googleReviewsVisible,
+        google_reviews_hidden_ids: parsed.data.googleReviewsHiddenIds,
+        counsellors: parsed.data.counsellors,
+        updated_at: new Date().toISOString(),
+      })
+      .select()
+      .single();
+    if (error || !data) {
+      res.status(500).json({ error: 'Unable to save settings. Ensure migration 0005 is applied.' });
+      return;
+    }
+    res.status(200).json({ siteSettings: parsed.data });
+    return;
+  }
+
+  res.status(404).json({ error: `Admin endpoint not found: /api/admin/${route}` });
   } catch (err) {
     console.error('Admin API handler error:', (err as Error)?.message || 'Unknown error');
     if (!res.headersSent) {

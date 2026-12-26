@@ -83,6 +83,10 @@ export default async function handler(_req: unknown, res: ResLike): Promise<void
               isArchived: false,
               isPublished: Boolean(row.is_published),
               isSample: false,
+              videoUrl: row.video_url ? String(row.video_url) : null,
+              videoThumbnailUrl: row.video_thumbnail_url ? String(row.video_thumbnail_url) : null,
+              videoDescription: row.video_description ? String(row.video_description) : '',
+              videoPublished: Boolean(row.video_published),
               createdAt: String(row.created_at ?? ''),
               updatedAt: String(row.updated_at ?? row.created_at ?? ''),
             };

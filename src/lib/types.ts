@@ -1,5 +1,13 @@
 export type ProgramType = 'JEE' | 'NEET';
-export type EnquiryStatus = 'new' | 'contacted' | 'counselling' | 'admitted' | 'closed';
+export type EnquiryStatus =
+  | 'new'
+  | 'contacted'
+  | 'interested'
+  | 'counselling'
+  | 'followup_required'
+  | 'admitted'
+  | 'not_interested'
+  | 'closed';
 export type AttendanceStatus = 'present' | 'absent' | 'late';
 export type NoticeAudience = 'all' | 'students' | 'faculty';
 export type AssignmentStatus = 'pending' | 'submitted' | 'reviewed';
@@ -9,12 +17,20 @@ export interface Enquiry {
   studentName: string;
   parentName: string;
   phone: string;
+  email?: string;
   program: ProgramType;
   currentClass: string;
   preferredCallbackTime: string;
   consentToContact: boolean;
   status: EnquiryStatus;
   sourcePage: string;
+  enquirySource?: string;
+  assignedCounsellor?: string;
+  nextFollowupDate?: string | null;
+  admissionStatus?: string;
+  whatsappOptIn?: boolean;
+  whatsappOptOut?: boolean;
+  isTestOrArchived?: boolean;
   adminNotes: string;
   createdAt: string;
   updatedAt: string;
@@ -64,6 +80,10 @@ export interface FacultyMember {
   isArchived?: boolean;
   isPublished: boolean;
   isSample?: boolean;
+  videoUrl?: string | null;
+  videoThumbnailUrl?: string | null;
+  videoDescription?: string;
+  videoPublished?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
