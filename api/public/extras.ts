@@ -91,6 +91,18 @@ function defaultSettings(): SiteSettings {
   };
 }
 
+function getBody(req: ReqLike): unknown {
+  if (!req.body) return {};
+  if (typeof req.body === 'string') {
+    try {
+      return JSON.parse(req.body);
+    } catch {
+      return {};
+    }
+  }
+  return req.body;
+}
+
 export default async function handler(req: ReqLike, res: ResLike): Promise<void> {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'no-store');
@@ -106,7 +118,7 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
       return;
     }
 
-    const parsed = appointmentSchema.safeParse(req.body);
+    const parsed = appointmentSchema.safeParse(getBody(req));
     if (!parsed.success) {
       res.status(400).json({
         error: parsed.error.issues[0]?.message || 'Check booking details and try again.',

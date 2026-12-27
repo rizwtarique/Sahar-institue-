@@ -589,7 +589,10 @@ export function AdminDashboardPage({
                   </button>
                 </div>
                 <div className="divide-y divide-[#E8E3EF]">
-                  {data.enquiries.slice(0, 5).map((e) => {
+                  {data.enquiries.length === 0 ? (
+                    <p className="py-6 text-sm text-[#6B6675]">No enquiries received yet.</p>
+                  ) : (
+                    data.enquiries.slice(0, 5).map((e) => {
                     const done = isEnquiryDone(e.status);
                     const telHref = buildTelHref(e.phone);
                     return (
@@ -619,7 +622,8 @@ export function AdminDashboardPage({
                         </div>
                       </div>
                     );
-                  })}
+                    })
+                  )}
                 </div>
               </div>
 
@@ -701,6 +705,7 @@ export function AdminDashboardPage({
         {/* PROSPECTUS, GOOGLE REVIEWS, SETTINGS */}
         {crm && (tab === 'prospectus' || tab === 'reviews' || tab === 'settings') && (
           <GrowthToolsPanel
+            key={tab}
             mode={tab}
             token={activeToken}
             prospectuses={crm.prospectuses}

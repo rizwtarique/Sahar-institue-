@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
-import { INITIAL_COURSES, INITIAL_FACULTY, INITIAL_NOTICES } from '../../src/lib/seedData';
-import { sortFacultyList, sortResultsList } from '../../src/lib/validation';
+import { INITIAL_COURSES, INITIAL_FACULTY, INITIAL_NOTICES } from '../../src/lib/seedData.js';
+import { sortFacultyList, sortResultsList } from '../../src/lib/validation.js';
 
 interface ResLike {
   status: (code: number) => ResLike;

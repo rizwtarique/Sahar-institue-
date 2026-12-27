@@ -1621,9 +1621,19 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
     return;
   }
 
-  // Website Settings PATCH
+  // Website Settings PATCH (merge with existing row so partial updates never wipe other settings)
   if (route === 'settings' && method === 'PATCH') {
-    const parsed = siteSettingsSchema.safeParse(getBody(req));
+    const { data: existing } = await supabase.from('site_settings').select('*').eq('id', 'default').maybeSingle();
+    const row = (existing ?? {}) as Record<string, unknown>;
+    const baseSettings = {
+      googleReviewsUrl: String(row.google_reviews_url || DEFAULT_GOOGLE_REVIEWS_URL),
+      googleReviewsVisible: row.google_reviews_visible !== false,
+      googleReviewsHiddenIds: Array.isArray(row.google_reviews_hidden_ids)
+        ? row.google_reviews_hidden_ids.map(String)
+        : [],
+      counsellors: Array.isArray(row.counsellors) ? row.counsellors.map(String) : ['Admissions Desk'],
+    };
+    const parsed = siteSettingsSchema.safeParse({ ...baseSettings, ...getBody(req) });
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid settings.' });
       return;
@@ -1644,6 +1654,14 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
       res.status(500).json({ error: 'Unable to save settings. Ensure migration 0005 is applied.' });
       return;
     }
+    await writeAuditLog(
+      supabase,
+      session,
+      'settings.updated',
+      'site_settings',
+      'default',
+      'Updated website & integration settings',
+    );
     res.status(200).json({ siteSettings: parsed.data });
     return;
   }

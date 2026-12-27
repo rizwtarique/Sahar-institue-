@@ -19,6 +19,18 @@ interface ResLike {
   setHeader: (name: string, value: string) => void;
 }
 
+function getBody(req: ReqLike): unknown {
+  if (!req.body) return {};
+  if (typeof req.body === 'string') {
+    try {
+      return JSON.parse(req.body);
+    } catch {
+      return {};
+    }
+  }
+  return req.body;
+}
+
 export default async function handler(req: ReqLike, res: ResLike): Promise<void> {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -39,7 +51,7 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
     return;
   }
 
-  const parsed = enquirySchema.safeParse(req.body);
+  const parsed = enquirySchema.safeParse(getBody(req));
   if (!parsed.success) {
     res.status(400).json({
       error: 'Please check the highlighted fields.',

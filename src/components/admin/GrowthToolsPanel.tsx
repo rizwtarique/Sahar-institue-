@@ -20,6 +20,7 @@ import type {
   SiteSettings,
 } from '../../lib/advancedTypes';
 import { formatFileSize } from '../../lib/advancedUtils';
+import { isSafeHref } from '../../lib/validation';
 
 interface GrowthToolsPanelProps {
   mode: 'prospectus' | 'reviews' | 'settings';
@@ -348,9 +349,11 @@ export const GrowthToolsPanel: React.FC<GrowthToolsPanelProps> = ({
             <label className="block text-xs font-semibold text-[#171321]">Official Google Reviews URL</label>
             <div className="mt-1 flex gap-2">
               <input value={reviewsUrl} onChange={(e) => setReviewsUrl(e.target.value)} className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm" />
-              <a href={reviewsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-[#5420B8]">
-                Test <ExternalLink className="h-3.5 w-3.5" />
-              </a>
+              {isSafeHref(reviewsUrl) && (
+                <a href={reviewsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-[#5420B8]">
+                  Test <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              )}
             </div>
           </div>
           <label className="flex items-center gap-2 text-sm font-medium text-[#171321]">
