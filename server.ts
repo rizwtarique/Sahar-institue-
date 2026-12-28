@@ -53,6 +53,18 @@ import {
   verifyPassword,
   verifySupabaseAdminCredentials,
 } from './lib/serverAuth';
+import { executePortalLogin, handleAdminUsersRoute, handlePortalEndpoint } from './lib/portalService';
+import { handleAdminAcademicsRoute } from './lib/academicService';
+import { handleAdminAttendanceRoute } from './lib/attendanceService';
+import { handleAdminMaterialsRoute } from './lib/materialsService';
+import { handleAdminAssignmentsRoute } from './lib/assignmentsService';
+import { handleAdminExamsRoute } from './lib/examsService';
+import {
+  handleAdminReportCardsRoute,
+  verifyPublicReportToken,
+} from './lib/reportCardsService';
+import { handleAdminFeesRoute } from './lib/feesService';
+import { getInstituteAnalyticsReport } from './lib/analyticsService';
 import {
   decodeAndValidatePdfBase64,
   DEFAULT_GOOGLE_REVIEWS_URL,
@@ -474,9 +486,10 @@ function isAdminSetupRequired(): boolean {
 }
 
 const app = express();
-// Allow larger JSON payloads strictly for authenticated base64 image & PDF uploads
+// Allow larger JSON payloads strictly for authenticated base64 image, PDF, and student homework uploads
 app.use('/api/admin/media/upload', express.json({ limit: '8mb' }));
 app.use('/api/admin/prospectuses', express.json({ limit: '28mb' }));
+app.use('/api/student/assignments', express.json({ limit: '10mb' }));
 app.use(express.json({ limit: '250kb' }));
 
 app.use((_req, res, next) => {
@@ -538,7 +551,9 @@ app.get('/api/public/site', async (_req, res) => {
         const dbResults = sortResultsList(
           (resultsRes.data || []).map(mapDbResult).filter((r) => !r.isSample && !r.isArchived),
         );
-        const dbNotices = (noticesRes.data || []).map(mapDbNotice);
+        const dbNotices = (noticesRes.data || [])
+          .filter((n: Record<string, unknown>) => !n.batch_id)
+          .map(mapDbNotice);
         res.json({
           courses: (
             dbCourses.length > 0
@@ -670,8 +685,14 @@ app.post('/api/enquiries', rateLimit(RATE_LIMITS.enquirySubmit), async (req, res
 });
 
 // Public extras: consent-gated verified success stories, active PDF prospectus, live Google Reviews
-app.get('/api/public/extras', async (_req, res) => {
+app.get('/api/public/extras', async (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
+  if (req.query?.action === 'verify-result') {
+    const rawToken = typeof req.query?.token === 'string' ? req.query.token : '';
+    const verified = await verifyPublicReportToken({ supabase, token: rawToken });
+    res.status(verified.statusCode).json(verified.payload);
+    return;
+  }
   let publicStories: SuccessStory[] = [];
   let activeProspectus: ProspectusRecord | null = null;
   let settings: SiteSettings = store.siteSettings;
@@ -740,6 +761,16 @@ app.get('/api/public/extras', async (_req, res) => {
     prospectus: activeProspectus,
     googleReviews,
   });
+});
+
+// Public QR Report Card verification endpoint (hash-lookup, zero private PII)
+app.get('/api/verify/result/:token', rateLimit(RATE_LIMITS.portalRead), async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const verified = await verifyPublicReportToken({
+    supabase,
+    token: String(req.params.token || ''),
+  });
+  res.status(verified.statusCode).json(verified.payload);
 });
 
 // Public counselling appointment booking (rate-limited)
@@ -955,6 +986,22 @@ app.post('/api/admin/auth/setup', rateLimit(RATE_LIMITS.adminSetup), (req, res) 
 });
 
 app.post('/api/admin/auth/login', rateLimit(RATE_LIMITS.adminLogin), async (req, res) => {
+  if (req.body?.loginAs === 'faculty') {
+    const facResult = await executePortalLogin({
+      body: (req.body || {}) as Record<string, unknown>,
+      expectedRole: 'faculty',
+      secureCookie: isHttpsRequest(req.headers),
+      viaAdminPortal: true,
+    });
+    if (!facResult.ok) {
+      res.status(facResult.status).json(facResult.body);
+      return;
+    }
+    res.setHeader('Set-Cookie', facResult.cookieHeader);
+    res.json(facResult.payload);
+    return;
+  }
+
   const captchaCheck = verifyCaptchaChallenge(req.body?.captchaToken, req.body?.captchaAnswer);
   if (!captchaCheck.ok) {
     res.status(400).json({ error: captchaCheck.error, code: 'CAPTCHA_FAILED' });
@@ -2663,6 +2710,216 @@ app.patch('/api/admin/settings', requireAdmin, async (req, res) => {
   saveStore(store);
   void recordAudit('settings.updated', 'site_settings', 'default', 'Updated website & integration settings');
   res.json({ siteSettings: store.siteSettings });
+});
+
+// Admin Portal Account Provisioning & Management (/api/admin/users*)
+app.all('/api/admin/users', requireAdmin, async (req, res) => {
+  const { session } = getReqSession(req);
+  if (!session) {
+    res.status(401).json({ error: 'Admin authentication required.' });
+    return;
+  }
+  await handleAdminUsersRoute({
+    method: req.method,
+    body: (req.body || {}) as Record<string, unknown>,
+    supabase,
+    session,
+    res,
+  });
+});
+
+app.all('/api/admin/users/:id', requireAdmin, async (req, res) => {
+  const { session } = getReqSession(req);
+  if (!session) {
+    res.status(401).json({ error: 'Admin authentication required.' });
+    return;
+  }
+  await handleAdminUsersRoute({
+    method: req.method,
+    itemId: req.params.id,
+    body: (req.body || {}) as Record<string, unknown>,
+    supabase,
+    session,
+    res,
+  });
+});
+
+// Admin Academic Core & Timetables (/api/admin/academics/*)
+app.all('/api/admin/academics/*', requireAdmin, async (req, res) => {
+  const { session } = getReqSession(req);
+  if (!session) {
+    res.status(401).json({ error: 'Admin authentication required.' });
+    return;
+  }
+  const subRoute = req.path.replace(/^\/api\/admin\/academics\/?/, '').replace(/\/+$/, '');
+  await handleAdminAcademicsRoute({
+    method: req.method,
+    subRoute,
+    body: (req.body || {}) as Record<string, unknown>,
+    supabase,
+    session,
+    res,
+  });
+});
+
+// Admin Attendance Oversight & Audited Corrections (/api/admin/attendance*)
+app.all('/api/admin/attendance*', requireAdmin, async (req, res) => {
+  const { session } = getReqSession(req);
+  if (!session) {
+    res.status(401).json({ error: 'Admin authentication required.' });
+    return;
+  }
+  const subRoute = req.path.replace(/^\/api\/admin\/attendance\/?/, '').replace(/\/+$/, '');
+  await handleAdminAttendanceRoute({
+    method: req.method,
+    subRoute,
+    query: req.query as Record<string, string | string[] | undefined>,
+    body: (req.body || {}) as Record<string, unknown>,
+    supabase,
+    session,
+    res,
+  });
+});
+
+// Admin Study Materials Management (/api/admin/materials*)
+app.all('/api/admin/materials*', requireAdmin, async (req, res) => {
+  const { session } = getReqSession(req);
+  if (!session) {
+    res.status(401).json({ error: 'Admin authentication required.' });
+    return;
+  }
+  const subRoute = req.path.replace(/^\/api\/admin\/materials\/?/, '').replace(/\/+$/, '');
+  await handleAdminMaterialsRoute({
+    method: req.method,
+    subRoute,
+    query: req.query as Record<string, string | string[] | undefined>,
+    body: (req.body || {}) as Record<string, unknown>,
+    supabase,
+    session,
+    res,
+  });
+});
+
+// Admin Assignments & Submissions Oversight (/api/admin/assignments*)
+app.all('/api/admin/assignments*', requireAdmin, async (req, res) => {
+  const { session } = getReqSession(req);
+  if (!session) {
+    res.status(401).json({ error: 'Admin authentication required.' });
+    return;
+  }
+  const subRoute = req.path.replace(/^\/api\/admin\/assignments\/?/, '').replace(/\/+$/, '');
+  await handleAdminAssignmentsRoute({
+    method: req.method,
+    subRoute,
+    query: req.query as Record<string, string | string[] | undefined>,
+    body: (req.body || {}) as Record<string, unknown>,
+    supabase,
+    session,
+    res,
+  });
+});
+
+// Admin Examinations, Batch Templates & Result Approvals (/api/admin/exams*)
+app.all('/api/admin/exams*', requireAdmin, async (req, res) => {
+  const { session } = getReqSession(req);
+  if (!session) {
+    res.status(401).json({ error: 'Admin authentication required.' });
+    return;
+  }
+  const subRoute = req.path.replace(/^\/api\/admin\/exams\/?/, '').replace(/\/+$/, '');
+  await handleAdminExamsRoute({
+    method: req.method,
+    subRoute,
+    query: req.query as Record<string, string | string[] | undefined>,
+    body: (req.body || {}) as Record<string, unknown>,
+    supabase,
+    session,
+    res,
+  });
+});
+
+// Admin Result Approvals & QR PDF Report Cards (/api/admin/report-cards*)
+app.all('/api/admin/report-cards*', requireAdmin, async (req, res) => {
+  const { session } = getReqSession(req);
+  if (!session) {
+    res.status(401).json({ error: 'Admin authentication required.' });
+    return;
+  }
+  if (!supabase) {
+    res.status(503).json({ error: 'Database storage is not configured on this server.' });
+    return;
+  }
+  const subRoute = req.path.replace(/^\/api\/admin\/report-cards\/?/, '').replace(/\/+$/, '');
+  await handleAdminReportCardsRoute({
+    method: req.method,
+    subRoute,
+    body: (req.body || {}) as Record<string, unknown>,
+    headers: req.headers,
+    supabase,
+    session,
+    res,
+  });
+});
+
+// Admin Fee Tracking & Payment Ledger (/api/admin/fees*)
+app.all('/api/admin/fees*', requireAdmin, async (req, res) => {
+  const { session } = getReqSession(req);
+  if (!session) {
+    res.status(401).json({ error: 'Admin authentication required.' });
+    return;
+  }
+  if (!supabase) {
+    res.status(503).json({ error: 'Database storage is not configured on this server.' });
+    return;
+  }
+  const subRoute = req.path.replace(/^\/api\/admin\/fees\/?/, '').replace(/\/+$/, '');
+  await handleAdminFeesRoute({
+    method: req.method,
+    subRoute,
+    body: (req.body || {}) as Record<string, unknown>,
+    supabase,
+    session,
+    res,
+  });
+});
+
+// Admin Institute Operational Analytics & Audit Logs (/api/admin/institute-analytics)
+app.get('/api/admin/institute-analytics', requireAdmin, async (_req, res) => {
+  if (!supabase) {
+    res.status(503).json({ error: 'Database storage is not configured on this server.' });
+    return;
+  }
+  const report = await getInstituteAnalyticsReport(supabase);
+  res.json(report);
+});
+
+// Student & Faculty Portal Endpoints (identical parity with api/student.ts & api/faculty.ts)
+app.use('/api/student', async (req, res) => {
+  await handlePortalEndpoint(
+    {
+      method: req.method,
+      url: req.originalUrl,
+      query: req.query as Record<string, string | string[] | undefined>,
+      headers: req.headers,
+      body: req.body,
+    },
+    res,
+    'student',
+  );
+});
+
+app.use('/api/faculty', async (req, res) => {
+  await handlePortalEndpoint(
+    {
+      method: req.method,
+      url: req.originalUrl,
+      query: req.query as Record<string, string | string[] | undefined>,
+      headers: req.headers,
+      body: req.body,
+    },
+    res,
+    'faculty',
+  );
 });
 
 async function startServer() {

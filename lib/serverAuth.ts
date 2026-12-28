@@ -1,17 +1,33 @@
 import crypto from 'crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { checkPortalRoleMatch } from '../src/lib/portalValidation.js';
+import type { PortalRole } from '../src/lib/portalTypes.js';
 
 export const ADMIN_COOKIE_NAME = 'sahar_admin_session';
+export const FACULTY_COOKIE_NAME = 'sahar_faculty_session';
+export const STUDENT_COOKIE_NAME = 'sahar_student_session';
 export const TOKEN_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
 export const DEFAULT_ADMIN_EMAIL = 'rizwtarique4@gmail.com';
 
-export interface AdminSessionPayload {
+export interface PortalSessionPayload {
   sub: string;
-  role: 'admin';
+  role: PortalRole;
   email: string;
+  fullName?: string;
+  mustChangePassword?: boolean;
   jti: string;
   provider: 'supabase' | 'passcode';
   exp: number;
+}
+
+export interface AdminSessionPayload extends PortalSessionPayload {
+  role: 'admin';
+}
+
+export function getCookieNameForRole(role: PortalRole): string {
+  if (role === 'faculty') return FACULTY_COOKIE_NAME;
+  if (role === 'student') return STUDENT_COOKIE_NAME;
+  return ADMIN_COOKIE_NAME;
 }
 
 // In-memory revocation store for instant server-side logout invalidation
@@ -139,15 +155,20 @@ export function revokeSession(jti: string, exp: number): void {
   revokedJtis.set(jti, exp);
 }
 
-export function signAdminToken(params: {
+export function signPortalToken(params: {
   sub: string;
+  role: PortalRole;
   email: string;
+  fullName?: string;
+  mustChangePassword?: boolean;
   provider: 'supabase' | 'passcode';
-}): { token: string; payload: AdminSessionPayload } {
-  const payload: AdminSessionPayload = {
+}): { token: string; payload: PortalSessionPayload } {
+  const payload: PortalSessionPayload = {
     sub: params.sub,
-    role: 'admin',
+    role: params.role,
     email: params.email,
+    fullName: params.fullName,
+    mustChangePassword: Boolean(params.mustChangePassword),
     jti: crypto.randomBytes(16).toString('hex'),
     provider: params.provider,
     exp: Date.now() + TOKEN_TTL_MS,
@@ -160,7 +181,10 @@ export function signAdminToken(params: {
   return { token: `${body}.${sig}`, payload };
 }
 
-export function verifyAdminToken(token: string | null | undefined): AdminSessionPayload | null {
+export function verifyPortalToken(
+  token: string | null | undefined,
+  allowedRoles?: PortalRole[],
+): PortalSessionPayload | null {
   if (!token) return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
@@ -176,8 +200,16 @@ export function verifyAdminToken(token: string | null | undefined): AdminSession
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
 
   try {
-    const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as AdminSessionPayload;
-    if (parsed.role !== 'admin' || !parsed.exp || parsed.exp < Date.now() || !parsed.jti) {
+    const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as PortalSessionPayload;
+    if (
+      (parsed.role !== 'admin' && parsed.role !== 'faculty' && parsed.role !== 'student') ||
+      !parsed.exp ||
+      parsed.exp < Date.now() ||
+      !parsed.jti
+    ) {
+      return null;
+    }
+    if (allowedRoles && !allowedRoles.includes(parsed.role)) {
       return null;
     }
     pruneRevokedTokens();
@@ -188,6 +220,25 @@ export function verifyAdminToken(token: string | null | undefined): AdminSession
   } catch {
     return null;
   }
+}
+
+export function signAdminToken(params: {
+  sub: string;
+  email: string;
+  provider: 'supabase' | 'passcode';
+}): { token: string; payload: AdminSessionPayload } {
+  const { token, payload } = signPortalToken({
+    sub: params.sub,
+    role: 'admin',
+    email: params.email,
+    provider: params.provider,
+  });
+  return { token, payload: payload as AdminSessionPayload };
+}
+
+export function verifyAdminToken(token: string | null | undefined): AdminSessionPayload | null {
+  const verified = verifyPortalToken(token, ['admin']);
+  return verified ? (verified as AdminSessionPayload) : null;
 }
 
 export function parseCookies(cookieHeader: string | undefined): Record<string, string> {
@@ -208,10 +259,13 @@ export function parseCookies(cookieHeader: string | undefined): Record<string, s
   return out;
 }
 
-export function extractAuthToken(headers: {
-  authorization?: string | string[];
-  cookie?: string | string[];
-}): { token: string | null; source: 'bearer' | 'cookie' | null } {
+export function extractRoleAuthToken(
+  headers: {
+    authorization?: string | string[];
+    cookie?: string | string[];
+  },
+  role: PortalRole,
+): { token: string | null; source: 'bearer' | 'cookie' | null } {
   const authRaw = Array.isArray(headers.authorization) ? headers.authorization[0] : headers.authorization;
   if (authRaw && authRaw.startsWith('Bearer ')) {
     const bearer = authRaw.slice(7).trim();
@@ -219,9 +273,16 @@ export function extractAuthToken(headers: {
   }
   const cookieRaw = Array.isArray(headers.cookie) ? headers.cookie[0] : headers.cookie;
   const cookies = parseCookies(cookieRaw);
-  const cookieToken = cookies[ADMIN_COOKIE_NAME];
+  const cookieToken = cookies[getCookieNameForRole(role)];
   if (cookieToken) return { token: cookieToken, source: 'cookie' };
   return { token: null, source: null };
+}
+
+export function extractAuthToken(headers: {
+  authorization?: string | string[];
+  cookie?: string | string[];
+}): { token: string | null; source: 'bearer' | 'cookie' | null } {
+  return extractRoleAuthToken(headers, 'admin');
 }
 
 export function isHttpsRequest(headers: Record<string, string | string[] | undefined>): boolean {
@@ -232,10 +293,11 @@ export function isHttpsRequest(headers: Record<string, string | string[] | undef
   return false;
 }
 
-export function buildAdminCookie(token: string, secure: boolean): string {
+export function buildPortalCookie(role: PortalRole, token: string, secure: boolean): string {
   const maxAge = Math.floor(TOKEN_TTL_MS / 1000);
+  const cookieName = getCookieNameForRole(role);
   const parts = [
-    `${ADMIN_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    `${cookieName}=${encodeURIComponent(token)}`,
     'Path=/',
     `Max-Age=${maxAge}`,
     'HttpOnly',
@@ -247,9 +309,10 @@ export function buildAdminCookie(token: string, secure: boolean): string {
   return parts.join('; ');
 }
 
-export function buildClearAdminCookie(secure: boolean): string {
+export function buildClearPortalCookie(role: PortalRole, secure: boolean): string {
+  const cookieName = getCookieNameForRole(role);
   const parts = [
-    `${ADMIN_COOKIE_NAME}=`,
+    `${cookieName}=`,
     'Path=/',
     'Max-Age=0',
     'HttpOnly',
@@ -261,6 +324,14 @@ export function buildClearAdminCookie(secure: boolean): string {
   return parts.join('; ');
 }
 
+export function buildAdminCookie(token: string, secure: boolean): string {
+  return buildPortalCookie('admin', token, secure);
+}
+
+export function buildClearAdminCookie(secure: boolean): string {
+  return buildClearPortalCookie('admin', secure);
+}
+
 export function isCsrfSafeForCookieMutation(
   method: string,
   headers: Record<string, string | string[] | undefined>,
@@ -269,7 +340,9 @@ export function isCsrfSafeForCookieMutation(
   if (upper === 'GET' || upper === 'HEAD' || upper === 'OPTIONS') return true;
   const xrw = headers['x-requested-with'];
   const xrwVal = Array.isArray(xrw) ? xrw[0] : xrw;
-  if (xrwVal && xrwVal.toLowerCase() === 'sahar-admin') return true;
+  if (xrwVal && (xrwVal.toLowerCase() === 'sahar-admin' || xrwVal.toLowerCase() === 'sahar-portal')) {
+    return true;
+  }
 
   const origin = headers.origin;
   const originVal = Array.isArray(origin) ? origin[0] : origin;
@@ -286,11 +359,19 @@ export function isCsrfSafeForCookieMutation(
   return false;
 }
 
-export async function verifySupabaseAdminCredentials(
+export async function verifySupabasePortalCredentials(
   email: string,
   password: string,
+  expectedRole: PortalRole,
 ): Promise<
-  | { ok: true; userId: string; email: string }
+  | {
+      ok: true;
+      userId: string;
+      email: string;
+      fullName: string;
+      role: PortalRole;
+      mustChangePassword: boolean;
+    }
   | { ok: false; status: number; error: string }
 > {
   const pubClient = createPublicSupabase();
@@ -298,7 +379,7 @@ export async function verifySupabaseAdminCredentials(
     return {
       ok: false,
       status: 503,
-      error: 'Supabase Auth is not configured on the server.',
+      error: 'Supabase Auth is not configured on this server.',
     };
   }
 
@@ -313,50 +394,146 @@ export async function verifySupabaseAdminCredentials(
       return {
         ok: false,
         status: 401,
-        error: 'Invalid administrator email or password.',
+        error:
+          expectedRole === 'admin'
+            ? 'Invalid administrator email or password.'
+            : expectedRole === 'faculty'
+              ? 'Invalid faculty email or password.'
+              : 'Invalid student email or password.',
       };
     }
 
-    // Strictly verify administrator role server-side (never trust client claims)
     const serviceClient = createServiceSupabase();
-    let isAdminRole = false;
-
-    if (serviceClient) {
-      const { data: profile } = await serviceClient
-        .from('profiles')
-        .select('role')
-        .eq('id', data.user.id)
-        .maybeSingle();
-      if (profile?.role === 'admin') {
-        isAdminRole = true;
-      }
-    }
-
-    const appMetaRole =
-      typeof data.user.app_metadata?.role === 'string' ? data.user.app_metadata.role : '';
-    if (!isAdminRole && appMetaRole === 'admin') {
-      isAdminRole = true;
-    }
-
-    if (!isAdminRole) {
+    if (!serviceClient) {
       return {
         ok: false,
-        status: 403,
-        error: 'This account does not have administrator access.',
+        status: 503,
+        error: 'Server database connection is not configured.',
       };
+    }
+
+    // Read authoritative role & activation flags from public.profiles
+    let profileRes = await serviceClient
+      .from('profiles')
+      .select('id, full_name, email, role, is_active, must_change_password')
+      .eq('id', data.user.id)
+      .maybeSingle();
+
+    if (profileRes.error?.code === '42703') {
+      // Fallback if migration 0006 columns are not yet applied
+      profileRes = await serviceClient
+        .from('profiles')
+        .select('id, full_name, role')
+        .eq('id', data.user.id)
+        .maybeSingle() as typeof profileRes;
+    }
+
+    const profile = profileRes.data as Record<string, unknown> | null;
+    const rawMetaRole =
+      typeof data.user.app_metadata?.role === 'string' ? data.user.app_metadata.role : '';
+
+    const resolvedRoleRaw = (profile?.role ? String(profile.role) : rawMetaRole || 'student').toLowerCase();
+    const resolvedRole: PortalRole =
+      resolvedRoleRaw === 'admin' || resolvedRoleRaw === 'faculty' || resolvedRoleRaw === 'student'
+        ? resolvedRoleRaw
+        : 'student';
+
+    const isActive = profile && typeof profile.is_active === 'boolean' ? profile.is_active : true;
+    const roleCheck = checkPortalRoleMatch(resolvedRole, expectedRole, isActive);
+    if (!roleCheck.allowed) {
+      return { ok: false, status: roleCheck.status, error: roleCheck.error };
+    }
+
+    const fullName =
+      (profile?.full_name ? String(profile.full_name) : '') ||
+      (typeof data.user.user_metadata?.full_name === 'string' ? data.user.user_metadata.full_name : '') ||
+      normalizedEmail.split('@')[0];
+
+    const mustChangePassword =
+      Boolean(profile?.must_change_password) ||
+      Boolean(data.user.app_metadata?.must_change_password);
+
+    // Best-effort update last_login_at (ignored if 0006 not applied)
+    try {
+      await serviceClient
+        .from('profiles')
+        .update({ last_login_at: new Date().toISOString() })
+        .eq('id', data.user.id);
+    } catch {
+      // Non-fatal
     }
 
     return {
       ok: true,
       userId: data.user.id,
       email: data.user.email || normalizedEmail,
+      fullName,
+      role: resolvedRole,
+      mustChangePassword,
     };
   } catch (err) {
-    console.error('Supabase admin login error:', (err as Error).message);
+    console.error('Supabase portal login error:', (err as Error).message);
     return {
       ok: false,
       status: 503,
       error: 'Authentication service is temporarily unavailable. Please try again.',
     };
   }
+}
+
+export async function verifySupabaseAdminCredentials(
+  email: string,
+  password: string,
+): Promise<
+  | { ok: true; userId: string; email: string }
+  | { ok: false; status: number; error: string }
+> {
+  const result = await verifySupabasePortalCredentials(email, password, 'admin');
+  if (!result.ok) return result;
+  return { ok: true, userId: result.userId, email: result.email };
+}
+
+export async function verifyCurrentPasswordAndReset(params: {
+  userId: string;
+  email: string;
+  currentPassword: string;
+  newPassword: string;
+}): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  const pubClient = createPublicSupabase();
+  const serviceClient = createServiceSupabase();
+  if (!pubClient || !serviceClient) {
+    return { ok: false, status: 503, error: 'Authentication service is not configured.' };
+  }
+
+  // Re-authenticate with current/temporary password before changing credentials
+  const { data: verifyData, error: verifyErr } = await pubClient.auth.signInWithPassword({
+    email: params.email.trim().toLowerCase(),
+    password: params.currentPassword,
+  });
+
+  if (verifyErr || !verifyData.user || verifyData.user.id !== params.userId) {
+    return { ok: false, status: 401, error: 'Current password is incorrect.' };
+  }
+
+  const { data: userLookup } = await serviceClient.auth.admin.getUserById(params.userId);
+  const existingAppMeta = (userLookup?.user?.app_metadata || {}) as Record<string, unknown>;
+
+  const { error: updateErr } = await serviceClient.auth.admin.updateUserById(params.userId, {
+    password: params.newPassword,
+    app_metadata: {
+      ...existingAppMeta,
+      must_change_password: false,
+    },
+  });
+
+  if (updateErr) {
+    return { ok: false, status: 500, error: updateErr.message || 'Unable to update password.' };
+  }
+
+  await serviceClient
+    .from('profiles')
+    .update({ must_change_password: false, updated_at: new Date().toISOString() })
+    .eq('id', params.userId);
+
+  return { ok: true };
 }

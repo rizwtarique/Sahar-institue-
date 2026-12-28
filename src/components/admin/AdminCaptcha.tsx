@@ -65,9 +65,9 @@ export function AdminCaptcha({
           maxLength={8}
           value={answer}
           onChange={(e) => onAnswerChange(e.target.value.toUpperCase())}
-          placeholder="Type the 6 characters above"
+          placeholder="6-character code"
           disabled={disabled}
-          className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3.5 py-2 text-sm font-mono tracking-widest uppercase focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+          className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3.5 py-2 text-sm font-mono tracking-wider sm:tracking-widest uppercase focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
         />
       </div>
     </div>

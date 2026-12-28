@@ -68,7 +68,7 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
           </div>
 
           <div>
-            <h3 className="font-display text-sm font-bold text-[#171321] mb-3.5">Contact &amp; Admin</h3>
+            <h3 className="font-display text-sm font-bold text-[#171321] mb-3.5">Contact &amp; Portals</h3>
             <ul className="space-y-2.5 text-sm text-[#6B6675]">
               <li>
                 <a href={`tel:${INSTITUTE_CONFIG.officePhone.replace(/[^0-9+]/g, '')}`} className="hover:text-[#5420B8] transition-colors font-mono tabular-nums text-xs">
@@ -96,7 +96,11 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
                   <span>YouTube (@SaharInstitute)</span>
                 </a>
               </li>
-              <li className="pt-1">{link('Admin Login', '/admin/login')}</li>
+              <li className="pt-1 flex flex-wrap gap-x-4 gap-y-1">
+                {link('Student Login', '/student/login')}
+                {link('Faculty Login', '/faculty/login')}
+                {link('Admin Login', '/admin/login')}
+              </li>
             </ul>
           </div>
         </div>

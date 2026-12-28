@@ -5,7 +5,10 @@
   "outputDirectory": "dist",
   "rewrites": [
     { "source": "/api/admin/(.*)", "destination": "/api/admin?route=$1" },
+    { "source": "/api/student/(.*)", "destination": "/api/student?route=$1" },
+    { "source": "/api/faculty/(.*)", "destination": "/api/faculty?route=$1" },
     { "source": "/api/public/appointments", "destination": "/api/public/extras" },
+    { "source": "/api/verify/result/:token", "destination": "/api/public/extras?action=verify-result&token=:token" },
     { "source": "/api/prospectus/:id/download", "destination": "/api/prospectus/download?id=:id" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],

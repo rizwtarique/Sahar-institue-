@@ -19,6 +19,7 @@ import {
   RATE_LIMITS,
   setRateLimitHeaders,
 } from '../../lib/security.js';
+import { verifyPublicReportToken } from '../../lib/reportCardsService.js';
 
 interface ReqLike {
   method?: string;
@@ -181,6 +182,27 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
   if (method !== 'GET') {
     res.setHeader('Allow', 'GET, POST');
     res.status(405).json({ error: 'Method not allowed.' });
+    return;
+  }
+
+  const action = typeof req.query?.action === 'string' ? req.query.action : '';
+  if (action === 'verify-result') {
+    const clientIp = getClientIp(req.headers);
+    const rl = checkRateLimit(RATE_LIMITS.portalRead, clientIp);
+    setRateLimitHeaders(res, rl);
+    if (!rl.allowed) {
+      res.status(429).json({ error: RATE_LIMITS.portalRead.message || 'Too many verification requests.' });
+      return;
+    }
+    const rawToken =
+      typeof req.query?.token === 'string'
+        ? req.query.token
+        : Array.isArray(req.query?.token)
+          ? String(req.query.token[0] || '')
+          : '';
+    const supabaseVerify = createServiceSupabase();
+    const verified = await verifyPublicReportToken({ supabase: supabaseVerify, token: rawToken });
+    res.status(verified.statusCode).json(verified.payload);
     return;
   }
 

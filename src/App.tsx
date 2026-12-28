@@ -31,9 +31,18 @@ import { EASE_SETTLE } from './components/ui/Primitives';
 import type { PublicSiteData } from './lib/types';
 import type { PublicExtrasData } from './lib/advancedTypes';
 
-// Code-split the admin workspace so public visitors never download dashboard JS
+// Code-split portal workspaces so public visitors never download dashboard JS
 const AdminDashboardPage = lazy(() =>
   import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })),
+);
+const StudentPortalPage = lazy(() =>
+  import('./pages/StudentPortalPage').then((m) => ({ default: m.StudentPortalPage })),
+);
+const FacultyPortalPage = lazy(() =>
+  import('./pages/FacultyPortalPage').then((m) => ({ default: m.FacultyPortalPage })),
+);
+const VerifyResultPage = lazy(() =>
+  import('./pages/VerifyResultPage').then((m) => ({ default: m.VerifyResultPage })),
 );
 
 function filterPublicContent(data: PublicSiteData): PublicSiteData {
@@ -62,8 +71,10 @@ export default function App() {
     }),
   );
 
-  // Admin session token stays strictly in React memory (never persisted in localStorage)
+  // Portal session tokens stay strictly in React memory (never persisted in localStorage)
   const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [facultyToken, setFacultyToken] = useState<string | null>(null);
+  const [studentToken, setStudentToken] = useState<string | null>(null);
   const [extras, setExtras] = useState<PublicExtrasData>({
     successStories: [],
     prospectus: null,
@@ -118,7 +129,24 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const isAdminWorkspace = path === '/admin' || path.startsWith('/admin/');
+  const isPortalWorkspace =
+    path === '/admin' ||
+    path.startsWith('/admin/') ||
+    path === '/student' ||
+    path.startsWith('/student/') ||
+    path === '/faculty/login' ||
+    path === '/faculty/dashboard' ||
+    path === '/faculty/profile' ||
+    path === '/faculty/batches' ||
+    path === '/faculty/students' ||
+    path === '/faculty/timetable' ||
+    path === '/faculty/attendance' ||
+    path === '/faculty/materials' ||
+    path === '/faculty/assignments' ||
+    path === '/faculty/evaluation' ||
+    path === '/faculty/tests' ||
+    path === '/faculty/results' ||
+    path === '/faculty/notices';
 
   const waUrl = INSTITUTE_CONFIG.whatsapp
     ? buildWhatsAppUrl(
@@ -184,13 +212,98 @@ export default function App() {
               currentPath={path}
               token={adminToken}
               onAuthChange={setAdminToken}
+              onFacultyAuthSuccess={(fac) => setFacultyToken(fac.token)}
               onPublicDataRefresh={refreshPublicData}
               onNavigate={navigate}
             />
           </Suspense>
         );
-      default:
+      case '/faculty/login':
+      case '/faculty/dashboard':
+      case '/faculty/profile':
+      case '/faculty/batches':
+      case '/faculty/students':
+      case '/faculty/timetable':
+      case '/faculty/attendance':
+      case '/faculty/materials':
+      case '/faculty/assignments':
+      case '/faculty/evaluation':
+      case '/faculty/tests':
+      case '/faculty/results':
+      case '/faculty/notices':
+        return (
+          <Suspense
+            fallback={
+              <div className="min-h-[60vh] flex items-center justify-center bg-[#FAF8FE] px-4">
+                <div className="w-full max-w-md space-y-3" aria-label="Loading faculty portal">
+                  <div className="h-6 w-40 rounded bg-[#EDE5FF] animate-pulse" />
+                  <div className="h-32 rounded-xl bg-[#EDE5FF]/60 animate-pulse" />
+                </div>
+              </div>
+            }
+          >
+            <FacultyPortalPage
+              currentPath={path}
+              token={facultyToken}
+              onAuthChange={setFacultyToken}
+              onNavigate={navigate}
+            />
+          </Suspense>
+        );
+      case '/student':
+      case '/student/login':
+      case '/student/dashboard':
+      case '/student/profile':
+      case '/student/classes':
+      case '/student/attendance':
+      case '/student/materials':
+      case '/student/assignments':
+      case '/student/tests':
+      case '/student/results':
+      case '/student/report-cards':
+      case '/student/fees':
+      case '/student/notices':
+        return (
+          <Suspense
+            fallback={
+              <div className="min-h-[60vh] flex items-center justify-center bg-[#FAF8FE] px-4">
+                <div className="w-full max-w-md space-y-3" aria-label="Loading student portal">
+                  <div className="h-6 w-40 rounded bg-[#EDE5FF] animate-pulse" />
+                  <div className="h-32 rounded-xl bg-[#EDE5FF]/60 animate-pulse" />
+                </div>
+              </div>
+            }
+          >
+            <StudentPortalPage
+              currentPath={path}
+              token={studentToken}
+              onAuthChange={setStudentToken}
+              onNavigate={navigate}
+            />
+          </Suspense>
+        );
+      default: {
+        if (path.startsWith('/verify/result/')) {
+          const verifyToken = path.slice('/verify/result/'.length);
+          if (verifyToken.trim().length > 0 && !verifyToken.includes('/')) {
+            return (
+              <Suspense
+                fallback={
+                  <div className="min-h-[60vh] flex items-center justify-center bg-[#FAF8FE] px-4">
+                    <div className="w-full max-w-md space-y-3" aria-label="Loading verification view">
+                      <div className="h-6 w-44 rounded bg-[#EDE5FF] animate-pulse" />
+                      <div className="h-32 rounded-xl bg-[#EDE5FF]/60 animate-pulse" />
+                    </div>
+                  </div>
+                }
+              >
+                <VerifyResultPage token={verifyToken} onNavigate={navigate} />
+              </Suspense>
+            );
+          }
+        }
         return <NotFoundPage path={path} onNavigate={navigate} />;
+      }
     }
   };
 
@@ -215,9 +328,9 @@ export default function App() {
           </ErrorBoundary>
         </div>
 
-        {!isAdminWorkspace && <SiteFooter onNavigate={navigate} />}
+        {!isPortalWorkspace && <SiteFooter onNavigate={navigate} />}
 
-        {!isAdminWorkspace && waUrl && (
+        {!isPortalWorkspace && waUrl && (
           <a
             href={waUrl}
             target="_blank"

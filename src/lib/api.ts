@@ -108,6 +108,7 @@ export const api = {
       envConfigured: boolean;
       supabaseAuthEnabled?: boolean;
       adminEmailHint?: string;
+      authenticated?: boolean;
     }>('/api/admin/auth/status');
   },
 

@@ -5,19 +5,27 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  CalendarClock,
   Calendar,
+  ClipboardCheck,
+  FileCheck2,
   FileText,
+  FolderOpen,
   Inbox,
+  IndianRupee,
+  Layers,
   LayoutDashboard,
   LogOut,
   Phone,
   Settings,
   ShieldCheck,
   Star,
+  UserCog,
   Users,
   Video,
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { portalApi, type LoginSuccessResponse } from '../lib/portalApi';
 import { buildTelHref, computeEnquiryStats } from '../lib/validation';
 import { isEnquiryDone } from '../lib/advancedUtils';
 import { BrandMark } from '../components/ui/Primitives';
@@ -30,8 +38,18 @@ import { AppointmentsManager } from '../components/admin/AppointmentsManager';
 import { SuccessStoriesManager } from '../components/admin/SuccessStoriesManager';
 import { FacultyVideosManager } from '../components/admin/FacultyVideosManager';
 import { GrowthToolsPanel } from '../components/admin/GrowthToolsPanel';
+import { AdminUsersManager } from '../components/admin/AdminUsersManager';
+import { AdminAcademicsManager } from '../components/admin/AdminAcademicsManager';
+import { AdminAttendanceManager } from '../components/admin/AdminAttendanceManager';
+import { AdminMaterialsManager } from '../components/admin/AdminMaterialsManager';
+import { AdminAssignmentsManager } from '../components/admin/AdminAssignmentsManager';
+import { AdminExamsManager } from '../components/admin/AdminExamsManager';
+import { AdminReportCardsManager } from '../components/admin/AdminReportCardsManager';
+import { AdminFeesManager } from '../components/admin/AdminFeesManager';
+import { InstituteAnalyticsPanel } from '../components/admin/InstituteAnalyticsPanel';
 import type { AdminOverviewData, ProgramType } from '../lib/types';
 import type { AdminCrmPayload } from '../lib/advancedTypes';
+import type { AdminLoginRoleOption } from '../lib/portalTypes';
 
 type AdminTab =
   | 'overview'
@@ -46,6 +64,15 @@ type AdminTab =
   | 'prospectus'
   | 'reviews'
   | 'analytics'
+  | 'academics'
+  | 'timetables'
+  | 'attendance'
+  | 'materials'
+  | 'assignments'
+  | 'examinations'
+  | 'report_cards'
+  | 'fees'
+  | 'users'
   | 'settings'
   | 'audit';
 
@@ -53,6 +80,7 @@ interface AdminDashboardPageProps {
   currentPath: string;
   token: string | null;
   onAuthChange: (token: string | null) => void;
+  onFacultyAuthSuccess?: (session: LoginSuccessResponse) => void;
   onPublicDataRefresh: () => void;
   onNavigate: (path: string) => void;
 }
@@ -61,14 +89,17 @@ export function AdminDashboardPage({
   currentPath,
   token,
   onAuthChange,
+  onFacultyAuthSuccess,
   onPublicDataRefresh,
   onNavigate,
 }: AdminDashboardPageProps) {
   const [setupRequired, setSetupRequired] = useState<boolean | null>(null);
   const [supabaseAuthEnabled, setSupabaseAuthEnabled] = useState(false);
   const [passcodeEnabled, setPasscodeEnabled] = useState(true);
+  const [loginRole, setLoginRole] = useState<AdminLoginRoleOption>('admin');
   const [authMode, setAuthMode] = useState<'passcode' | 'email'>('passcode');
   const [email, setEmail] = useState('');
+  const [facultyEmail, setFacultyEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [authError, setAuthError] = useState('');
@@ -82,6 +113,7 @@ export function AdminDashboardPage({
   const [captchaLoading, setCaptchaLoading] = useState(false);
 
   const [tab, setTab] = useState<AdminTab>('overview');
+  const [analyticsScope, setAnalyticsScope] = useState<'operations' | 'admissions'>('operations');
   const [data, setData] = useState<AdminOverviewData | null>(null);
   const [crm, setCrm] = useState<AdminCrmPayload | null>(null);
   const [loading, setLoading] = useState(false);
@@ -150,24 +182,6 @@ export function AdminDashboardPage({
     let active = true;
     const bootstrap = async () => {
       try {
-        const session = await api.getAdminSession(token);
-        if (!active) return;
-        setCookieAuthenticated(true);
-        setAdminEmail(session.email || '');
-        setCheckingSession(false);
-        void loadOverview(token || '');
-        if (currentPath === '/admin' || currentPath === '/admin/login') {
-          onNavigate('/admin/dashboard');
-        }
-        return;
-      } catch {
-        if (!active) return;
-        setCookieAuthenticated(false);
-        setAdminEmail('');
-        if (token) onAuthChange(null);
-      }
-
-      try {
         const status = await api.getAdminAuthStatus();
         if (!active) return;
         setSetupRequired(status.setupRequired);
@@ -180,6 +194,26 @@ export function AdminDashboardPage({
           setAuthMode('email');
         } else {
           setAuthMode('passcode');
+        }
+
+        if (status.authenticated || token) {
+          try {
+            const session = await api.getAdminSession(token);
+            if (!active) return;
+            setCookieAuthenticated(true);
+            setAdminEmail(session.email || '');
+            setCheckingSession(false);
+            void loadOverview(token || '');
+            if (currentPath === '/admin' || currentPath === '/admin/login') {
+              onNavigate('/admin/dashboard');
+            }
+            return;
+          } catch {
+            if (!active) return;
+            setCookieAuthenticated(false);
+            setAdminEmail('');
+            if (token) onAuthChange(null);
+          }
         }
       } catch (err) {
         if (!active) return;
@@ -217,6 +251,40 @@ export function AdminDashboardPage({
   const handleAuthSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setAuthError('');
+
+    if (loginRole === 'faculty' && !setupRequired) {
+      if (!facultyEmail.trim() || !password) {
+        setAuthError('Enter your registered faculty email and password.');
+        return;
+      }
+      if (!captchaToken || !captchaAnswer.trim()) {
+        setAuthError('Enter the security verification code shown below.');
+        return;
+      }
+      setAuthBusy(true);
+      try {
+        const facRes = await portalApi.loginFacultyViaAdminPortal({
+          email: facultyEmail.trim(),
+          password,
+          captchaToken,
+          captchaAnswer: captchaAnswer.trim(),
+        });
+        setPassword('');
+        setCaptchaAnswer('');
+        onFacultyAuthSuccess?.(facRes);
+        onNavigate('/faculty/dashboard');
+      } catch (err) {
+        const apiErr = err as Error & { status?: number };
+        void loadCaptcha();
+        setAuthError(
+          apiErr.message || 'Faculty sign in failed. Check your credentials and try again.',
+        );
+      } finally {
+        setAuthBusy(false);
+      }
+      return;
+    }
+
     if (setupRequired) {
       if (password.length < 8) {
         setAuthError('Choose an admin password with at least 8 characters.');
@@ -317,24 +385,75 @@ export function AdminDashboardPage({
     return (
       <div className="min-h-[calc(100vh-4rem)] bg-[#F7F3FF] hero-grid-surface flex items-center justify-center px-4 py-14">
         <div className="w-full max-w-md rounded-2xl border border-[#E8E3EF] bg-white p-7 sm:p-8 shadow-xs">
-          <div className="flex items-center gap-2.5 mb-5">
-            <BrandMark className="h-7 w-7" />
-            <span className="font-display text-base font-extrabold text-[#171321]">
-              Admin Portal
-            </span>
+          <div className="flex items-center justify-between gap-2 mb-5">
+            <div className="flex items-center gap-2.5">
+              <BrandMark className="h-7 w-7" />
+              <span className="font-display text-base font-extrabold text-[#171321]">
+                {loginRole === 'faculty' && !setupRequired ? 'Faculty & Admin Login' : 'Admin Portal'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('/student/login')}
+              className="text-xs font-medium text-[#5420B8] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Student Login
+            </button>
           </div>
 
           <h1 className="font-display text-2xl font-bold text-[#171321]">
-            {setupRequired ? 'Claim Admin Password' : 'Admin Sign In'}
+            {setupRequired
+              ? 'Claim Admin Password'
+              : loginRole === 'faculty'
+                ? 'Faculty Portal Sign In'
+                : 'Admin Sign In'}
           </h1>
           <p className="mt-1.5 text-sm text-[#6B6675] leading-relaxed">
             {setupRequired
               ? 'First-run setup: choose a strong password (8+ characters) to secure the admissions and content dashboard. This setup locks automatically once claimed.'
-              : 'Sign in with your authorized administrator credentials to manage enquiries, courses, faculty, results, and notices.'}
+              : loginRole === 'faculty'
+                ? 'Sign in with your administrator-issued Faculty email and password to open the Faculty Portal.'
+                : 'Sign in with your authorized administrator credentials to manage enquiries, accounts, courses, faculty, results, and notices.'}
           </p>
 
-          {!setupRequired && supabaseAuthEnabled && passcodeEnabled && (
-            <div className="mt-5 grid grid-cols-2 gap-1 rounded-lg bg-[#F7F3FF] p-1 border border-[#E8E3EF]">
+          {!setupRequired && (
+            <div className="mt-5">
+              <p className="text-xs font-medium text-[#6B6675] mb-1.5">Sign in as</p>
+              <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#F7F3FF] p-1 border border-[#E8E3EF]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoginRole('admin');
+                    setAuthError('');
+                  }}
+                  className={`py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                    loginRole === 'admin'
+                      ? 'bg-[#5420B8] text-white'
+                      : 'text-[#6B6675] hover:text-[#171321]'
+                  }`}
+                >
+                  Administrator
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoginRole('faculty');
+                    setAuthError('');
+                  }}
+                  className={`py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                    loginRole === 'faculty'
+                      ? 'bg-[#5420B8] text-white'
+                      : 'text-[#6B6675] hover:text-[#171321]'
+                  }`}
+                >
+                  Faculty
+                </button>
+              </div>
+            </div>
+          )}
+
+          {!setupRequired && loginRole === 'admin' && supabaseAuthEnabled && passcodeEnabled && (
+            <div className="mt-3 grid grid-cols-2 gap-1 rounded-lg bg-[#FAF8FE] p-1 border border-[#E8E3EF]">
               <button
                 type="button"
                 onClick={() => {
@@ -343,7 +462,7 @@ export function AdminDashboardPage({
                 }}
                 className={`py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                   authMode === 'passcode'
-                    ? 'bg-[#5420B8] text-white'
+                    ? 'bg-white text-[#5420B8] shadow-xs'
                     : 'text-[#6B6675] hover:text-[#171321]'
                 }`}
               >
@@ -357,7 +476,7 @@ export function AdminDashboardPage({
                 }}
                 className={`py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                   authMode === 'email'
-                    ? 'bg-[#5420B8] text-white'
+                    ? 'bg-white text-[#5420B8] shadow-xs'
                     : 'text-[#6B6675] hover:text-[#171321]'
                 }`}
               >
@@ -373,18 +492,22 @@ export function AdminDashboardPage({
           )}
 
           <form onSubmit={handleAuthSubmit} className="mt-5 space-y-4">
-            {!setupRequired && authMode === 'email' && (
+            {!setupRequired && (loginRole === 'faculty' || authMode === 'email') && (
               <div>
                 <label htmlFor="admin-email" className="block text-sm font-medium text-[#171321] mb-1.5">
-                  Administrator Email
+                  {loginRole === 'faculty' ? 'Faculty Email' : 'Administrator Email'}
                 </label>
                 <input
                   id="admin-email"
                   type="email"
                   autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@saharinstitute.in"
+                  value={loginRole === 'faculty' ? facultyEmail : email}
+                  onChange={(e) =>
+                    loginRole === 'faculty'
+                      ? setFacultyEmail(e.target.value)
+                      : setEmail(e.target.value)
+                  }
+                  placeholder={loginRole === 'faculty' ? 'faculty@saharinstitute.in' : 'admin@saharinstitute.in'}
                   className="w-full rounded-lg border border-[#E8E3EF] px-3.5 py-2.5 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
                 />
               </div>
@@ -394,7 +517,7 @@ export function AdminDashboardPage({
               <label htmlFor="admin-pw" className="block text-sm font-medium text-[#171321] mb-1.5">
                 {setupRequired
                   ? 'New Admin Password'
-                  : authMode === 'email'
+                  : loginRole === 'faculty' || authMode === 'email'
                     ? 'Password'
                     : 'Admin Passcode'}
               </label>
@@ -404,7 +527,7 @@ export function AdminDashboardPage({
                 autoComplete={setupRequired ? 'new-password' : 'current-password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={setupRequired ? 'At least 8 characters' : 'Enter admin password'}
+                placeholder={setupRequired ? 'At least 8 characters' : 'Enter password'}
                 className="w-full rounded-lg border border-[#E8E3EF] px-3.5 py-2.5 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
               />
             </div>
@@ -450,6 +573,15 @@ export function AdminDashboardPage({
 
   const NAV_ITEMS: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashboard }> = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+    { id: 'users', label: 'Users & Accounts', icon: UserCog },
+    { id: 'academics', label: 'Academics & Batches', icon: Layers },
+    { id: 'timetables', label: 'Timetable', icon: CalendarClock },
+    { id: 'attendance', label: 'Attendance', icon: ClipboardCheck },
+    { id: 'materials', label: 'Study Materials', icon: FolderOpen },
+    { id: 'assignments', label: 'Assignments', icon: FileCheck2 },
+    { id: 'examinations', label: 'Examinations & CBT', icon: ClipboardCheck },
+    { id: 'report_cards', label: 'Official Report Cards', icon: Award },
+    { id: 'fees', label: 'Fee Ledger', icon: IndianRupee },
     { id: 'enquiries', label: 'Manage Enquiries', icon: Inbox },
     { id: 'appointments', label: 'Appointments', icon: Calendar },
     { id: 'stories', label: 'Success Stories', icon: Award },
@@ -719,8 +851,92 @@ export function AdminDashboardPage({
           />
         )}
 
+        {/* PORTAL USERS & ACCOUNTS */}
+        {data && tab === 'users' && (
+          <AdminUsersManager token={activeToken} onNotify={notify} />
+        )}
+
+        {/* ACADEMICS, BATCHES & TIMETABLES */}
+        {data && (tab === 'academics' || tab === 'timetables') && (
+          <AdminAcademicsManager
+            token={activeToken}
+            initialView={tab === 'timetables' ? 'timetable' : 'batches'}
+            onNotify={notify}
+          />
+        )}
+
+        {/* ATTENDANCE OVERSIGHT & CORRECTIONS */}
+        {data && tab === 'attendance' && (
+          <AdminAttendanceManager token={activeToken} onNotify={notify} />
+        )}
+
+        {/* STUDY MATERIALS */}
+        {data && tab === 'materials' && (
+          <AdminMaterialsManager token={activeToken} onNotify={notify} />
+        )}
+
+        {/* ASSIGNMENTS & SUBMISSIONS */}
+        {data && tab === 'assignments' && (
+          <AdminAssignmentsManager token={activeToken} onNotify={notify} />
+        )}
+
+        {/* EXAMINATIONS, CBT & RESULT APPROVALS */}
+        {data && tab === 'examinations' && (
+          <AdminExamsManager token={activeToken} onNotify={notify} />
+        )}
+
+        {/* OFFICIAL REPORT CARDS & QR VERIFICATION */}
+        {data && tab === 'report_cards' && (
+          <AdminReportCardsManager token={activeToken} onNotify={notify} />
+        )}
+
+        {/* FEE TRACKING & PAYMENT LEDGER */}
+        {data && tab === 'fees' && (
+          <AdminFeesManager token={activeToken} onNotify={notify} />
+        )}
+
         {/* ANALYTICS & REPORTS */}
-        {tab === 'analytics' && <AnalyticsPanel token={activeToken} />}
+        {tab === 'analytics' && (
+          <div className="space-y-6">
+            <div
+              role="tablist"
+              aria-label="Analytics view mode"
+              className="inline-flex items-center gap-1 p-1 bg-white border border-[#E8E3EF] rounded-lg"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={analyticsScope === 'operations'}
+                onClick={() => setAnalyticsScope('operations')}
+                className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                  analyticsScope === 'operations'
+                    ? 'bg-[#F7F3FF] text-[#5420B8]'
+                    : 'text-[#6B6675] hover:text-[#171321]'
+                }`}
+              >
+                Institute Operations
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={analyticsScope === 'admissions'}
+                onClick={() => setAnalyticsScope('admissions')}
+                className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                  analyticsScope === 'admissions'
+                    ? 'bg-[#F7F3FF] text-[#5420B8]'
+                    : 'text-[#6B6675] hover:text-[#171321]'
+                }`}
+              >
+                Admissions Intelligence
+              </button>
+            </div>
+            {analyticsScope === 'operations' ? (
+              <InstituteAnalyticsPanel token={activeToken} mode="analytics" />
+            ) : (
+              <AnalyticsPanel token={activeToken} />
+            )}
+          </div>
+        )}
 
         {/* COURSES */}
         {data && tab === 'courses' && (
@@ -866,42 +1082,7 @@ export function AdminDashboardPage({
 
         {/* AUDIT LOG */}
         {data && tab === 'audit' && (
-          <div className="rounded-xl border border-[#E8E3EF] bg-white overflow-x-auto">
-            <div className="p-5 border-b border-[#E8E3EF]">
-              <h2 className="font-display text-base font-bold text-[#171321]">
-                Administrative Activity Log
-              </h2>
-              <p className="text-xs text-[#6B6675] mt-0.5">
-                Recent sign-ins, enquiry updates, and deletions recorded server-side.
-              </p>
-            </div>
-            {(data.auditLogs || []).length === 0 ? (
-              <p className="p-6 text-sm text-[#6B6675]">No administrative events recorded yet.</p>
-            ) : (
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-[#E8E3EF] bg-[#FAF8FE] text-xs text-[#6B6675]">
-                  <tr>
-                    <th className="px-4 py-3 font-medium">Action</th>
-                    <th className="px-4 py-3 font-medium">Summary</th>
-                    <th className="px-4 py-3 font-medium">Timestamp</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E8E3EF]">
-                  {(data.auditLogs || []).map((log) => (
-                    <tr key={log.id}>
-                      <td className="px-4 py-3 font-mono text-xs text-[#5420B8] whitespace-nowrap">
-                        {log.action}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-[#171321]">{log.summary}</td>
-                      <td className="px-4 py-3 font-mono text-xs text-[#6B6675] tabular-nums whitespace-nowrap">
-                        {log.createdAt.slice(0, 19).replace('T', ' ')}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
+          <InstituteAnalyticsPanel token={activeToken} mode="audit" />
         )}
       </main>
     </div>

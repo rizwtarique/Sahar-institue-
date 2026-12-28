@@ -24,6 +24,15 @@ import {
   setRateLimitHeaders,
   verifyCaptchaChallenge,
 } from '../lib/security.js';
+import { executePortalLogin, handleAdminUsersRoute } from '../lib/portalService.js';
+import { handleAdminAcademicsRoute } from '../lib/academicService.js';
+import { handleAdminAttendanceRoute } from '../lib/attendanceService.js';
+import { handleAdminMaterialsRoute } from '../lib/materialsService.js';
+import { handleAdminAssignmentsRoute } from '../lib/assignmentsService.js';
+import { handleAdminExamsRoute } from '../lib/examsService.js';
+import { handleAdminReportCardsRoute } from '../lib/reportCardsService.js';
+import { handleAdminFeesRoute } from '../lib/feesService.js';
+import { getInstituteAnalyticsReport } from '../lib/analyticsService.js';
 import type { MediaFolder } from '../lib/mediaService.js';
 import {
   courseCreateSchema,
@@ -66,6 +75,8 @@ interface ResLike {
   status: (code: number) => ResLike;
   json: (body: unknown) => void;
   setHeader: (name: string, value: string | string[]) => void;
+  send?: (body: unknown) => void;
+  end?: (chunk?: unknown) => void;
   headersSent?: boolean;
 }
 
@@ -388,11 +399,13 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
   // Public auth status endpoint
   if (method === 'GET' && route === 'auth/status') {
     const passcodeEnabled = Boolean(adminPasscode);
+    const { session: adminSession } = authenticate(headers);
     res.status(200).json({
       setupRequired: !passcodeEnabled && !supabaseAuthEnabled,
       envConfigured: passcodeEnabled,
       supabaseAuthEnabled,
       adminEmailHint: supabaseAuthEnabled ? adminEmail : undefined,
+      authenticated: Boolean(adminSession),
     });
     return;
   }
@@ -439,9 +452,25 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
     return;
   }
 
-  // Administrator login endpoint (CAPTCHA + Supabase Auth email+password OR server ADMIN_PASSCODE)
+  // Administrator / Faculty unified login endpoint on /admin/login (CAPTCHA + strict server role enforcement)
   if (method === 'POST' && route === 'auth/login') {
     const body = getBody(req);
+    if (body.loginAs === 'faculty') {
+      const facResult = await executePortalLogin({
+        body,
+        expectedRole: 'faculty',
+        secureCookie,
+        viaAdminPortal: true,
+      });
+      if (!facResult.ok) {
+        res.status(facResult.status).json(facResult.body);
+        return;
+      }
+      res.setHeader('Set-Cookie', facResult.cookieHeader);
+      res.status(200).json(facResult.payload);
+      return;
+    }
+
     const captchaCheck = verifyCaptchaChallenge(body.captchaToken, body.captchaAnswer);
     if (!captchaCheck.ok) {
       res.status(400).json({ error: captchaCheck.error, code: 'CAPTCHA_FAILED' });
@@ -659,6 +688,154 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
   const parts = route.split('/').filter(Boolean);
   const resource = parts[0];
   const itemId = parts[1];
+
+  // Admin User & Portal Account Provisioning (Students, Faculty, Admins)
+  if (resource === 'users') {
+    await handleAdminUsersRoute({
+      method,
+      itemId,
+      body: getBody(req),
+      supabase,
+      session,
+      res,
+    });
+    return;
+  }
+
+  // Admin Academic Core, Batches, Enrollments, Faculty Assignments & Timetables
+  if (resource === 'academics') {
+    await handleAdminAcademicsRoute({
+      method,
+      subRoute: parts.slice(1).join('/'),
+      body: getBody(req),
+      supabase,
+      session,
+      res,
+    });
+    return;
+  }
+
+  // Admin Attendance Oversight & Audited Corrections
+  if (resource === 'attendance') {
+    const queryMap: Record<string, string | string[] | undefined> = { ...(req.query || {}) };
+    const qsPart = (req.url || '').split('?')[1];
+    if (qsPart) {
+      const sp = new URLSearchParams(qsPart);
+      sp.forEach((val, key) => {
+        if (queryMap[key] === undefined) queryMap[key] = val;
+      });
+    }
+    await handleAdminAttendanceRoute({
+      method,
+      subRoute: parts.slice(1).join('/'),
+      query: queryMap,
+      body: getBody(req),
+      supabase,
+      session,
+      res,
+    });
+    return;
+  }
+
+  // Admin Google Drive Study Materials Management
+  if (resource === 'materials') {
+    const queryMap: Record<string, string | string[] | undefined> = { ...(req.query || {}) };
+    const qsPart = (req.url || '').split('?')[1];
+    if (qsPart) {
+      const sp = new URLSearchParams(qsPart);
+      sp.forEach((val, key) => {
+        if (queryMap[key] === undefined) queryMap[key] = val;
+      });
+    }
+    await handleAdminMaterialsRoute({
+      method,
+      subRoute: parts.slice(1).join('/'),
+      query: queryMap,
+      body: getBody(req),
+      supabase,
+      session,
+      res,
+    });
+    return;
+  }
+
+  // Admin Assignments & Submissions Oversight
+  if (resource === 'assignments') {
+    const queryMap: Record<string, string | string[] | undefined> = { ...(req.query || {}) };
+    const qsPart = (req.url || '').split('?')[1];
+    if (qsPart) {
+      const sp = new URLSearchParams(qsPart);
+      sp.forEach((val, key) => {
+        if (queryMap[key] === undefined) queryMap[key] = val;
+      });
+    }
+    await handleAdminAssignmentsRoute({
+      method,
+      subRoute: parts.slice(1).join('/'),
+      query: queryMap,
+      body: getBody(req),
+      supabase,
+      session,
+      res,
+    });
+    return;
+  }
+
+  // Admin Examinations, Batch Templates & Result Approvals
+  if (resource === 'exams') {
+    const queryMap: Record<string, string | string[] | undefined> = { ...(req.query || {}) };
+    const qsPart = (req.url || '').split('?')[1];
+    if (qsPart) {
+      const sp = new URLSearchParams(qsPart);
+      sp.forEach((val, key) => {
+        if (queryMap[key] === undefined) queryMap[key] = val;
+      });
+    }
+    await handleAdminExamsRoute({
+      method,
+      subRoute: parts.slice(1).join('/'),
+      query: queryMap,
+      body: getBody(req),
+      supabase,
+      session,
+      res,
+    });
+    return;
+  }
+
+  // Admin Result Approvals & QR-Verified PDF Report Cards (Phase 8)
+  if (resource === 'report-cards') {
+    await handleAdminReportCardsRoute({
+      method,
+      subRoute: parts.slice(1).join('/'),
+      body: getBody(req),
+      headers,
+      supabase,
+      session,
+      res,
+    });
+    return;
+  }
+
+  // Admin Fee Structures, Student Accounts & Append-Only Ledger (Phase 9)
+  if (resource === 'fees') {
+    await handleAdminFeesRoute({
+      method,
+      subRoute: parts.slice(1).join('/'),
+      body: getBody(req),
+      supabase,
+      session,
+      res,
+    });
+    return;
+  }
+
+  // Admin Institute-Wide Operational Analytics & Audit Logs (Phase 10)
+  if (method === 'GET' && route === 'institute-analytics') {
+    const report = await getInstituteAnalyticsReport(supabase);
+    res.status(200).json(report);
+    return;
+  }
 
   // Enquiries PATCH / DELETE
   if (resource === 'enquiries' && itemId) {

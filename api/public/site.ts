@@ -144,9 +144,10 @@ export default async function handler(_req: unknown, res: ResLike): Promise<void
           ).filter((c) => c.program === 'JEE' || c.program === 'NEET'),
           faculty: mappedFaculty.length > 0 ? mappedFaculty : INITIAL_FACULTY,
           results: mappedResults,
-          notices:
-            (noticesRes.data || []).length > 0
-              ? (noticesRes.data || []).map((row) => ({
+          notices: (() => {
+            const publicNotices = (noticesRes.data || []).filter((row) => !row.batch_id);
+            return publicNotices.length > 0
+              ? publicNotices.map((row) => ({
                   id: String(row.id),
                   title: String(row.title ?? ''),
                   body: String(row.body ?? ''),
@@ -154,7 +155,8 @@ export default async function handler(_req: unknown, res: ResLike): Promise<void
                   publishedAt: String(row.published_at ?? row.created_at ?? ''),
                   isPublished: Boolean(row.is_published),
                 }))
-              : INITIAL_NOTICES.filter((n) => n.isPublished && n.audience === 'all'),
+              : INITIAL_NOTICES.filter((n) => n.isPublished && n.audience === 'all');
+          })(),
         });
         return;
       }

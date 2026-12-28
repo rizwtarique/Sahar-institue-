@@ -25,8 +25,12 @@ export function SiteHeader({ currentPath, onNavigate }: SiteHeaderProps) {
     onNavigate(path);
   };
 
-  const isActive = (path: string) =>
-    path === '/' ? currentPath === '/' : currentPath === path || currentPath.startsWith(`${path}/`);
+  const isActive = (path: string) => {
+    if (path === '/' || path === '/faculty') {
+      return currentPath === path;
+    }
+    return currentPath === path || currentPath.startsWith(`${path}/`);
+  };
 
   return (
     <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-[#E8E3EF]">

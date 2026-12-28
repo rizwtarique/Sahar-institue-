@@ -77,6 +77,142 @@ export const ROUTE_META: Record<string, RouteMeta> = {
     description: 'Internal institute administration dashboard.',
     noindex: true,
   },
+  '/faculty/login': {
+    title: `Faculty Portal Sign In — ${SITE_SUFFIX}`,
+    description: 'Authorized faculty sign in for SAHAR INSTITUTE classroom portal.',
+    noindex: true,
+  },
+  '/faculty/dashboard': {
+    title: `Faculty Dashboard — ${SITE_SUFFIX}`,
+    description: 'SAHAR INSTITUTE Faculty Portal workspace.',
+    noindex: true,
+  },
+  '/faculty/profile': {
+    title: `Faculty Profile — ${SITE_SUFFIX}`,
+    description: 'SAHAR INSTITUTE Faculty account and security profile.',
+    noindex: true,
+  },
+  '/faculty/batches': {
+    title: `Assigned Batches — Faculty Portal — ${SITE_SUFFIX}`,
+    description: 'View assigned classroom batches and subjects in SAHAR INSTITUTE Faculty Portal.',
+    noindex: true,
+  },
+  '/faculty/students': {
+    title: `Student Roster — Faculty Portal — ${SITE_SUFFIX}`,
+    description: 'View assigned batch student rosters in SAHAR INSTITUTE Faculty Portal.',
+    noindex: true,
+  },
+  '/faculty/timetable': {
+    title: `Teaching Timetable — Faculty Portal — ${SITE_SUFFIX}`,
+    description: 'Weekly classroom teaching timetable in SAHAR INSTITUTE Faculty Portal.',
+    noindex: true,
+  },
+  '/faculty/attendance': {
+    title: `Mark Attendance — Faculty Portal — ${SITE_SUFFIX}`,
+    description: 'Mark classroom session attendance for assigned batches in SAHAR INSTITUTE Faculty Portal.',
+    noindex: true,
+  },
+  '/faculty/materials': {
+    title: `Study Materials — Faculty Portal — ${SITE_SUFFIX}`,
+    description: 'Publish Google Drive notes and study resources to assigned batches in SAHAR INSTITUTE Faculty Portal.',
+    noindex: true,
+  },
+  '/faculty/assignments': {
+    title: `Assignments — Faculty Portal — ${SITE_SUFFIX}`,
+    description: 'Create and manage batch homework assignments in SAHAR INSTITUTE Faculty Portal.',
+    noindex: true,
+  },
+  '/faculty/evaluation': {
+    title: `Evaluate Submissions — Faculty Portal — ${SITE_SUFFIX}`,
+    description: 'Review student homework submissions, assign marks, and provide feedback in SAHAR INSTITUTE Faculty Portal.',
+    noindex: true,
+  },
+  '/faculty/tests': {
+    title: `Online CBT & Examinations — Faculty Portal — ${SITE_SUFFIX}`,
+    description: 'Manage batch exam templates, author custom CBT tests and questions, and schedule offline examinations in SAHAR INSTITUTE Faculty Portal.',
+    noindex: true,
+  },
+  '/faculty/results': {
+    title: `Examination Marks Entry — Faculty Portal — ${SITE_SUFFIX}`,
+    description: 'Review CBT scores and enter offline examination marks for administrative approval in SAHAR INSTITUTE Faculty Portal.',
+    noindex: true,
+  },
+  '/faculty/notices': {
+    title: `Announcements — Faculty Portal — ${SITE_SUFFIX}`,
+    description: 'Institute and batch notices in SAHAR INSTITUTE Faculty Portal.',
+    noindex: true,
+  },
+  '/student': {
+    title: `Student Portal — ${SITE_SUFFIX}`,
+    description: 'SAHAR INSTITUTE Student Portal.',
+    noindex: true,
+  },
+  '/student/login': {
+    title: `Student Portal Sign In — ${SITE_SUFFIX}`,
+    description: 'Student sign in for SAHAR INSTITUTE academic portal.',
+    noindex: true,
+  },
+  '/student/dashboard': {
+    title: `Student Dashboard — ${SITE_SUFFIX}`,
+    description: 'SAHAR INSTITUTE Student Portal workspace.',
+    noindex: true,
+  },
+  '/student/profile': {
+    title: `Student Profile — ${SITE_SUFFIX}`,
+    description: 'SAHAR INSTITUTE Student academic profile and password security.',
+    noindex: true,
+  },
+  '/student/classes': {
+    title: `Classes & Timetable — Student Portal — ${SITE_SUFFIX}`,
+    description: 'Weekly physical classroom schedule and subject mentors in SAHAR INSTITUTE Student Portal.',
+    noindex: true,
+  },
+  '/student/attendance': {
+    title: `Attendance History — Student Portal — ${SITE_SUFFIX}`,
+    description: 'View daily and monthly classroom attendance records in SAHAR INSTITUTE Student Portal.',
+    noindex: true,
+  },
+  '/student/materials': {
+    title: `Study Materials — Student Portal — ${SITE_SUFFIX}`,
+    description: 'Access batch-scoped Google Drive notes, question papers, and recorded lectures in SAHAR INSTITUTE Student Portal.',
+    noindex: true,
+  },
+  '/student/assignments': {
+    title: `Assignments — Student Portal — ${SITE_SUFFIX}`,
+    description: 'View homework assignments, submit work, and review faculty feedback in SAHAR INSTITUTE Student Portal.',
+    noindex: true,
+  },
+  '/student/tests': {
+    title: `Online CBT & Tests — Student Portal — ${SITE_SUFFIX}`,
+    description: 'Attempt live server-timed online CBT tests and view upcoming offline test schedules in SAHAR INSTITUTE Student Portal.',
+    noindex: true,
+  },
+  '/student/results': {
+    title: `Examination Results — Student Portal — ${SITE_SUFFIX}`,
+    description: 'View online CBT scores and subject-wise examination results in SAHAR INSTITUTE Student Portal.',
+    noindex: true,
+  },
+  '/student/report-cards': {
+    title: `QR Report Cards — Student Portal — ${SITE_SUFFIX}`,
+    description: 'Download official QR-verified PDF report cards in SAHAR INSTITUTE Student Portal.',
+    noindex: true,
+  },
+  '/student/fees': {
+    title: `Fee Ledger & Receipts — Student Portal — ${SITE_SUFFIX}`,
+    description: 'View course fee structures, installment schedules, and payment receipts in SAHAR INSTITUTE Student Portal.',
+    noindex: true,
+  },
+  '/student/notices': {
+    title: `Announcements — Student Portal — ${SITE_SUFFIX}`,
+    description: 'Batch and institute notices in SAHAR INSTITUTE Student Portal.',
+    noindex: true,
+  },
+};
+
+const VERIFY_RESULT_META: RouteMeta = {
+  title: `Verify Official Result — ${SITE_SUFFIX}`,
+  description: 'Public cryptographic verification of official SAHAR INSTITUTE PDF report cards.',
+  noindex: true,
 };
 
 export const NOT_FOUND_META: RouteMeta = {
@@ -91,11 +227,19 @@ export function normalizePath(pathname: string): string {
   return clean || '/';
 }
 
+function isVerifyResultPath(normalized: string): boolean {
+  if (!normalized.startsWith('/verify/result/')) return false;
+  const token = normalized.slice('/verify/result/'.length).trim();
+  return token.length > 0 && !token.includes('/');
+}
+
 export function isKnownRoute(pathname: string): boolean {
-  return normalizePath(pathname) in ROUTE_META;
+  const normalized = normalizePath(pathname);
+  return normalized in ROUTE_META || isVerifyResultPath(normalized);
 }
 
 export function getRouteMeta(pathname: string): RouteMeta {
   const normalized = normalizePath(pathname);
+  if (isVerifyResultPath(normalized)) return VERIFY_RESULT_META;
   return ROUTE_META[normalized] || NOT_FOUND_META;
 }

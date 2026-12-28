@@ -72,6 +72,36 @@ export const RATE_LIMITS = {
     windowMs: 60_000,
     message: 'Too many image import requests. Please wait a minute and try again.',
   },
+  portalCaptcha: {
+    scope: 'portal-captcha',
+    maxRequests: 30,
+    windowMs: 60_000,
+    message: 'Too many verification code requests. Please wait a moment and try again.',
+  },
+  portalLogin: {
+    scope: 'portal-login',
+    maxRequests: 10,
+    windowMs: 10 * 60_000,
+    message: 'Too many login attempts. Please wait a few minutes before trying again.',
+  },
+  portalAuthMeta: {
+    scope: 'portal-auth-meta',
+    maxRequests: 50,
+    windowMs: 60_000,
+    message: 'Too many session check requests. Please slow down and try again.',
+  },
+  portalRead: {
+    scope: 'portal-read',
+    maxRequests: 90,
+    windowMs: 60_000,
+    message: 'Too many portal requests. Please wait a moment and try again.',
+  },
+  portalWrite: {
+    scope: 'portal-write',
+    maxRequests: 45,
+    windowMs: 60_000,
+    message: 'Too many changes submitted too quickly. Please wait a moment and try again.',
+  },
 } as const satisfies Record<string, RateLimitPolicy>;
 
 const MAX_RATE_BUCKETS = 5000;
