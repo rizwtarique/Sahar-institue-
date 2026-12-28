@@ -6,17 +6,22 @@ import {
   buildWhatsAppUrl,
   computeAttendanceRate,
   computeEnquiryStats,
+  computeMarqueeDurationSeconds,
+  computeMarqueeRepeatCount,
   computeTestSummary,
   enquirySchema,
   externalImageUrlSchema,
   facultyCreateSchema,
+  filterVerifiedAchievers,
   formatByteSize,
   isHoneypotTriggered,
   isSafeExternalImageUrlSyntax,
   isSafeHref,
+  isUuid,
   isValidBlurDataUrl,
   isValidMediaUrl,
   normalizeIndianPhone,
+  parseSelectedStudentId,
   resultCreateSchema,
   resultUpdateSchema,
   sanitizeCsvCell,
@@ -24,7 +29,16 @@ import {
   sortResultsList,
 } from './validation';
 import { getRouteMeta, isKnownRoute, normalizePath } from './routes';
-import { INITIAL_COURSES, INITIAL_ENQUIRIES, INITIAL_FACULTY, INITIAL_RESULTS } from './seedData';
+import {
+  FAQ_CATEGORIES,
+  INITIAL_COURSES,
+  INITIAL_ENQUIRIES,
+  INITIAL_FACULTY,
+  INITIAL_RESULTS,
+  INSTITUTE_FAQS,
+  filterInstituteFaqs,
+  getAdmissionsPreviewFaqs,
+} from './seedData';
 
 test('enquirySchema accepts valid JEE admission enquiry', () => {
   const parsed = enquirySchema.safeParse({
@@ -291,5 +305,93 @@ test('formatByteSize, sortFacultyList, and sortResultsList behave deterministica
   ]);
   assert.deepEqual(sortedResults.map((r) => r.id), ['r3', 'r2', 'r1']);
 });
+
+test('INSTITUTE_FAQS covers timings, fees, scholarship tests, and Batla House hostels with clean filtering', () => {
+  assert.equal(FAQ_CATEGORIES.length, 5);
+  assert.equal(INSTITUTE_FAQS.length, 12);
+
+  const uniqueIds = new Set(INSTITUTE_FAQS.map((f) => f.id));
+  assert.equal(uniqueIds.size, INSTITUTE_FAQS.length);
+
+  for (const cat of ['timings', 'fees', 'scholarship', 'hostel'] as const) {
+    const items = filterInstituteFaqs(INSTITUTE_FAQS, cat);
+    assert.equal(items.length, 3);
+    assert.equal(
+      items.every((item) => item.question.length > 10 && item.answer.length > 40 && item.highlight.length > 10),
+      true,
+    );
+  }
+
+  assert.equal(filterInstituteFaqs(INSTITUTE_FAQS, 'all').length, INSTITUTE_FAQS.length);
+  const hostelText = filterInstituteFaqs(INSTITUTE_FAQS, 'hostel')
+    .map((i) => `${i.question} ${i.answer}`)
+    .join(' ');
+  assert.match(hostelText, /Batla House/i);
+
+  const preview = getAdmissionsPreviewFaqs(INSTITUTE_FAQS);
+  assert.deepEqual(
+    preview.map((f) => f.category),
+    ['timings', 'fees', 'scholarship', 'hostel'],
+  );
+});
+
+test('Student Achievers showcase helpers filter verified records, calibrate marquee gaps/speed, and validate UUIDs', () => {
+  assert.equal(isUuid('12345678-1234-1234-1234-1234567890ab'), true);
+  assert.equal(isUuid('fac-1'), false);
+  assert.equal(isUuid(''), false);
+
+  const filtered = filterVerifiedAchievers([
+    { id: '1', isPublished: true, permissionConfirmed: true, isArchived: false, isSample: false },
+    { id: '2', isPublished: true, permissionConfirmed: false, isArchived: false, isSample: false },
+    { id: '3', isPublished: false, permissionConfirmed: true, isArchived: false, isSample: false },
+    { id: '4', isPublished: true, permissionConfirmed: true, isArchived: true, isSample: false },
+    { id: '5', isPublished: true, permissionConfirmed: true, isArchived: false, isSample: true },
+  ]);
+  assert.deepEqual(filtered.map((r) => r.id), ['1']);
+
+  assert.equal(computeMarqueeRepeatCount(0), 0);
+  assert.equal(computeMarqueeRepeatCount(1, 6), 6);
+  assert.equal(computeMarqueeRepeatCount(3, 6), 2);
+  assert.equal(computeMarqueeRepeatCount(8, 6), 1);
+
+  for (const count of [1, 4, 6, 12, 20]) {
+    const dur = computeMarqueeDurationSeconds(count);
+    assert.equal(dur >= 35 && dur <= 45, true);
+  }
+
+  assert.equal(
+    parseSelectedStudentId('?student=12345678-1234-1234-1234-1234567890ab'),
+    '12345678-1234-1234-1234-1234567890ab',
+  );
+  assert.equal(parseSelectedStudentId(''), '');
+
+  const richResult = resultCreateSchema.safeParse({
+    studentDisplayName: 'Zaid Khan',
+    program: 'NEET',
+    examYear: 2026,
+    rankOrScore: '665 / 720',
+    percentile: '99.78 percentile',
+    course: 'Target NEET Classroom',
+    academicSession: '2025–2026',
+    achievementBadge: 'NEET Topper',
+    achievementTitle: 'Consistent NCERT mastery & test discipline',
+    successStory: 'Consistent mentorship in Batla House helped stabilize Physics.',
+    preparationJourney: 'Completed 45 full-syllabus mocks with error logs.',
+    permissionConfirmed: true,
+    isPublished: true,
+  });
+  assert.equal(richResult.success, true);
+
+  assert.equal(
+    resultUpdateSchema.safeParse({
+      course: 'Arjuna JEE',
+      academicSession: '2025–2026',
+      achievementBadge: 'JEE Qualifier',
+    }).success,
+    true,
+  );
+});
+
+
 
 

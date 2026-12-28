@@ -59,9 +59,37 @@
   text-wrap: balance;
 }
 
+@keyframes sahar-achievers-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.achievers-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation-name: sahar-achievers-marquee;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-play-state: running;
+}
+
+.achievers-marquee-viewport:hover .achievers-marquee-track,
+.achievers-marquee-track[data-paused="true"] {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .achievers-marquee-track {
+    animation: none !important;
+    transform: none !important;
   }
   *,
   *::before,
@@ -71,3 +99,4 @@
     transition-duration: 0.01ms !important;
   }
 }
+

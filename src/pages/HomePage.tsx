@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
   ArrowUpRight,
-  ChevronDown,
   ExternalLink,
   Mail,
   MapPin,
@@ -23,8 +22,10 @@ import {
 import { OptimizedImage } from '../components/ui/OptimizedImage';
 import { ProspectusBanner } from '../components/public/ProspectusBanner';
 import { GoogleReviewsSection } from '../components/public/GoogleReviewsSection';
+import { HomeFaqSection } from '../components/public/HomeFaqSection';
+import { StudentAchieversShowcase } from '../components/public/StudentAchieversShowcase';
 import { INSTITUTE_CONFIG } from '../lib/config';
-import { ACADEMIC_DEPARTMENTS, HERO_MEDIA, INSTITUTE_FAQS } from '../lib/seedData';
+import { ACADEMIC_DEPARTMENTS, HERO_MEDIA } from '../lib/seedData';
 import { buildWhatsAppUrl } from '../lib/validation';
 import type { FacultyMember, Notice, PublicResult } from '../lib/types';
 import type { GoogleReviewsPayload, ProspectusRecord } from '../lib/advancedTypes';
@@ -32,6 +33,8 @@ import type { GoogleReviewsPayload, ProspectusRecord } from '../lib/advancedType
 interface HomePageProps {
   faculty: FacultyMember[];
   results: PublicResult[];
+  resultsLoading?: boolean;
+  resultsError?: string;
   notices: Notice[];
   prospectus?: ProspectusRecord | null;
   googleReviews?: GoogleReviewsPayload | null;
@@ -91,13 +94,14 @@ const METHODOLOGY_STEPS = [
 export function HomePage({
   faculty,
   results,
+  resultsLoading = false,
+  resultsError = '',
   notices,
   prospectus,
   googleReviews,
   onNavigate,
 }: HomePageProps) {
   const [resultFilter, setResultFilter] = useState<'ALL' | 'JEE' | 'NEET'>('ALL');
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   const filteredResults =
     resultFilter === 'ALL' ? results : results.filter((r) => r.program === resultFilter);
@@ -112,6 +116,14 @@ export function HomePage({
 
   return (
     <div className="bg-white">
+      {/* SAHAR STUDENT ACHIEVERS HERO MARQUEE SHOWCASE */}
+      <StudentAchieversShowcase
+        results={results}
+        loading={resultsLoading}
+        error={resultsError}
+        onNavigate={onNavigate}
+      />
+
       {/* HERO SECTION */}
       <section className="relative overflow-hidden bg-gradient-to-b from-[#F7F3FF] via-white to-white hero-grid-surface border-b border-[#E8E3EF]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-12 lg:pt-14 lg:pb-16">
@@ -688,58 +700,8 @@ export function HomePage({
         </div>
       </section>
 
-      {/* FAQ SECTION */}
-      <section className="py-16 lg:py-24 bg-white">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-          <RevealSection>
-            <SectionHeading
-              kicker="Common Questions"
-              title="Straight answers for students and parents"
-            />
-          </RevealSection>
-
-          <div className="divide-y divide-[#E8E3EF] border-t border-b border-[#E8E3EF]">
-            {INSTITUTE_FAQS.map((faq, idx) => {
-              const isOpen = openFaq === idx;
-              return (
-                <div key={faq.question}>
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="w-full py-5 flex items-center justify-between gap-4 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5420B8] rounded"
-                  >
-                    <span className="font-display text-base font-semibold text-[#171321]">
-                      {faq.question}
-                    </span>
-                    <ChevronDown
-                      className={`h-5 w-5 text-[#6B6675] shrink-0 transition-transform duration-200 ${
-                        isOpen ? 'rotate-180 text-[#5420B8]' : ''
-                      }`}
-                      aria-hidden="true"
-                    />
-                  </button>
-                  <AnimatePresence initial={false}>
-                    {isOpen && (
-                      <motion.div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        exit={{ opacity: 0, height: 0 }}
-                        transition={{ duration: 0.22, ease: EASE_SETTLE }}
-                        className="overflow-hidden"
-                      >
-                        <p className="pb-5 text-sm text-[#6B6675] leading-relaxed">
-                          {faq.answer}
-                        </p>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+      {/* COMPREHENSIVE FAQ SECTION */}
+      <HomeFaqSection />
 
       {/* ADMISSION ENQUIRY + LOCATION */}
       <section id="enquire" className="py-16 lg:py-24 bg-[#F7F3FF] border-t border-[#E8E3EF]">

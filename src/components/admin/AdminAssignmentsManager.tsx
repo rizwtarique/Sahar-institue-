@@ -74,14 +74,18 @@ export function AdminAssignmentsManager({
         batchId: filterBatch || undefined,
       });
       setData(res);
-      if (res.batches.length > 0 && !batchId) setBatchId(res.batches[0].id);
-      if (res.subjects.length > 0 && !subjectId) setSubjectId(res.subjects[0].id);
+      if (res.batches.length > 0) {
+        setBatchId((prev) => prev || res.batches[0].id);
+      }
+      if (res.subjects.length > 0) {
+        setSubjectId((prev) => prev || res.subjects[0].id);
+      }
     } catch (err) {
       setError((err as Error).message || 'Unable to load assignments oversight.');
     } finally {
       setLoading(false);
     }
-  }, [token, filterBatch, batchId, subjectId]);
+  }, [token, filterBatch]);
 
   useEffect(() => {
     void loadOverview();
@@ -246,9 +250,16 @@ export function AdminAssignmentsManager({
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-[#B42318]/30 bg-[#B42318]/5 px-4 py-3 text-sm text-[#B42318]"
+          className="rounded-xl border border-[#B42318]/30 bg-[#B42318]/5 px-4 py-3 text-sm text-[#B42318] flex items-center justify-between gap-4"
         >
-          {error}
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => void loadOverview()}
+            className="text-xs font-semibold underline whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Retry
+          </button>
         </div>
       )}
 

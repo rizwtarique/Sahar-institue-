@@ -226,35 +226,202 @@ export const ACADEMIC_DEPARTMENTS = [
   },
 ];
 
-export const INSTITUTE_FAQS = [
+export type FaqCategory = 'timings' | 'fees' | 'scholarship' | 'hostel';
+
+export interface InstituteFaqItem {
+  id: string;
+  category: FaqCategory;
+  categoryLabel: string;
+  audienceNote: string;
+  question: string;
+  answer: string;
+  highlight: string;
+}
+
+export const FAQ_CATEGORIES: ReadonlyArray<{
+  value: 'all' | FaqCategory;
+  label: string;
+  shortLabel: string;
+  summary: string;
+}> = [
   {
-    question: 'Which competitive exams and classes does Sahar Institute teach?',
-    answer:
-      'We focus exclusively on offline classroom coaching for IIT-JEE (Main & Advanced) and NEET-UG (Medical) for Classes 11, 12, and Dropper/Repeater students at our Batla House, Okhla campus in Delhi.',
+    value: 'all',
+    label: 'All Topics',
+    shortLabel: 'All',
+    summary: 'Complete parent & student guide',
   },
   {
-    question: 'How do I check current batch timings and fee structure?',
-    answer:
-      'Submit the short Admission Enquiry form with your target exam and class level. Our admissions team will reach out during your preferred callback window with the latest schedule and fee details.',
+    value: 'timings',
+    label: 'Batch Timings',
+    shortLabel: 'Timings',
+    summary: 'Morning dropper & evening school-sync slots',
   },
   {
-    question: 'Are classes conducted offline in classrooms?',
-    answer:
-      'Yes. Sahar Institute is centered on structured offline classroom learning—direct board teaching, daily practice discussions, in-person doubt counters, and scheduled offline mock tests.',
+    value: 'fees',
+    label: 'Fee Structure',
+    shortLabel: 'Fees',
+    summary: 'Transparent tuition, books & installments',
   },
   {
-    question: 'How do parents stay updated on attendance and test scores?',
-    answer:
-      'Faculty and the admissions desk share regular attendance and test performance updates directly with parents via scheduled review calls, WhatsApp alerts, and in-person campus meetings.',
+    value: 'scholarship',
+    label: 'Scholarship Tests',
+    shortLabel: 'Scholarships',
+    summary: 'Offline diagnostic merit waivers & rules',
   },
   {
-    question: 'Can Class 12 or dropper students join a focused one-year batch?',
-    answer:
-      'Yes. Dedicated one-year JEE and NEET intensive tracks are planned for Class 12 and repeater students. Use the enquiry form to ask about upcoming diagnostic slots and batch start dates.',
-  },
-  {
-    question: 'What is required to publish a student result or testimonial on the site?',
-    answer:
-      'We follow a strict verification policy: results and testimonials are published only after supporting evidence and student/guardian permission are confirmed in the Admin Console.',
+    value: 'hostel',
+    label: 'Hostel & Stay',
+    shortLabel: 'Hostel',
+    summary: 'Verified boys’ & girls’ PGs in Batla House',
   },
 ];
+
+export const INSTITUTE_FAQS: InstituteFaqItem[] = [
+  // Batch Timings (01–03)
+  {
+    id: 'faq-timings-slots',
+    category: 'timings',
+    categoryLabel: 'Batch Timings',
+    audienceNote: 'Classes 11, 12 & Droppers',
+    question: 'What are the daily classroom batch timings for Classes 11, 12, and Droppers?',
+    answer:
+      'Morning batches typically run between 8:00 AM and 1:30 PM (5 to 6 days a week) for Class 12 pass and Dropper students who want full afternoon hours reserved for self-study. Afternoon and evening batches run from 3:30 PM to 7:30 PM on weekdays—paired with structured weekend practice blocks—so Class 11 and 12 school-going students never face school timing clashes.',
+    highlight: 'Separate morning (Dropper) and afternoon/evening (Class 11–12) offline batches.',
+  },
+  {
+    id: 'faq-timings-dpp',
+    category: 'timings',
+    categoryLabel: 'Batch Timings',
+    audienceNote: 'Weekly Schedule & Doubt Desk',
+    question: 'How many weekly lecture hours and doubt-clearing slots are included?',
+    answer:
+      'Class 11 and Class 12 tracks receive 18–20 offline instructional hours per week across Physics, Chemistry, and Mathematics or Biology, while Dropper sprint batches run 24 hours per week. Every lecture day includes a dedicated 45–60 minute post-class faculty doubt counter so Daily Practice Problem (DPP) questions are resolved the very same day.',
+    highlight: '18–24 lecture hours/week plus daily same-day doubt desk access.',
+  },
+  {
+    id: 'faq-timings-tests',
+    category: 'timings',
+    categoryLabel: 'Batch Timings',
+    audienceNote: 'Testing & Backup Support',
+    question: 'When are mock tests held, and how do students catch up after a missed lecture?',
+    answer:
+      'Bi-weekly part tests and quarterly full-syllabus OMR/CBT simulations are scheduled on alternate Sundays at our Batla House centre to build authentic 3-hour exam stamina. If a student misses a lecture for school practicals or illness, faculty provide printed revision handouts, backup doubt-desk walkthroughs, and digital notes on the Student Portal.',
+    highlight: 'Alternate-Sunday OMR/CBT tests with structured backup doubt review.',
+  },
+
+  // Fee Structure (04–06)
+  {
+    id: 'faq-fees-included',
+    category: 'fees',
+    categoryLabel: 'Fee Structure',
+    audienceNote: 'Academic Inclusions',
+    question: 'What does the SAHAR INSTITUTE academic fee structure cover?',
+    answer:
+      'Your program fee covers full-year offline classroom instruction across all JEE or NEET subjects, printed topic modules, Daily Practice Problem (DPP) sheets, scheduled bi-weekly and full-syllabus test series, and full Student Portal access for attendance logs, exam analytics, and QR-verified PDF report cards with zero hidden charges.',
+    highlight: 'Includes classroom lectures, printed study modules, test series, and Student Portal.',
+  },
+  {
+    id: 'faq-fees-installments',
+    category: 'fees',
+    categoryLabel: 'Fee Structure',
+    audienceNote: 'Installments & Receipts',
+    question: 'Can parents pay the annual coaching fee in installments?',
+    answer:
+      'Yes. Families may choose either a one-time lump-sum payment (which qualifies for a direct fee concession) or split the tuition across structured term installments. Every installment due date, concession entry, payment mode, and official fee receipt is recorded transparently in the Student Portal Fee Ledger.',
+    highlight: 'Both lump-sum concessions and structured multi-installment plans are supported.',
+  },
+  {
+    id: 'faq-fees-sheet',
+    category: 'fees',
+    categoryLabel: 'Fee Structure',
+    audienceNote: 'Track-Wise Breakdown',
+    question: 'How do I receive the exact fee schedule for my child’s batch?',
+    answer:
+      'Because fees vary slightly across One-Year Dropper sprints, Two-Year Class 11–12 integrated batches, and applicable merit or sibling scholarships, our Batla House admissions desk shares the signed fee breakdown directly during campus counselling or over WhatsApp/phone enquiry callbacks.',
+    highlight: 'Written track-wise fee breakup shared upfront during Batla House counselling.',
+  },
+
+  // Scholarship Tests (07–09)
+  {
+    id: 'faq-scholarship-test',
+    category: 'scholarship',
+    categoryLabel: 'Scholarship Tests',
+    audienceNote: 'Merit Entry Rounds',
+    question: 'Does SAHAR INSTITUTE conduct a scholarship-cum-admission test?',
+    answer:
+      'Yes. Ahead of each major Class 11, Class 12, and Dropper intake cycle, SAHAR INSTITUTE conducts an offline Sahar Merit & Diagnostic Assessment at the Batla House campus. High-performing students earn direct tuition fee waivers alongside a topic-wise diagnostic review before classes begin.',
+    highlight: 'Offline merit assessment grants direct tuition fee concessions before batch start.',
+  },
+  {
+    id: 'faq-scholarship-syllabus',
+    category: 'scholarship',
+    categoryLabel: 'Scholarship Tests',
+    audienceNote: 'Pattern & Preparation',
+    question: 'What is the syllabus and question pattern of the scholarship test?',
+    answer:
+      'The paper focuses purely on conceptual clarity rather than trick questions: Class 11 entrants are tested on Class 9–10 NCERT Science and Mathematics fundamentals, while Class 12 and Dropper entrants are evaluated on core Class 11 NCERT Physics, Chemistry, and Mathematics or Biology in an objective MCQ format.',
+    highlight: 'NCERT-aligned objective MCQs based on your last completed board class.',
+  },
+  {
+    id: 'faq-scholarship-concessions',
+    category: 'scholarship',
+    categoryLabel: 'Scholarship Tests',
+    audienceNote: 'Board Merit & Siblings',
+    question: 'Are fee waivers also offered for strong board scores or sibling admissions?',
+    answer:
+      'Yes. Students presenting verified Class 10 or Class 12 board marksheets with strong science/mathematics percentages, as well as families enrolling two siblings simultaneously, are eligible for special merit and family fee concessions reviewed transparently by the Admin desk.',
+    highlight: 'Additional merit waivers for board performers and sibling enrollments.',
+  },
+
+  // Hostel Facilities in Batla House (10–12)
+  {
+    id: 'faq-hostel-availability',
+    category: 'hostel',
+    categoryLabel: 'Hostel & Stay',
+    audienceNote: 'Outstation Students',
+    question: 'Are safe hostel and PG facilities available near the Batla House campus?',
+    answer:
+      'Yes. For students relocating from outside Delhi NCR, separate boys’ and girls’ PG accommodations and student hostels are available within a 5 to 10 minute walk of SAHAR INSTITUTE in Batla House, Okhla. Keeping commute under 10 minutes preserves crucial daily study and rest hours.',
+    highlight: 'Separate boys’ and girls’ hostels within a 5–10 minute walk of classrooms.',
+  },
+  {
+    id: 'faq-hostel-amenities',
+    category: 'hostel',
+    categoryLabel: 'Hostel & Stay',
+    audienceNote: 'Room, Meals & Study Setup',
+    question: 'What amenities are provided in student hostels and PGs around Batla House?',
+    answer:
+      'Nearby partner hostels and student PGs typically provide single, twin, or triple-sharing furnished rooms with study desks, three freshly cooked daily meals, RO drinking water, high-speed study Wi-Fi, inverter/power backup, and gated warden supervision with evening entry timings.',
+    highlight: 'Furnished study rooms, hygienic daily meals, Wi-Fi, power backup, and supervision.',
+  },
+  {
+    id: 'faq-hostel-support',
+    category: 'hostel',
+    categoryLabel: 'Hostel & Stay',
+    audienceNote: 'Campus & Metro Access',
+    question: 'How does the institute assist parents in inspecting and finalizing accommodation?',
+    answer:
+      'Our Batla House student support desk connects visiting parents directly with trusted local hostel wardens, reading libraries, and student-friendly mess options near Okhla Vihar and Jamia Millia Islamia Metro (Magenta Line) so families can inspect rooms personally before confirming admission.',
+    highlight: 'Direct walk-in inspection guidance near Okhla Vihar & Jamia Metro stations.',
+  },
+];
+
+export function filterInstituteFaqs(
+  faqs: readonly InstituteFaqItem[],
+  category: 'all' | FaqCategory,
+): InstituteFaqItem[] {
+  if (category === 'all') {
+    return [...faqs];
+  }
+  return faqs.filter((item) => item.category === category);
+}
+
+export function getAdmissionsPreviewFaqs(
+  faqs: readonly InstituteFaqItem[],
+): InstituteFaqItem[] {
+  const categories: FaqCategory[] = ['timings', 'fees', 'scholarship', 'hostel'];
+  return categories
+    .map((cat) => faqs.find((item) => item.category === cat))
+    .filter((item): item is InstituteFaqItem => Boolean(item));
+}
+

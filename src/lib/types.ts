@@ -97,6 +97,12 @@ export interface PublicResult {
   rankOrScore: string;
   percentile?: string;
   streamNote: string;
+  course?: string;
+  academicSession?: string;
+  achievementTitle?: string;
+  achievementBadge?: string;
+  successStory?: string;
+  preparationJourney?: string;
   photoUrl?: string | null;
   photoDetailUrl?: string | null;
   photoThumbUrl?: string | null;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Activity,
   Award,
@@ -17,8 +17,10 @@ import {
   LayoutDashboard,
   LogOut,
   Phone,
+  RefreshCw,
   Settings,
   ShieldCheck,
+  Sparkles,
   Star,
   UserCog,
   Users,
@@ -31,6 +33,7 @@ import { isEnquiryDone } from '../lib/advancedUtils';
 import { BrandMark } from '../components/ui/Primitives';
 import { FacultyManager } from '../components/admin/FacultyManager';
 import { ResultsManager } from '../components/admin/ResultsManager';
+import { StudentAchieversManager } from '../components/admin/StudentAchieversManager';
 import { AdminCaptcha } from '../components/admin/AdminCaptcha';
 import { AnalyticsPanel } from '../components/admin/AnalyticsPanel';
 import { EnquiriesManager } from '../components/admin/EnquiriesManager';
@@ -58,6 +61,7 @@ type AdminTab =
   | 'stories'
   | 'faculty'
   | 'faculty_videos'
+  | 'achievers'
   | 'results'
   | 'notices'
   | 'courses'
@@ -117,7 +121,10 @@ export function AdminDashboardPage({
   const [data, setData] = useState<AdminOverviewData | null>(null);
   const [crm, setCrm] = useState<AdminCrmPayload | null>(null);
   const [loading, setLoading] = useState(false);
+  const [overviewError, setOverviewError] = useState('');
+  const [crmError, setCrmError] = useState('');
   const [feedback, setFeedback] = useState('');
+  const toastTimerRef = useRef<number | null>(null);
 
   const [newNotice, setNewNotice] = useState({
     title: '',
@@ -155,22 +162,44 @@ export function AdminDashboardPage({
 
   const loadOverview = useCallback(async (tok: string) => {
     setLoading(true);
+    setOverviewError('');
+    setCrmError('');
     try {
-      const [overview, crmRes] = await Promise.all([
+      const [overviewRes, crmRes] = await Promise.allSettled([
         api.getAdminOverview(tok),
-        api.getAdminCrm(tok).catch(() => null),
+        api.getAdminCrm(tok),
       ]);
-      setData(overview);
-      if (crmRes) setCrm(crmRes);
-    } catch (err) {
-      const e = err as Error & { status?: number };
-      if (e.status === 401 || e.status === 403) {
+
+      const unauthorized =
+        (overviewRes.status === 'rejected' &&
+          ((overviewRes.reason as { status?: number })?.status === 401 ||
+            (overviewRes.reason as { status?: number })?.status === 403)) ||
+        (crmRes.status === 'rejected' &&
+          ((crmRes.reason as { status?: number })?.status === 401 ||
+            (crmRes.reason as { status?: number })?.status === 403));
+
+      if (unauthorized) {
         setCookieAuthenticated(false);
         setAdminEmail('');
         onAuthChange(null);
         onNavigate('/admin/login');
+        return;
+      }
+
+      if (overviewRes.status === 'fulfilled') {
+        setData(overviewRes.value);
       } else {
-        setFeedback(e.message || 'Failed to load admin data.');
+        setOverviewError(
+          (overviewRes.reason as Error)?.message || 'Failed to load admin overview.',
+        );
+      }
+
+      if (crmRes.status === 'fulfilled') {
+        setCrm(crmRes.value);
+      } else {
+        setCrmError(
+          (crmRes.reason as Error)?.message || 'Failed to load CRM workspace data.',
+        );
       }
     } finally {
       setLoading(false);
@@ -181,6 +210,7 @@ export function AdminDashboardPage({
   useEffect(() => {
     let active = true;
     const bootstrap = async () => {
+      let sessionRestored = false;
       try {
         const status = await api.getAdminAuthStatus();
         if (!active) return;
@@ -200,6 +230,7 @@ export function AdminDashboardPage({
           try {
             const session = await api.getAdminSession(token);
             if (!active) return;
+            sessionRestored = true;
             setCookieAuthenticated(true);
             setAdminEmail(session.email || '');
             setCheckingSession(false);
@@ -226,10 +257,12 @@ export function AdminDashboardPage({
         );
       } finally {
         if (!active) return;
-        void loadCaptcha();
         setCheckingSession(false);
-        if (currentPath === '/admin/dashboard') {
-          onNavigate('/admin/login');
+        if (!sessionRestored) {
+          void loadCaptcha();
+          if (currentPath === '/admin/dashboard') {
+            onNavigate('/admin/login');
+          }
         }
       }
     };
@@ -240,6 +273,14 @@ export function AdminDashboardPage({
     };
     // Run session bootstrap once on mount/refresh; login/logout update state explicitly.
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -316,6 +357,8 @@ export function AdminDashboardPage({
       setPassword('');
       setConfirmPassword('');
       setCaptchaAnswer('');
+      setOverviewError('');
+      setCrmError('');
       setCookieAuthenticated(true);
       setAdminEmail(res.email || '');
       onAuthChange(res.token);
@@ -349,6 +392,9 @@ export function AdminDashboardPage({
     setCookieAuthenticated(false);
     setAdminEmail('');
     setData(null);
+    setCrm(null);
+    setOverviewError('');
+    setCrmError('');
     setPassword('');
     setAuthError('');
     onAuthChange(null);
@@ -587,6 +633,7 @@ export function AdminDashboardPage({
     { id: 'stories', label: 'Success Stories', icon: Award },
     { id: 'faculty', label: 'Faculty', icon: Users },
     { id: 'faculty_videos', label: 'Faculty Videos', icon: Video },
+    { id: 'achievers', label: 'Student Achievers', icon: Sparkles },
     { id: 'results', label: 'Results', icon: ShieldCheck },
     { id: 'notices', label: 'Notices', icon: Bell },
     { id: 'courses', label: 'Courses', icon: BookOpen },
@@ -600,9 +647,32 @@ export function AdminDashboardPage({
   const activeNavLabel = NAV_ITEMS.find((item) => item.id === tab)?.label || tab;
 
   const notify = (msg: string, _type?: 'success' | 'error') => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
     setFeedback(msg);
-    setTimeout(() => setFeedback(''), 3500);
+    toastTimerRef.current = window.setTimeout(() => {
+      setFeedback('');
+      toastTimerRef.current = null;
+    }, 3500);
   };
+
+  const overviewDependentTabs =
+    tab === 'overview' ||
+    tab === 'enquiries' ||
+    tab === 'faculty_videos' ||
+    tab === 'courses' ||
+    tab === 'faculty' ||
+    tab === 'achievers' ||
+    tab === 'results' ||
+    tab === 'notices';
+
+  const crmDependentTabs =
+    tab === 'appointments' ||
+    tab === 'stories' ||
+    tab === 'prospectus' ||
+    tab === 'reviews' ||
+    tab === 'settings';
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-[#FAF8FE] flex flex-col lg:flex-row">
@@ -681,11 +751,67 @@ export function AdminDashboardPage({
           </div>
         )}
 
-        {loading && !data && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {overviewDependentTabs && loading && !data && (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" aria-label="Loading dashboard overview">
             {[1, 2, 3, 4].map((n) => (
               <div key={n} className="h-24 rounded-xl bg-[#EDE5FF]/50 animate-pulse" />
             ))}
+          </div>
+        )}
+
+        {overviewDependentTabs && !loading && !data && (
+          <div
+            role="alert"
+            className="rounded-xl border border-[#B42318]/30 bg-[#B42318]/5 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <div>
+              <p className="text-sm font-semibold text-[#B42318]">
+                Unable to load dashboard overview data
+              </p>
+              <p className="mt-1 text-xs text-[#6B6675]">
+                {overviewError || 'The overview request did not complete. Please retry.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadOverview(activeToken)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#5420B8] text-white text-xs font-semibold shrink-0 cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Retry</span>
+            </button>
+          </div>
+        )}
+
+        {crmDependentTabs && loading && !crm && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4" aria-label="Loading CRM workspace">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="h-28 rounded-xl bg-[#EDE5FF]/50 animate-pulse" />
+            ))}
+          </div>
+        )}
+
+        {crmDependentTabs && !loading && !crm && (
+          <div
+            role="alert"
+            className="rounded-xl border border-[#B42318]/30 bg-[#B42318]/5 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <div>
+              <p className="text-sm font-semibold text-[#B42318]">
+                Unable to load CRM module data
+              </p>
+              <p className="mt-1 text-xs text-[#6B6675]">
+                {crmError || 'The CRM service did not return data. Please retry.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadOverview(activeToken)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#5420B8] text-white text-xs font-semibold shrink-0 cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Retry</span>
+            </button>
           </div>
         )}
 
@@ -791,7 +917,7 @@ export function AdminDashboardPage({
         {data && tab === 'enquiries' && (
           <EnquiriesManager
             token={activeToken}
-            enquiries={data.enquiries}
+            enquiries={data.enquiries || []}
             onRefresh={() => loadOverview(activeToken)}
             onToast={notify}
           />
@@ -801,8 +927,8 @@ export function AdminDashboardPage({
         {crm && tab === 'appointments' && (
           <AppointmentsManager
             token={activeToken}
-            appointments={crm.appointments}
-            counsellors={crm.siteSettings.counsellors}
+            appointments={crm.appointments || []}
+            counsellors={crm.siteSettings?.counsellors || []}
             onRefresh={() => loadOverview(activeToken)}
             onToast={notify}
           />
@@ -812,7 +938,7 @@ export function AdminDashboardPage({
         {crm && tab === 'stories' && (
           <SuccessStoriesManager
             token={activeToken}
-            stories={crm.successStories}
+            stories={crm.successStories || []}
             onRefresh={async () => {
               await loadOverview(activeToken);
               onPublicDataRefresh();
@@ -825,7 +951,7 @@ export function AdminDashboardPage({
         {data && tab === 'faculty_videos' && (
           <FacultyVideosManager
             token={activeToken}
-            faculty={data.faculty}
+            faculty={data.faculty || []}
             onRefresh={async () => {
               await loadOverview(activeToken);
               onPublicDataRefresh();
@@ -840,7 +966,7 @@ export function AdminDashboardPage({
             key={tab}
             mode={tab}
             token={activeToken}
-            prospectuses={crm.prospectuses}
+            prospectuses={crm.prospectuses || []}
             siteSettings={crm.siteSettings}
             googleReviewsStatus={crm.googleReviewsStatus}
             onRefresh={async () => {
@@ -852,12 +978,12 @@ export function AdminDashboardPage({
         )}
 
         {/* PORTAL USERS & ACCOUNTS */}
-        {data && tab === 'users' && (
+        {tab === 'users' && (
           <AdminUsersManager token={activeToken} onNotify={notify} />
         )}
 
         {/* ACADEMICS, BATCHES & TIMETABLES */}
-        {data && (tab === 'academics' || tab === 'timetables') && (
+        {(tab === 'academics' || tab === 'timetables') && (
           <AdminAcademicsManager
             token={activeToken}
             initialView={tab === 'timetables' ? 'timetable' : 'batches'}
@@ -866,32 +992,32 @@ export function AdminDashboardPage({
         )}
 
         {/* ATTENDANCE OVERSIGHT & CORRECTIONS */}
-        {data && tab === 'attendance' && (
+        {tab === 'attendance' && (
           <AdminAttendanceManager token={activeToken} onNotify={notify} />
         )}
 
         {/* STUDY MATERIALS */}
-        {data && tab === 'materials' && (
+        {tab === 'materials' && (
           <AdminMaterialsManager token={activeToken} onNotify={notify} />
         )}
 
         {/* ASSIGNMENTS & SUBMISSIONS */}
-        {data && tab === 'assignments' && (
+        {tab === 'assignments' && (
           <AdminAssignmentsManager token={activeToken} onNotify={notify} />
         )}
 
         {/* EXAMINATIONS, CBT & RESULT APPROVALS */}
-        {data && tab === 'examinations' && (
+        {tab === 'examinations' && (
           <AdminExamsManager token={activeToken} onNotify={notify} />
         )}
 
         {/* OFFICIAL REPORT CARDS & QR VERIFICATION */}
-        {data && tab === 'report_cards' && (
+        {tab === 'report_cards' && (
           <AdminReportCardsManager token={activeToken} onNotify={notify} />
         )}
 
         {/* FEE TRACKING & PAYMENT LEDGER */}
-        {data && tab === 'fees' && (
+        {tab === 'fees' && (
           <AdminFeesManager token={activeToken} onNotify={notify} />
         )}
 
@@ -973,29 +1099,33 @@ export function AdminDashboardPage({
             </form>
 
             <div className="rounded-xl border border-[#E8E3EF] bg-white divide-y divide-[#E8E3EF]">
-              {data.courses.map((c) => (
-                <div key={c.id} className="p-4 flex items-center justify-between gap-4 text-sm">
-                  <div>
-                    <p className="font-semibold text-[#171321]">{c.name}</p>
-                    <p className="text-xs text-[#6B6675]">{c.program} · {c.targetClass} · {c.duration}</p>
+              {(data.courses || []).length === 0 ? (
+                <p className="p-6 text-sm text-[#6B6675]">No courses published yet.</p>
+              ) : (
+                (data.courses || []).map((c) => (
+                  <div key={c.id} className="p-4 flex items-center justify-between gap-4 text-sm">
+                    <div>
+                      <p className="font-semibold text-[#171321]">{c.name}</p>
+                      <p className="text-xs text-[#6B6675]">{c.program} · {c.targetClass} · {c.duration}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await api.toggleCourse(activeToken, c.id, !c.isPublished);
+                          await loadOverview(activeToken);
+                          onPublicDataRefresh();
+                        } catch (err) {
+                          notify((err as Error).message || 'Failed to update course.');
+                        }
+                      }}
+                      className="text-xs font-semibold text-[#5420B8] cursor-pointer"
+                    >
+                      {c.isPublished ? 'Unpublish' : 'Publish'}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        await api.toggleCourse(activeToken, c.id, !c.isPublished);
-                        await loadOverview(activeToken);
-                        onPublicDataRefresh();
-                      } catch (err) {
-                        notify((err as Error).message || 'Failed to update course.');
-                      }
-                    }}
-                    className="text-xs font-semibold text-[#5420B8] cursor-pointer"
-                  >
-                    {c.isPublished ? 'Unpublish' : 'Publish'}
-                  </button>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         )}
@@ -1004,9 +1134,21 @@ export function AdminDashboardPage({
         {data && tab === 'faculty' && (
           <FacultyManager
             token={activeToken}
-            faculty={data.faculty}
+            faculty={data.faculty || []}
             onRefresh={() => loadOverview(activeToken)}
             onPublicRefresh={onPublicDataRefresh}
+            onNotify={notify}
+          />
+        )}
+
+        {/* STUDENT ACHIEVERS SHOWCASE CMS */}
+        {data && tab === 'achievers' && (
+          <StudentAchieversManager
+            token={activeToken}
+            results={data.results || []}
+            onRefresh={() => loadOverview(activeToken)}
+            onPublicRefresh={onPublicDataRefresh}
+            onNavigate={onNavigate}
             onNotify={notify}
           />
         )}
@@ -1015,7 +1157,7 @@ export function AdminDashboardPage({
         {data && tab === 'results' && (
           <ResultsManager
             token={activeToken}
-            results={data.results}
+            results={data.results || []}
             onRefresh={() => loadOverview(activeToken)}
             onPublicRefresh={onPublicDataRefresh}
             onNotify={notify}
@@ -1053,35 +1195,39 @@ export function AdminDashboardPage({
             </form>
 
             <div className="rounded-xl border border-[#E8E3EF] bg-white divide-y divide-[#E8E3EF]">
-              {data.notices.map((n) => (
-                <div key={n.id} className="p-4 flex items-center justify-between gap-4 text-sm">
-                  <div>
-                    <p className="font-semibold text-[#171321]">{n.title}</p>
-                    <p className="text-xs text-[#6B6675]">Audience: {n.audience} · {n.publishedAt.slice(0, 10)}</p>
+              {(data.notices || []).length === 0 ? (
+                <p className="p-6 text-sm text-[#6B6675]">No notices created yet.</p>
+              ) : (
+                (data.notices || []).map((n) => (
+                  <div key={n.id} className="p-4 flex items-center justify-between gap-4 text-sm">
+                    <div>
+                      <p className="font-semibold text-[#171321]">{n.title}</p>
+                      <p className="text-xs text-[#6B6675]">Audience: {n.audience} · {n.publishedAt.slice(0, 10)}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await api.toggleNotice(activeToken, n.id, !n.isPublished);
+                          await loadOverview(activeToken);
+                          onPublicDataRefresh();
+                        } catch (err) {
+                          notify((err as Error).message || 'Failed to update notice.');
+                        }
+                      }}
+                      className="text-xs font-semibold text-[#5420B8] cursor-pointer"
+                    >
+                      {n.isPublished ? 'Unpublish' : 'Publish'}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        await api.toggleNotice(activeToken, n.id, !n.isPublished);
-                        await loadOverview(activeToken);
-                        onPublicDataRefresh();
-                      } catch (err) {
-                        notify((err as Error).message || 'Failed to update notice.');
-                      }
-                    }}
-                    className="text-xs font-semibold text-[#5420B8] cursor-pointer"
-                  >
-                    {n.isPublished ? 'Unpublish' : 'Publish'}
-                  </button>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         )}
 
         {/* AUDIT LOG */}
-        {data && tab === 'audit' && (
+        {tab === 'audit' && (
           <InstituteAnalyticsPanel token={activeToken} mode="audit" />
         )}
       </main>

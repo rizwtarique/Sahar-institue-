@@ -204,8 +204,14 @@ export const resultCreateSchema = z
     examYear: z.number().int().min(2015).max(2035),
     rankOrScore: z.string().trim().min(1, 'Enter the verified rank or score.').max(80),
     percentile: z.string().trim().max(80).optional().default(''),
-    achievement: z.string().trim().max(240).optional().default(''),
+    achievement: z.string().trim().max(400).optional().default(''),
     streamNote: z.string().trim().max(100).optional().default('Classroom Program'),
+    course: z.string().trim().max(140).optional().default(''),
+    academicSession: z.string().trim().max(60).optional().default(''),
+    achievementTitle: z.string().trim().max(160).optional().default(''),
+    achievementBadge: z.string().trim().max(60).optional().default(''),
+    successStory: z.string().trim().max(2400).optional().default(''),
+    preparationJourney: z.string().trim().max(2400).optional().default(''),
     photoUrl: optionalMediaUrl,
     photoDetailUrl: optionalMediaUrl,
     photoThumbUrl: optionalMediaUrl,
@@ -226,8 +232,14 @@ export const resultUpdateSchema = z.object({
   examYear: z.number().int().min(2015).max(2035).optional(),
   rankOrScore: z.string().trim().min(1).max(80).optional(),
   percentile: z.string().trim().max(80).optional(),
-  achievement: z.string().trim().max(240).optional(),
+  achievement: z.string().trim().max(400).optional(),
   streamNote: z.string().trim().max(100).optional(),
+  course: z.string().trim().max(140).optional(),
+  academicSession: z.string().trim().max(60).optional(),
+  achievementTitle: z.string().trim().max(160).optional(),
+  achievementBadge: z.string().trim().max(60).optional(),
+  successStory: z.string().trim().max(2400).optional(),
+  preparationJourney: z.string().trim().max(2400).optional(),
   photoUrl: optionalMediaUrl,
   photoDetailUrl: optionalMediaUrl,
   photoThumbUrl: optionalMediaUrl,
@@ -458,3 +470,45 @@ export function sortResultsList<T extends { examYear: number; displayOrder?: num
     return (b.createdAt || '').localeCompare(a.createdAt || '');
   });
 }
+
+export function isUuid(value: string | null | undefined): boolean {
+  if (!value) return false;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim());
+}
+
+export function filterVerifiedAchievers<
+  T extends {
+    isPublished?: boolean;
+    permissionConfirmed?: boolean;
+    isArchived?: boolean;
+    isSample?: boolean;
+  },
+>(items: T[]): T[] {
+  return items.filter(
+    (item) =>
+      Boolean(item.isPublished) &&
+      Boolean(item.permissionConfirmed) &&
+      !Boolean(item.isArchived) &&
+      !Boolean(item.isSample),
+  );
+}
+
+export function computeMarqueeRepeatCount(itemCount: number, minCardsPerHalf = 6): number {
+  if (itemCount <= 0) return 0;
+  return Math.max(1, Math.ceil(minCardsPerHalf / itemCount));
+}
+
+export function computeMarqueeDurationSeconds(cardsInHalfTrack: number): number {
+  if (cardsInHalfTrack <= 0) return 40;
+  // Calm editorial pace strictly calibrated in the 35–45s target band
+  return Math.min(45, Math.max(35, Math.round(32 + cardsInHalfTrack * 1.4)));
+}
+
+export function parseSelectedStudentId(search: string): string {
+  if (!search) return '';
+  const query = search.startsWith('?') ? search.slice(1) : search;
+  const params = new URLSearchParams(query);
+  const raw = params.get('student');
+  return raw ? raw.trim() : '';
+}
+

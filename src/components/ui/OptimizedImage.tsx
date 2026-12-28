@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GraduationCap } from 'lucide-react';
 
 interface OptimizedImageProps {
@@ -34,6 +34,7 @@ export function OptimizedImage({
 }: OptimizedImageProps) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const imgRef = useRef<HTMLImageElement | null>(null);
 
   const primarySrc =
     variant === 'thumb'
@@ -41,6 +42,15 @@ export function OptimizedImage({
       : variant === 'detail'
         ? detailSrc || src || thumbSrc
         : src || detailSrc || thumbSrc;
+
+  useEffect(() => {
+    setFailed(false);
+    if (imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth > 0) {
+      setLoaded(true);
+    } else {
+      setLoaded(false);
+    }
+  }, [primarySrc]);
 
   if (!primarySrc || failed) {
     return (
@@ -100,6 +110,7 @@ export function OptimizedImage({
       }
     >
       <img
+        ref={imgRef}
         src={primarySrc}
         srcSet={srcSetParts.length > 1 && variant !== 'thumb' ? srcSetParts.join(', ') : undefined}
         sizes={srcSetParts.length > 1 && variant !== 'thumb' ? defaultSizes : undefined}

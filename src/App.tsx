@@ -60,8 +60,16 @@ function filterPublicContent(data: PublicSiteData): PublicSiteData {
   };
 }
 
+function getRouteAnimationKey(pathname: string): string {
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) return 'workspace:admin';
+  if (pathname === '/student' || pathname.startsWith('/student/')) return 'workspace:student';
+  if (pathname === '/faculty' || pathname.startsWith('/faculty/')) return 'workspace:faculty';
+  return pathname;
+}
+
 export default function App() {
   const [path, setPath] = useState<string>(() => normalizePath(window.location.pathname));
+  const [locationSearch, setLocationSearch] = useState<string>(() => window.location.search || '');
   const [siteData, setSiteData] = useState<PublicSiteData>(() =>
     filterPublicContent({
       courses: INITIAL_COURSES,
@@ -70,6 +78,8 @@ export default function App() {
       notices: INITIAL_NOTICES,
     }),
   );
+  const [siteLoading, setSiteLoading] = useState<boolean>(true);
+  const [siteError, setSiteError] = useState<string>('');
 
   // Portal session tokens stay strictly in React memory (never persisted in localStorage)
   const [adminToken, setAdminToken] = useState<string | null>(null);
@@ -91,12 +101,19 @@ export default function App() {
   const [extrasLoading, setExtrasLoading] = useState(true);
 
   const refreshPublicData = useCallback(() => {
+    setSiteError('');
     api
       .getPublicSite()
-      .then((res) => setSiteData(filterPublicContent(res)))
-      .catch(() => {
-        // Keep safe verified baseline content if API is temporarily unavailable
-      });
+      .then((res) => {
+        setSiteData(filterPublicContent(res));
+        setSiteError('');
+      })
+      .catch((err) => {
+        setSiteError(
+          (err as Error)?.message || 'Unable to load latest achiever records right now.',
+        );
+      })
+      .finally(() => setSiteLoading(false));
     api
       .getPublicExtras()
       .then((res) => setExtras(res))
@@ -115,17 +132,32 @@ export default function App() {
   }, [path]);
 
   useEffect(() => {
-    const onPopState = () => setPath(normalizePath(window.location.pathname));
+    const onPopState = () => {
+      setPath(normalizePath(window.location.pathname));
+      setLocationSearch(window.location.search || '');
+    };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   const navigate = useCallback((nextPath: string) => {
-    const normalized = normalizePath(nextPath);
-    if (window.location.pathname !== normalized) {
-      window.history.pushState({}, '', normalized);
+    const hashIdx = nextPath.indexOf('#');
+    const withoutHash = hashIdx >= 0 ? nextPath.slice(0, hashIdx) : nextPath;
+    const hashPart = hashIdx >= 0 ? nextPath.slice(hashIdx) : '';
+    const qIdx = withoutHash.indexOf('?');
+    const searchPart = qIdx >= 0 ? withoutHash.slice(qIdx) : '';
+    const normalized = normalizePath(withoutHash);
+    const fullTarget = `${normalized}${searchPart}${hashPart}`;
+
+    if (
+      window.location.pathname !== normalized ||
+      window.location.search !== searchPart ||
+      window.location.hash !== hashPart
+    ) {
+      window.history.pushState({}, '', fullTarget);
     }
     setPath(normalized);
+    setLocationSearch(searchPart);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
@@ -162,6 +194,8 @@ export default function App() {
           <HomePage
             faculty={siteData.faculty}
             results={siteData.results}
+            resultsLoading={siteLoading}
+            resultsError={siteError}
             notices={siteData.notices}
             prospectus={extras.prospectus}
             googleReviews={extras.googleReviews}
@@ -179,7 +213,14 @@ export default function App() {
       case '/faculty':
         return <FacultyPage faculty={siteData.faculty} onNavigate={navigate} />;
       case '/results':
-        return <ResultsPage results={siteData.results} onNavigate={navigate} />;
+        return (
+          <ResultsPage
+            results={siteData.results}
+            loading={siteLoading}
+            locationSearch={locationSearch}
+            onNavigate={navigate}
+          />
+        );
       case '/success-stories':
         return (
           <SuccessStoriesPage
@@ -316,7 +357,7 @@ export default function App() {
           <ErrorBoundary onReset={() => navigate('/')}>
             <AnimatePresence mode="wait">
               <motion.div
-                key={path}
+                key={getRouteAnimationKey(path)}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}

@@ -453,15 +453,15 @@ export async function verifySupabasePortalCredentials(
       Boolean(profile?.must_change_password) ||
       Boolean(data.user.app_metadata?.must_change_password);
 
-    // Best-effort update last_login_at (ignored if 0006 not applied)
-    try {
-      await serviceClient
+    // Best-effort non-blocking update of last_login_at (ignored if 0006 not applied)
+    void Promise.resolve(
+      serviceClient
         .from('profiles')
         .update({ last_login_at: new Date().toISOString() })
-        .eq('id', data.user.id);
-    } catch {
+        .eq('id', data.user.id),
+    ).catch(() => {
       // Non-fatal
-    }
+    });
 
     return {
       ok: true,

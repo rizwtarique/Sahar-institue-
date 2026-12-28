@@ -13,6 +13,7 @@ import {
   facultyCreateSchema,
   facultyUpdateSchema,
   isHoneypotTriggered,
+  isUuid,
   noticeCreateSchema,
   resultCreateSchema,
   resultUpdateSchema,
@@ -281,6 +282,12 @@ function mapDbResult(row: Record<string, unknown>): PublicResult {
     rankOrScore: String(row.rank_or_score ?? ''),
     percentile: String(row.percentile ?? ''),
     streamNote: String(row.stream_note ?? 'Classroom Program'),
+    course: row.course ? String(row.course) : '',
+    academicSession: row.academic_session ? String(row.academic_session) : '',
+    achievementTitle: row.achievement_title ? String(row.achievement_title) : '',
+    achievementBadge: row.achievement_badge ? String(row.achievement_badge) : '',
+    successStory: row.success_story ? String(row.success_story) : '',
+    preparationJourney: row.preparation_journey ? String(row.preparation_journey) : '',
     photoUrl,
     photoDetailUrl: row.photo_detail_url ? String(row.photo_detail_url) : photoUrl,
     photoThumbUrl: row.photo_thumb_url ? String(row.photo_thumb_url) : photoUrl,
@@ -523,7 +530,7 @@ app.get('/api/media/:folder/:id/:file', (req, res) => {
   res.sendFile(safePath);
 });
 
-// Public site payload (reads Supabase when configured & populated, otherwise local store)
+// Public site payload (reads Supabase independently per table, graceful fallback if a table fails)
 app.get('/api/public/site', async (_req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
   if (supabase) {
@@ -543,37 +550,35 @@ app.get('/api/public/site', async (_req, res) => {
           .eq('audience', 'all')
           .order('published_at', { ascending: false }),
       ]);
-      if (!coursesRes.error && !facultyRes.error && !resultsRes.error && !noticesRes.error) {
-        const dbCourses = (coursesRes.data || []).map(mapDbCourse);
-        const dbFaculty = sortFacultyList(
-          (facultyRes.data || []).map(mapDbFaculty).filter((f) => !f.isSample && !f.isArchived),
-        );
-        const dbResults = sortResultsList(
-          (resultsRes.data || []).map(mapDbResult).filter((r) => !r.isSample && !r.isArchived),
-        );
-        const dbNotices = (noticesRes.data || [])
-          .filter((n: Record<string, unknown>) => !n.batch_id)
-          .map(mapDbNotice);
-        res.json({
-          courses: (
-            dbCourses.length > 0
-              ? dbCourses.filter((c) => !c.isSample)
-              : store.courses.filter((c) => c.isPublished && !c.isSample)
-          ).filter((c) => c.program === 'JEE' || c.program === 'NEET'),
-          faculty:
-            dbFaculty.length > 0
-              ? dbFaculty
-              : sortFacultyList(
-                  store.faculty.filter((f) => f.isPublished && !f.isArchived && !f.isSample),
-                ),
-          results: dbResults,
-          notices:
-            dbNotices.length > 0
-              ? dbNotices
-              : store.notices.filter((n) => n.isPublished && n.audience === 'all'),
-        });
-        return;
-      }
+
+      const dbCourses = !coursesRes.error ? (coursesRes.data || []).map(mapDbCourse) : [];
+      const dbFaculty = !facultyRes.error
+        ? sortFacultyList((facultyRes.data || []).map(mapDbFaculty).filter((f) => !f.isSample && !f.isArchived))
+        : [];
+      const dbResults = !resultsRes.error
+        ? sortResultsList((resultsRes.data || []).map(mapDbResult).filter((r) => !r.isSample && !r.isArchived))
+        : [];
+      const dbNotices = !noticesRes.error
+        ? (noticesRes.data || []).filter((n: Record<string, unknown>) => !n.batch_id).map(mapDbNotice)
+        : [];
+
+      res.json({
+        courses: (
+          dbCourses.length > 0
+            ? dbCourses.filter((c) => !c.isSample)
+            : store.courses.filter((c) => c.isPublished && !c.isSample)
+        ).filter((c) => c.program === 'JEE' || c.program === 'NEET'),
+        faculty:
+          dbFaculty.length > 0
+            ? dbFaculty
+            : sortFacultyList(store.faculty.filter((f) => f.isPublished && !f.isArchived && !f.isSample)),
+        results: dbResults,
+        notices:
+          dbNotices.length > 0
+            ? dbNotices
+            : store.notices.filter((n) => n.isPublished && n.audience === 'all'),
+      });
+      return;
     } catch {
       // Fallback to local store below
     }
@@ -917,15 +922,17 @@ app.get('/api/admin/auth/captcha', rateLimit(RATE_LIMITS.adminCaptcha), (_req, r
 });
 
 // Admin auth status
-app.get('/api/admin/auth/status', (_req, res) => {
+app.get('/api/admin/auth/status', (req, res) => {
   const { adminPasscode, adminEmail } = getSupabaseConfig();
   const passcodeEnabled = Boolean(adminPasscode || store.adminPasswordHash);
   const supabaseAuthEnabled = isSupabaseAuthConfigured();
+  const { session } = getReqSession(req);
   res.json({
     setupRequired: isAdminSetupRequired(),
     envConfigured: passcodeEnabled,
     supabaseAuthEnabled,
     adminEmailHint: supabaseAuthEnabled ? adminEmail : undefined,
+    authenticated: Boolean(session),
   });
 });
 
@@ -1194,6 +1201,10 @@ app.patch('/api/admin/enquiries/:id', requireAdmin, async (req, res) => {
   }
 
   if (supabase) {
+    if (!isUuid(req.params.id)) {
+      res.status(404).json({ error: 'Enquiry not found.' });
+      return;
+    }
     try {
       const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
       if (parsed.data.status) patch.status = parsed.data.status;
@@ -1225,8 +1236,13 @@ app.patch('/api/admin/enquiries/:id', requireAdmin, async (req, res) => {
         res.json({ enquiry: mapDbEnquiry(data) });
         return;
       }
+      if (!isMissingSchemaError(error)) {
+        res.status(404).json({ error: 'Enquiry not found.' });
+        return;
+      }
     } catch {
-      // Fallback to local
+      res.status(500).json({ error: 'Unable to update enquiry.' });
+      return;
     }
   }
 
@@ -1248,6 +1264,10 @@ app.patch('/api/admin/enquiries/:id', requireAdmin, async (req, res) => {
 
 app.delete('/api/admin/enquiries/:id', requireAdmin, async (req, res) => {
   if (supabase) {
+    if (!isUuid(req.params.id)) {
+      res.status(404).json({ error: 'Enquiry not found.' });
+      return;
+    }
     try {
       const { error } = await supabase.from('enquiries').delete().eq('id', req.params.id);
       if (!error) {
@@ -1255,8 +1275,13 @@ app.delete('/api/admin/enquiries/:id', requireAdmin, async (req, res) => {
         res.json({ ok: true });
         return;
       }
+      if (!isMissingSchemaError(error)) {
+        res.status(500).json({ error: 'Failed to delete enquiry.' });
+        return;
+      }
     } catch {
-      // Fallback to local
+      res.status(500).json({ error: 'Failed to delete enquiry.' });
+      return;
     }
   }
 
@@ -1607,6 +1632,10 @@ app.patch('/api/admin/faculty/:id', requireAdmin, async (req, res) => {
 
 app.delete('/api/admin/faculty/:id', requireAdmin, async (req, res) => {
   if (supabase) {
+    if (!isUuid(req.params.id)) {
+      res.status(404).json({ error: 'Faculty profile not found.' });
+      return;
+    }
     try {
       const { data: existing } = await supabase.from('faculty').select('*').eq('id', req.params.id).maybeSingle();
       if (existing) {
@@ -1621,9 +1650,17 @@ app.delete('/api/admin/faculty/:id', requireAdmin, async (req, res) => {
           res.json({ ok: true });
           return;
         }
+        if (!isMissingSchemaError(error)) {
+          res.status(500).json({ error: 'Failed to delete faculty profile.' });
+          return;
+        }
+      } else {
+        res.status(404).json({ error: 'Faculty profile not found.' });
+        return;
       }
     } catch {
-      // Fallback
+      res.status(500).json({ error: 'Failed to delete faculty profile.' });
+      return;
     }
   }
 
@@ -1639,7 +1676,7 @@ app.delete('/api/admin/faculty/:id', requireAdmin, async (req, res) => {
   res.json({ ok: true });
 });
 
-// Admin Results CMS CRUD (strict permission_confirmed enforcement + media cleanup)
+// Admin Results & Student Achievers CMS CRUD (strict permission_confirmed enforcement + media cleanup)
 app.post('/api/admin/results', requireAdmin, async (req, res) => {
   const parsed = resultCreateSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -1651,34 +1688,54 @@ app.post('/api/admin/results', requireAdmin, async (req, res) => {
 
   if (supabase) {
     try {
-      const { data, error } = await supabase
+      const baseInsert = {
+        student_display_name: parsed.data.studentDisplayName,
+        program: parsed.data.program,
+        exam_year: parsed.data.examYear,
+        achievement: parsed.data.achievement || '',
+        rank_or_score: parsed.data.rankOrScore,
+        percentile: parsed.data.percentile || '',
+        stream_note: parsed.data.streamNote || 'Classroom Program',
+        photo_path: parsed.data.photoUrl || null,
+        photo_detail_url: parsed.data.photoDetailUrl || null,
+        photo_thumb_url: parsed.data.photoThumbUrl || null,
+        photo_blur: parsed.data.photoBlurUrl || null,
+        display_order: parsed.data.displayOrder ?? 0,
+        is_archived: Boolean(parsed.data.isArchived),
+        permission_confirmed: parsed.data.permissionConfirmed,
+        is_published: parsed.data.isArchived ? false : parsed.data.isPublished,
+      };
+      const extendedInsert = {
+        ...baseInsert,
+        course: parsed.data.course || '',
+        academic_session: parsed.data.academicSession || '',
+        achievement_title: parsed.data.achievementTitle || '',
+        achievement_badge: parsed.data.achievementBadge || '',
+        success_story: parsed.data.successStory || '',
+        preparation_journey: parsed.data.preparationJourney || '',
+      };
+      let { data, error } = await supabase
         .from('public_results')
-        .insert({
-          student_display_name: parsed.data.studentDisplayName,
-          program: parsed.data.program,
-          exam_year: parsed.data.examYear,
-          achievement: parsed.data.achievement || '',
-          rank_or_score: parsed.data.rankOrScore,
-          percentile: parsed.data.percentile || '',
-          stream_note: parsed.data.streamNote || 'Classroom Program',
-          photo_path: parsed.data.photoUrl || null,
-          photo_detail_url: parsed.data.photoDetailUrl || null,
-          photo_thumb_url: parsed.data.photoThumbUrl || null,
-          photo_blur: parsed.data.photoBlurUrl || null,
-          display_order: parsed.data.displayOrder ?? 0,
-          is_archived: Boolean(parsed.data.isArchived),
-          permission_confirmed: parsed.data.permissionConfirmed,
-          is_published: parsed.data.isArchived ? false : parsed.data.isPublished,
-        })
+        .insert(extendedInsert)
         .select('*')
         .single();
+      if (error?.code === '42703') {
+        const retry = await supabase.from('public_results').insert(baseInsert).select('*').single();
+        data = retry.data;
+        error = retry.error;
+      }
       if (!error && data) {
         void recordAudit('result.created', 'public_result', String(data.id), `Added result: ${parsed.data.studentDisplayName}`);
         res.status(201).json({ result: mapDbResult(data) });
         return;
       }
+      if (!isMissingSchemaError(error)) {
+        res.status(500).json({ error: error?.message || 'Failed to save student result record.' });
+        return;
+      }
     } catch {
-      // Fallback
+      res.status(500).json({ error: 'Unable to save student result record.' });
+      return;
     }
   }
 
@@ -1693,6 +1750,12 @@ app.post('/api/admin/results', requireAdmin, async (req, res) => {
     rankOrScore: parsed.data.rankOrScore,
     percentile: parsed.data.percentile || '',
     streamNote: parsed.data.streamNote || 'Classroom Program',
+    course: parsed.data.course || '',
+    academicSession: parsed.data.academicSession || '',
+    achievementTitle: parsed.data.achievementTitle || '',
+    achievementBadge: parsed.data.achievementBadge || '',
+    successStory: parsed.data.successStory || '',
+    preparationJourney: parsed.data.preparationJourney || '',
     photoUrl: parsed.data.photoUrl || null,
     photoDetailUrl: parsed.data.photoDetailUrl || parsed.data.photoUrl || null,
     photoThumbUrl: parsed.data.photoThumbUrl || parsed.data.photoUrl || null,
@@ -1719,67 +1782,96 @@ app.patch('/api/admin/results/:id', requireAdmin, async (req, res) => {
   }
 
   if (supabase) {
+    if (!isUuid(req.params.id)) {
+      res.status(404).json({ error: 'Result entry not found.' });
+      return;
+    }
     try {
       const { data: current } = await supabase.from('public_results').select('*').eq('id', req.params.id).maybeSingle();
-      if (current) {
-        const nextPermission =
-          parsed.data.permissionConfirmed !== undefined
-            ? parsed.data.permissionConfirmed
-            : Boolean(current.permission_confirmed);
-        const nextArchived =
-          parsed.data.isArchived !== undefined
-            ? parsed.data.isArchived
-            : Boolean(current.is_archived);
-        const nextPublished = nextArchived
-          ? false
-          : parsed.data.isPublished !== undefined
-            ? parsed.data.isPublished
-            : Boolean(current.is_published);
-        if (nextPublished && !nextPermission) {
-          res.status(400).json({ error: 'Confirm student/guardian permission before publishing.' });
-          return;
-        }
-        const patch: Record<string, unknown> = {
-          permission_confirmed: nextPermission,
-          is_published: nextPublished,
-          is_archived: nextArchived,
-          updated_at: new Date().toISOString(),
-        };
-        if (parsed.data.studentDisplayName !== undefined) patch.student_display_name = parsed.data.studentDisplayName;
-        if (parsed.data.program !== undefined) patch.program = parsed.data.program;
-        if (parsed.data.examYear !== undefined) patch.exam_year = parsed.data.examYear;
-        if (parsed.data.rankOrScore !== undefined) patch.rank_or_score = parsed.data.rankOrScore;
-        if (parsed.data.percentile !== undefined) patch.percentile = parsed.data.percentile;
-        if (parsed.data.achievement !== undefined) patch.achievement = parsed.data.achievement;
-        if (parsed.data.streamNote !== undefined) patch.stream_note = parsed.data.streamNote;
-        if (parsed.data.displayOrder !== undefined) patch.display_order = parsed.data.displayOrder;
-        if (parsed.data.photoUrl !== undefined) {
-          patch.photo_path = parsed.data.photoUrl || null;
-          patch.photo_detail_url = parsed.data.photoDetailUrl ?? null;
-          patch.photo_thumb_url = parsed.data.photoThumbUrl ?? null;
-          patch.photo_blur = parsed.data.photoBlurUrl ?? null;
-        }
-        const { data, error } = await supabase
+      if (!current) {
+        res.status(404).json({ error: 'Result entry not found.' });
+        return;
+      }
+      const nextPermission =
+        parsed.data.permissionConfirmed !== undefined
+          ? parsed.data.permissionConfirmed
+          : Boolean(current.permission_confirmed);
+      const nextArchived =
+        parsed.data.isArchived !== undefined
+          ? parsed.data.isArchived
+          : Boolean(current.is_archived);
+      const nextPublished = nextArchived
+        ? false
+        : parsed.data.isPublished !== undefined
+          ? parsed.data.isPublished
+          : Boolean(current.is_published);
+      if (nextPublished && !nextPermission) {
+        res.status(400).json({ error: 'Confirm student/guardian permission before publishing.' });
+        return;
+      }
+      const basePatch: Record<string, unknown> = {
+        permission_confirmed: nextPermission,
+        is_published: nextPublished,
+        is_archived: nextArchived,
+        updated_at: new Date().toISOString(),
+      };
+      if (parsed.data.studentDisplayName !== undefined) basePatch.student_display_name = parsed.data.studentDisplayName;
+      if (parsed.data.program !== undefined) basePatch.program = parsed.data.program;
+      if (parsed.data.examYear !== undefined) basePatch.exam_year = parsed.data.examYear;
+      if (parsed.data.rankOrScore !== undefined) basePatch.rank_or_score = parsed.data.rankOrScore;
+      if (parsed.data.percentile !== undefined) basePatch.percentile = parsed.data.percentile;
+      if (parsed.data.achievement !== undefined) basePatch.achievement = parsed.data.achievement;
+      if (parsed.data.streamNote !== undefined) basePatch.stream_note = parsed.data.streamNote;
+      if (parsed.data.displayOrder !== undefined) basePatch.display_order = parsed.data.displayOrder;
+      if (parsed.data.photoUrl !== undefined) {
+        basePatch.photo_path = parsed.data.photoUrl || null;
+        basePatch.photo_detail_url = parsed.data.photoDetailUrl ?? null;
+        basePatch.photo_thumb_url = parsed.data.photoThumbUrl ?? null;
+        basePatch.photo_blur = parsed.data.photoBlurUrl ?? null;
+      }
+      const extendedPatch: Record<string, unknown> = { ...basePatch };
+      if (parsed.data.course !== undefined) extendedPatch.course = parsed.data.course;
+      if (parsed.data.academicSession !== undefined) extendedPatch.academic_session = parsed.data.academicSession;
+      if (parsed.data.achievementTitle !== undefined) extendedPatch.achievement_title = parsed.data.achievementTitle;
+      if (parsed.data.achievementBadge !== undefined) extendedPatch.achievement_badge = parsed.data.achievementBadge;
+      if (parsed.data.successStory !== undefined) extendedPatch.success_story = parsed.data.successStory;
+      if (parsed.data.preparationJourney !== undefined) extendedPatch.preparation_journey = parsed.data.preparationJourney;
+
+      let { data, error } = await supabase
+        .from('public_results')
+        .update(extendedPatch)
+        .eq('id', req.params.id)
+        .select('*')
+        .single();
+      if (error?.code === '42703') {
+        const retry = await supabase
           .from('public_results')
-          .update(patch)
+          .update(basePatch)
           .eq('id', req.params.id)
           .select('*')
           .single();
-        if (!error && data) {
-          if (parsed.data.photoUrl !== undefined && current.photo_path && current.photo_path !== parsed.data.photoUrl) {
-            await deleteStoredImageAssets([
-              String(current.photo_path),
-              current.photo_detail_url ? String(current.photo_detail_url) : null,
-              current.photo_thumb_url ? String(current.photo_thumb_url) : null,
-            ]);
-          }
-          void recordAudit('result.updated', 'public_result', String(req.params.id), `Updated result: ${String(data.student_display_name)}`);
-          res.json({ result: mapDbResult(data) });
-          return;
+        data = retry.data;
+        error = retry.error;
+      }
+      if (!error && data) {
+        if (parsed.data.photoUrl !== undefined && current.photo_path && current.photo_path !== parsed.data.photoUrl) {
+          await deleteStoredImageAssets([
+            String(current.photo_path),
+            current.photo_detail_url ? String(current.photo_detail_url) : null,
+            current.photo_thumb_url ? String(current.photo_thumb_url) : null,
+          ]);
         }
+        void recordAudit('result.updated', 'public_result', String(req.params.id), `Updated result: ${String(data.student_display_name)}`);
+        res.json({ result: mapDbResult(data) });
+        return;
+      }
+      if (!isMissingSchemaError(error)) {
+        res.status(500).json({ error: error?.message || 'Failed to update result entry.' });
+        return;
       }
     } catch {
-      // Fallback
+      res.status(500).json({ error: 'Unable to update result entry.' });
+      return;
     }
   }
 
@@ -1818,6 +1910,12 @@ app.patch('/api/admin/results/:id', requireAdmin, async (req, res) => {
   if (parsed.data.percentile !== undefined) target.percentile = parsed.data.percentile;
   if (parsed.data.achievement !== undefined) target.achievement = parsed.data.achievement;
   if (parsed.data.streamNote !== undefined) target.streamNote = parsed.data.streamNote;
+  if (parsed.data.course !== undefined) target.course = parsed.data.course;
+  if (parsed.data.academicSession !== undefined) target.academicSession = parsed.data.academicSession;
+  if (parsed.data.achievementTitle !== undefined) target.achievementTitle = parsed.data.achievementTitle;
+  if (parsed.data.achievementBadge !== undefined) target.achievementBadge = parsed.data.achievementBadge;
+  if (parsed.data.successStory !== undefined) target.successStory = parsed.data.successStory;
+  if (parsed.data.preparationJourney !== undefined) target.preparationJourney = parsed.data.preparationJourney;
   if (parsed.data.displayOrder !== undefined) target.displayOrder = parsed.data.displayOrder;
   target.permissionConfirmed = nextPermission;
   target.isArchived = nextArchived;
@@ -1838,23 +1936,34 @@ app.patch('/api/admin/results/:id', requireAdmin, async (req, res) => {
 
 app.delete('/api/admin/results/:id', requireAdmin, async (req, res) => {
   if (supabase) {
+    if (!isUuid(req.params.id)) {
+      res.status(404).json({ error: 'Result entry not found.' });
+      return;
+    }
     try {
       const { data: current } = await supabase.from('public_results').select('*').eq('id', req.params.id).maybeSingle();
-      if (current) {
-        const { error } = await supabase.from('public_results').delete().eq('id', req.params.id);
-        if (!error) {
-          await deleteStoredImageAssets([
-            current.photo_path ? String(current.photo_path) : null,
-            current.photo_detail_url ? String(current.photo_detail_url) : null,
-            current.photo_thumb_url ? String(current.photo_thumb_url) : null,
-          ]);
-          void recordAudit('result.deleted', 'public_result', String(req.params.id), `Deleted result: ${String(current.student_display_name)}`);
-          res.json({ ok: true });
-          return;
-        }
+      if (!current) {
+        res.status(404).json({ error: 'Result entry not found.' });
+        return;
+      }
+      const { error } = await supabase.from('public_results').delete().eq('id', req.params.id);
+      if (!error) {
+        await deleteStoredImageAssets([
+          current.photo_path ? String(current.photo_path) : null,
+          current.photo_detail_url ? String(current.photo_detail_url) : null,
+          current.photo_thumb_url ? String(current.photo_thumb_url) : null,
+        ]);
+        void recordAudit('result.deleted', 'public_result', String(req.params.id), `Deleted result: ${String(current.student_display_name)}`);
+        res.json({ ok: true });
+        return;
+      }
+      if (!isMissingSchemaError(error)) {
+        res.status(500).json({ error: 'Failed to delete result entry.' });
+        return;
       }
     } catch {
-      // Fallback
+      res.status(500).json({ error: 'Unable to delete result entry.' });
+      return;
     }
   }
 
@@ -1895,8 +2004,13 @@ app.post('/api/admin/notices', requireAdmin, async (req, res) => {
         res.status(201).json({ notice: mapDbNotice(data) });
         return;
       }
+      if (!isMissingSchemaError(error)) {
+        res.status(500).json({ error: 'Failed to publish notice.' });
+        return;
+      }
     } catch {
-      // Fallback
+      res.status(500).json({ error: 'Failed to publish notice.' });
+      return;
     }
   }
 
@@ -1915,6 +2029,10 @@ app.post('/api/admin/notices', requireAdmin, async (req, res) => {
 
 app.patch('/api/admin/notices/:id', requireAdmin, async (req, res) => {
   if (supabase && typeof req.body?.isPublished === 'boolean') {
+    if (!isUuid(req.params.id)) {
+      res.status(404).json({ error: 'Notice not found.' });
+      return;
+    }
     try {
       const { data, error } = await supabase
         .from('notices')
@@ -1926,8 +2044,13 @@ app.patch('/api/admin/notices/:id', requireAdmin, async (req, res) => {
         res.json({ notice: mapDbNotice(data) });
         return;
       }
+      if (!isMissingSchemaError(error)) {
+        res.status(404).json({ error: 'Notice not found.' });
+        return;
+      }
     } catch {
-      // Fallback
+      res.status(500).json({ error: 'Failed to update notice.' });
+      return;
     }
   }
 

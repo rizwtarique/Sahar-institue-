@@ -16,7 +16,7 @@ import { CounsellingBookingForm } from '../components/forms/CounsellingBookingFo
 import { ProspectusBanner } from '../components/public/ProspectusBanner';
 import { RevealSection, SafeImage, SectionHeading } from '../components/ui/Primitives';
 import { INSTITUTE_CONFIG } from '../lib/config';
-import { HERO_MEDIA, INSTITUTE_FAQS } from '../lib/seedData';
+import { HERO_MEDIA, INSTITUTE_FAQS, getAdmissionsPreviewFaqs } from '../lib/seedData';
 import { buildWhatsAppUrl } from '../lib/validation';
 import type { ProspectusRecord } from '../lib/advancedTypes';
 
@@ -125,8 +125,11 @@ export function AdmissionsPage({ prospectus }: { prospectus?: ProspectusRecord |
             <div className="lg:col-span-5">
               <h3 className="font-display text-xl font-bold text-[#171321] mb-4">Admission FAQs</h3>
               <div className="divide-y divide-[#E8E3EF] border-t border-b border-[#E8E3EF]">
-                {INSTITUTE_FAQS.slice(0, 4).map((faq) => (
-                  <div key={faq.question} className="py-4">
+                {getAdmissionsPreviewFaqs(INSTITUTE_FAQS).map((faq) => (
+                  <div key={faq.id} className="py-4">
+                    <p className="text-[11px] font-medium text-[#5420B8] mb-1">
+                      {faq.categoryLabel} · {faq.audienceNote}
+                    </p>
                     <p className="font-display text-sm font-semibold text-[#171321]">{faq.question}</p>
                     <p className="mt-1.5 text-xs text-[#6B6675] leading-relaxed">{faq.answer}</p>
                   </div>

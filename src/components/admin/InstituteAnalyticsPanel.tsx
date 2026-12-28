@@ -105,8 +105,16 @@ export function InstituteAnalyticsPanel({
   return (
     <div className="space-y-6">
       {error && (
-        <div role="alert" className="rounded-xl border border-[#B42318]/30 bg-[#B42318]/5 px-4 py-3 text-sm text-[#B42318]">
-          {error}
+        <div role="alert" className="rounded-xl border border-[#B42318]/30 bg-[#B42318]/5 px-4 py-3 text-sm text-[#B42318] flex items-center justify-between gap-3">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#5420B8] text-white text-xs font-semibold shrink-0 cursor-pointer"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Retry</span>
+          </button>
         </div>
       )}
 
