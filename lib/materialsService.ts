@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { AdminSessionPayload } from './serverAuth.js';
+import { resolveActorProfileId, type AdminSessionPayload } from './serverAuth.js';
 import {
   studyMaterialCreateSchema,
   studyMaterialUpdateSchema,
@@ -525,6 +525,7 @@ export async function handleAdminMaterialsRoute(params: {
       return;
     }
 
+    const actorId = await resolveActorProfileId(supabase, session);
     const { data, error } = await supabase
       .from('study_materials')
       .insert({
@@ -535,7 +536,7 @@ export async function handleAdminMaterialsRoute(params: {
         batch_id: input.batchId,
         subject_id: input.subjectId,
         faculty_id: input.facultyId || null,
-        created_by: session.provider === 'supabase' ? session.sub : null,
+        created_by: actorId,
         is_published: input.isPublished,
       })
       .select('id')
@@ -551,7 +552,7 @@ export async function handleAdminMaterialsRoute(params: {
     }
 
     await writeMaterialAudit(supabase, {
-      actorId: session.provider === 'supabase' ? session.sub : null,
+      actorId,
       actorRole: 'admin',
       action: 'study_material.created',
       entityId: String(data.id),
@@ -598,8 +599,9 @@ export async function handleAdminMaterialsRoute(params: {
       return;
     }
 
+    const actorId = await resolveActorProfileId(supabase, session);
     await writeMaterialAudit(supabase, {
-      actorId: session.provider === 'supabase' ? session.sub : null,
+      actorId,
       actorRole: 'admin',
       action: 'study_material.updated',
       entityId: itemId,
@@ -628,8 +630,9 @@ export async function handleAdminMaterialsRoute(params: {
       return;
     }
 
+    const actorId = await resolveActorProfileId(supabase, session);
     await writeMaterialAudit(supabase, {
-      actorId: session.provider === 'supabase' ? session.sub : null,
+      actorId,
       actorRole: 'admin',
       action: 'study_material.deleted',
       entityId: itemId,

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { AdminSessionPayload } from './serverAuth.js';
+import { resolveActorProfileId, type AdminSessionPayload } from './serverAuth.js';
 import {
   adminCorrectAttendanceSchema,
   computeDetailedAttendanceStats,
@@ -756,12 +756,13 @@ export async function handleAdminAttendanceRoute(params: {
       return;
     }
 
+    const actorId = await resolveActorProfileId(supabase, session);
     const { error: corrErr } = await supabase.from('attendance_corrections').insert({
       attendance_id: attendanceId,
       old_status: oldStatus,
       new_status: newStatus,
       reason,
-      changed_by: session.provider === 'supabase' ? session.sub : null,
+      changed_by: actorId,
     });
 
     if (corrErr) {
@@ -776,7 +777,7 @@ export async function handleAdminAttendanceRoute(params: {
     }
 
     await writeAttendanceAudit(supabase, {
-      actorId: session.provider === 'supabase' ? session.sub : null,
+      actorId,
       actorRole: 'admin',
       action: 'attendance.corrected',
       entityType: 'attendance',

@@ -8,6 +8,7 @@ import {
   isCsrfSafeForCookieMutation,
   isHttpsRequest,
   isSupabaseAuthConfigured,
+  resolveActorProfileId,
   revokeSession,
   signPortalToken,
   verifyCurrentPasswordAndReset,
@@ -1973,8 +1974,9 @@ export async function handleAdminUsersRoute(params: {
       });
     }
 
+    const actorId = await resolveActorProfileId(supabase, session);
     await writePortalAuditLog(supabase, {
-      actorId: session.provider === 'supabase' ? session.sub : null,
+      actorId,
       actorRole: 'admin',
       action: 'user.provisioned',
       entityType: input.role,
@@ -2057,8 +2059,9 @@ export async function handleAdminUsersRoute(params: {
       await supabase.from('faculty').update(facPatch).eq('profile_id', itemId);
     }
 
+    const actorId = await resolveActorProfileId(supabase, session);
     await writePortalAuditLog(supabase, {
-      actorId: session.provider === 'supabase' ? session.sub : null,
+      actorId,
       actorRole: 'admin',
       action: 'user.updated',
       entityType: String(updatedProfile.role),

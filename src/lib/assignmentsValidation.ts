@@ -13,10 +13,10 @@ export const SUBMISSION_STATUS_LABELS: Record<SubmissionStatus | 'pending', stri
 };
 
 export function getSubmissionStatusTextClass(status: SubmissionStatus | 'pending'): string {
-  if (status === 'evaluated') return 'text-[#15803D] font-semibold';
-  if (status === 'submitted') return 'text-[#5420B8] font-semibold';
-  if (status === 'late' || status === 'returned') return 'text-[#B45309] font-semibold';
-  return 'text-[#6B6675] font-medium';
+  if (status === 'evaluated') return 'text-[var(--success)] font-semibold';
+  if (status === 'submitted') return 'text-[var(--accent-text)] font-semibold';
+  if (status === 'late' || status === 'returned') return 'text-[var(--warning)] font-semibold';
+  return 'text-[var(--text-muted)] font-medium';
 }
 
 export function isValidDueDateString(value: string): boolean {

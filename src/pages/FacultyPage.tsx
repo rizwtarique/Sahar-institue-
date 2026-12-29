@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Play, X } from 'lucide-react';
 import { FilterTabs, RevealSection, SectionHeading } from '../components/ui/Primitives';
+import { DawnBackground } from '../components/ui/DawnUI';
 import { OptimizedImage } from '../components/ui/OptimizedImage';
 import { LazyVideoEmbed } from '../components/ui/LazyVideoEmbed';
 import { ACADEMIC_DEPARTMENTS } from '../lib/seedData';
@@ -41,8 +42,8 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
   );
 
   return (
-    <div className="bg-white">
-      <section className="bg-[#F7F3FF] hero-grid-surface border-b border-[#E8E3EF] py-14 lg:py-20">
+    <div className="bg-[var(--bg)] text-[var(--text)]">
+      <DawnBackground className="bg-[var(--surface-raised)] dawn-grid-surface border-b border-[var(--border)] py-14 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <SectionHeading
             as="h1"
@@ -69,7 +70,7 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
             }
           />
         </div>
-      </section>
+      </DawnBackground>
 
       <section className="py-14 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -80,9 +81,9 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
                   <button
                     type="button"
                     onClick={() => setSelected(member)}
-                    className="w-full h-full text-left group rounded-xl border border-[#E8E3EF] bg-white overflow-hidden hover:border-[#C4B5FD] transition-colors flex flex-col cursor-pointer"
+                    className="w-full h-full text-left group rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden hover:border-[var(--sun-500)] transition-colors flex flex-col cursor-pointer"
                   >
-                    <div className="relative aspect-square bg-[#F7F3FF] overflow-hidden border-b border-[#E8E3EF]">
+                    <div className="relative aspect-square bg-[var(--surface-raised)] overflow-hidden border-b border-[var(--border)]">
                       <OptimizedImage
                         src={member.photoUrl}
                         thumbSrc={member.photoThumbUrl}
@@ -97,28 +98,28 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
                         fallbackSubtitle={member.subject}
                       />
                       {member.videoPublished && member.videoUrl && (
-                        <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-semibold text-white">
+                        <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-[var(--sun-500)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-950)] shadow-xs">
                           <Play className="h-3 w-3 fill-current" />
                           Intro Video
                         </span>
                       )}
                     </div>
                     <div className="p-5 flex-1 flex flex-col">
-                      <p className="text-xs font-semibold text-[#5420B8]">{member.subject}</p>
-                      <h2 className="mt-1 font-display text-base font-bold text-[#171321]">
+                      <p className="text-xs font-semibold text-[var(--accent-text)]">{member.subject}</p>
+                      <h2 className="mt-1 font-display text-base font-bold text-[var(--text)]">
                         {member.displayName}
                       </h2>
                       {member.designation && (
-                        <p className="mt-1 text-xs font-medium text-[#171321]/80">{member.designation}</p>
+                        <p className="mt-1 text-xs font-medium text-[var(--text)]/80">{member.designation}</p>
                       )}
                       {member.qualification && (
-                        <p className="mt-1 text-xs text-[#6B6675]">{member.qualification}</p>
+                        <p className="mt-1 text-xs text-[var(--text-muted)]">{member.qualification}</p>
                       )}
                       {member.experienceText && (
-                        <p className="mt-0.5 text-xs text-[#6B6675]">{member.experienceText}</p>
+                        <p className="mt-0.5 text-xs text-[var(--text-muted)]">{member.experienceText}</p>
                       )}
-                      <span className="mt-auto pt-4 text-xs font-semibold text-[#5420B8]">
-                        View profile
+                      <span className="mt-auto pt-4 text-xs font-semibold text-[var(--accent-text)]">
+                        View profile →
                       </span>
                     </div>
                   </button>
@@ -129,13 +130,13 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {filteredDepts.map((dept, idx) => (
                 <RevealSection key={dept.subject} delay={idx * 0.04}>
-                  <article className="h-full rounded-2xl border border-[#E8E3EF] bg-[#FAF8FE] p-7">
-                    <p className="text-xs font-semibold text-[#5420B8]">{dept.tracks}</p>
-                    <h2 className="mt-2 font-display text-2xl font-bold text-[#171321]">
+                  <article className="h-full rounded-2xl border border-[var(--border)] bg-[var(--surface-raised)] p-7">
+                    <p className="text-xs font-semibold text-[var(--accent-text)]">{dept.tracks}</p>
+                    <h2 className="mt-2 font-display text-2xl font-bold text-[var(--text)]">
                       {dept.subject} Department
                     </h2>
-                    <p className="mt-3 text-sm text-[#6B6675] leading-relaxed">{dept.focus}</p>
-                    <p className="mt-5 pt-4 border-t border-[#E8E3EF] text-xs text-[#6B6675]">
+                    <p className="mt-3 text-sm text-[var(--text-muted)] leading-relaxed">{dept.focus}</p>
+                    <p className="mt-5 pt-4 border-t border-[var(--border)] text-xs text-[var(--text-muted)]">
                       Individual faculty profiles are added once verified. Visit our Batla House
                       campus to meet department mentors directly.
                     </p>
@@ -146,18 +147,21 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
           )}
 
           {videoFaculty.length > 0 && (
-            <section aria-labelledby="faculty-videos-heading" className="mt-16 pt-12 border-t border-[#E8E3EF]">
+            <section aria-labelledby="faculty-videos-heading" className="mt-16 pt-12 border-t border-[var(--border)]">
               <div className="mb-8">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#5420B8]">
-                  Classroom Teaching Style
-                </p>
+                <div className="inline-flex items-center gap-2.5 mb-1.5">
+                  <span className="h-[2px] w-6 bg-[var(--sun-500)] inline-block shrink-0" aria-hidden="true" />
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                    Classroom Teaching Style
+                  </p>
+                </div>
                 <h2
                   id="faculty-videos-heading"
-                  className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-[#171321]"
+                  className="font-display text-2xl sm:text-3xl font-bold text-[var(--text)]"
                 >
                   Faculty Introduction Videos
                 </h2>
-                <p className="mt-2 max-w-2xl text-sm text-[#6B6675]">
+                <p className="mt-2 max-w-2xl text-sm text-[var(--text-muted)]">
                   Watch short subject introductions from our mentors before visiting the Batla House campus.
                 </p>
               </div>
@@ -165,7 +169,7 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
                 {videoFaculty.map((member) => (
                   <article
                     key={`video-${member.id}`}
-                    className="rounded-xl border border-[#E8E3EF] bg-white p-4 shadow-xs flex flex-col"
+                    className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs flex flex-col"
                   >
                     <LazyVideoEmbed
                       videoUrl={member.videoUrl}
@@ -173,12 +177,12 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
                       title={`${member.displayName} — ${member.subject}`}
                     />
                     <div className="mt-3.5 flex-1">
-                      <p className="text-xs font-semibold text-[#5420B8]">{member.subject}</p>
-                      <h3 className="mt-0.5 font-display text-base font-bold text-[#171321]">
+                      <p className="text-xs font-semibold text-[var(--accent-text)]">{member.subject}</p>
+                      <h3 className="mt-0.5 font-display text-base font-bold text-[var(--text)]">
                         {member.displayName}
                       </h3>
                       {member.videoDescription && (
-                        <p className="mt-1.5 text-xs text-[#6B6675] leading-relaxed">
+                        <p className="mt-1.5 text-xs text-[var(--text-muted)] leading-relaxed">
                           {member.videoDescription}
                         </p>
                       )}
@@ -189,14 +193,14 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
             </section>
           )}
 
-          <div className="mt-12 rounded-xl border border-[#E8E3EF] bg-[#FAF8FE] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <p className="text-sm text-[#6B6675]">
+          <div className="mt-12 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <p className="text-sm text-[var(--text-muted)]">
               Want to speak with our academic team before choosing a batch?
             </p>
             <button
               type="button"
               onClick={() => onNavigate('/admissions')}
-              className="px-5 py-2.5 rounded-lg bg-[#5420B8] text-white text-sm font-semibold hover:bg-[#6D28D9] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-5 py-2.5 rounded-lg bg-[var(--sun-500)] text-[var(--ink-950)] text-sm font-semibold hover:bg-[var(--sun-300)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Book Counselling
             </button>
@@ -209,15 +213,15 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
           role="dialog"
           aria-modal="true"
           aria-label={selected.displayName}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-xs p-4 overflow-y-auto"
           onClick={() => setSelected(null)}
         >
           <div
-            className="relative w-full max-w-lg rounded-2xl bg-white border border-[#E8E3EF] overflow-hidden shadow-xl my-auto"
+            className="relative w-full max-w-lg rounded-2xl bg-[var(--surface)] text-[var(--text)] border border-[var(--border)] overflow-hidden shadow-2xl my-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {selected.photoUrl && (
-              <div className="aspect-[16/10] bg-[#F7F3FF] border-b border-[#E8E3EF]">
+              <div className="aspect-[16/10] bg-[var(--surface-raised)] border-b border-[var(--border)]">
                 <OptimizedImage
                   src={selected.photoUrl}
                   detailSrc={selected.photoDetailUrl}
@@ -235,47 +239,47 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
               type="button"
               aria-label="Close profile modal"
               onClick={() => setSelected(null)}
-              className="absolute right-4 top-4 h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[#E8E3EF] bg-white/95 text-[#171321] hover:bg-[#F7F3FF] cursor-pointer"
+              className="absolute right-4 top-4 h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)]/95 text-[var(--text)] hover:bg-[var(--surface-raised)] cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
             <div className="p-6 sm:p-8">
-              <p className="text-xs font-semibold text-[#5420B8]">
+              <p className="text-xs font-semibold text-[var(--accent-text)]">
                 {selected.subject}
                 {selected.designation ? ` · ${selected.designation}` : ''}
               </p>
-              <h3 className="mt-1 font-display text-2xl font-bold text-[#171321] pr-8">
+              <h3 className="mt-1 font-display text-2xl font-bold text-[var(--text)] pr-8">
                 {selected.displayName}
               </h3>
               {(selected.qualification || selected.experienceText) && (
-                <p className="mt-2 text-sm text-[#6B6675]">
+                <p className="mt-2 text-sm text-[var(--text-muted)]">
                   {[selected.qualification, selected.experienceText].filter(Boolean).join(' · ')}
                 </p>
               )}
-              <p className="mt-4 text-sm text-[#171321] leading-relaxed">{selected.bio}</p>
+              <p className="mt-4 text-sm text-[var(--text)] leading-relaxed">{selected.bio}</p>
               {selected.achievements && (
-                <div className="mt-5 pt-4 border-t border-[#E8E3EF]">
-                  <p className="text-xs font-semibold text-[#171321] mb-1.5">Highlights &amp; Achievements</p>
-                  <p className="text-sm text-[#6B6675] leading-relaxed">{selected.achievements}</p>
+                <div className="mt-5 pt-4 border-t border-[var(--border)]">
+                  <p className="text-xs font-semibold text-[var(--text)] mb-1.5">Highlights &amp; Achievements</p>
+                  <p className="text-sm text-[var(--text-muted)] leading-relaxed">{selected.achievements}</p>
                 </div>
               )}
               {selected.videoPublished && selected.videoUrl && (
-                <div className="mt-5 pt-4 border-t border-[#E8E3EF]">
-                  <p className="text-xs font-semibold text-[#171321] mb-2">Faculty Introduction</p>
+                <div className="mt-5 pt-4 border-t border-[var(--border)]">
+                  <p className="text-xs font-semibold text-[var(--text)] mb-2">Faculty Introduction</p>
                   <LazyVideoEmbed
                     videoUrl={selected.videoUrl}
                     thumbnailUrl={selected.videoThumbnailUrl || selected.photoUrl}
                     title={`${selected.displayName} — Introduction`}
                   />
                   {selected.videoDescription && (
-                    <p className="mt-2 text-xs text-[#6B6675]">{selected.videoDescription}</p>
+                    <p className="mt-2 text-xs text-[var(--text-muted)]">{selected.videoDescription}</p>
                   )}
                 </div>
               )}
               {selected.focusAreas.length > 0 && (
-                <div className="mt-5 pt-4 border-t border-[#E8E3EF]">
-                  <p className="text-xs font-semibold text-[#171321] mb-1.5">Focus Areas</p>
-                  <p className="text-sm text-[#6B6675]">{selected.focusAreas.join(' · ')}</p>
+                <div className="mt-5 pt-4 border-t border-[var(--border)]">
+                  <p className="text-xs font-semibold text-[var(--text)] mb-1.5">Focus Areas</p>
+                  <p className="text-sm text-[var(--text-muted)]">{selected.focusAreas.join(' · ')}</p>
                 </div>
               )}
             </div>

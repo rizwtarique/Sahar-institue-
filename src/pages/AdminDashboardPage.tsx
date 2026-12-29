@@ -5,9 +5,13 @@ import {
   BarChart3,
   Bell,
   BookOpen,
-  CalendarClock,
   Calendar,
+  CalendarClock,
+  CheckCircle2,
   ClipboardCheck,
+  Clock,
+  Eye,
+  EyeOff,
   FileCheck2,
   FileText,
   FolderOpen,
@@ -15,7 +19,6 @@ import {
   IndianRupee,
   Layers,
   LayoutDashboard,
-  LogOut,
   Phone,
   RefreshCw,
   Settings,
@@ -30,7 +33,6 @@ import { api } from '../lib/api';
 import { portalApi, type LoginSuccessResponse } from '../lib/portalApi';
 import { buildTelHref, computeEnquiryStats } from '../lib/validation';
 import { isEnquiryDone } from '../lib/advancedUtils';
-import { BrandMark } from '../components/ui/Primitives';
 import { FacultyManager } from '../components/admin/FacultyManager';
 import { ResultsManager } from '../components/admin/ResultsManager';
 import { StudentAchieversManager } from '../components/admin/StudentAchieversManager';
@@ -50,6 +52,18 @@ import { AdminExamsManager } from '../components/admin/AdminExamsManager';
 import { AdminReportCardsManager } from '../components/admin/AdminReportCardsManager';
 import { AdminFeesManager } from '../components/admin/AdminFeesManager';
 import { InstituteAnalyticsPanel } from '../components/admin/InstituteAnalyticsPanel';
+import { DawnLoginSplit } from '../components/portal/DawnLoginSplit';
+import { PortalShell, type PortalNavItem } from '../components/portal/PortalShell';
+import {
+  Badge,
+  Button,
+  Card,
+  DawnBackground,
+  ErrorState,
+  Skeleton,
+  StatTile,
+  ToastBanner,
+} from '../components/ui/DawnUI';
 import type { AdminOverviewData, ProgramType } from '../lib/types';
 import type { AdminCrmPayload } from '../lib/advancedTypes';
 import type { AdminLoginRoleOption } from '../lib/portalTypes';
@@ -106,6 +120,8 @@ export function AdminDashboardPage({
   const [facultyEmail, setFacultyEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
@@ -124,6 +140,7 @@ export function AdminDashboardPage({
   const [overviewError, setOverviewError] = useState('');
   const [crmError, setCrmError] = useState('');
   const [feedback, setFeedback] = useState('');
+  const [feedbackTone, setFeedbackTone] = useState<'info' | 'success' | 'danger'>('success');
   const toastTimerRef = useRef<number | null>(null);
 
   const [newNotice, setNewNotice] = useState({
@@ -415,48 +432,59 @@ export function AdminDashboardPage({
     return { pending, done };
   }, [data]);
 
+  const pendingAppointmentsCount = useMemo(() => {
+    const list = crm?.appointments || [];
+    return list.filter((a) => a.status === 'scheduled' || a.status === 'confirmed').length;
+  }, [crm]);
+
   if (checkingSession) {
     return (
-      <div className="min-h-[calc(100vh-4rem)] bg-[#F7F3FF] hero-grid-surface flex items-center justify-center px-4 py-14">
-        <div className="w-full max-w-md rounded-2xl border border-[#E8E3EF] bg-white p-8 space-y-3" aria-label="Checking session">
-          <div className="h-6 w-36 rounded bg-[#EDE5FF] animate-pulse" />
-          <div className="h-4 w-56 rounded bg-[#EDE5FF]/70 animate-pulse" />
-          <div className="h-10 rounded-lg bg-[#EDE5FF]/50 animate-pulse mt-4" />
-        </div>
-      </div>
+      <DawnBackground className="min-h-[calc(100vh-4rem)] bg-[var(--bg)] flex items-center justify-center px-4 py-14">
+        <Card className="w-full max-w-md p-8 space-y-3" aria-label="Checking session">
+          <Skeleton className="h-6 w-36" />
+          <Skeleton className="h-4 w-56" />
+          <Skeleton className="h-10 mt-4" />
+        </Card>
+      </DawnBackground>
     );
   }
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-[calc(100vh-4rem)] bg-[#F7F3FF] hero-grid-surface flex items-center justify-center px-4 py-14">
-        <div className="w-full max-w-md rounded-2xl border border-[#E8E3EF] bg-white p-7 sm:p-8 shadow-xs">
-          <div className="flex items-center justify-between gap-2 mb-5">
-            <div className="flex items-center gap-2.5">
-              <BrandMark className="h-7 w-7" />
-              <span className="font-display text-base font-extrabold text-[#171321]">
-                {loginRole === 'faculty' && !setupRequired ? 'Faculty & Admin Login' : 'Admin Portal'}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('/student/login')}
-              className="text-xs font-medium text-[#5420B8] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Student Login
-            </button>
-          </div>
-
-          <h1 className="font-display text-2xl font-bold text-[#171321]">
+      <DawnLoginSplit
+        portalBadge={loginRole === 'faculty' && !setupRequired ? 'Faculty & Admin Login' : 'Admin Command Portal'}
+        headline={
+          setupRequired
+            ? 'Claim your institute command password.'
+            : 'Admissions, batches, exams, and public CMS.'
+        }
+        subheadline={
+          setupRequired
+            ? 'First-run administrator setup locks automatically once claimed.'
+            : 'Sign in with authorized credentials to manage student accounts, counselling calls, CBT exams, fees ledger, and homepage updates.'
+        }
+        highlights={[
+          'Role-scoped authentication & live audit trail',
+          'Full Batla House CRM, batches & fee ledger',
+          'Instant homepage CMS publishing & achievers showcase',
+        ]}
+        backLabel="Institute Home"
+        onBack={() => onNavigate('/')}
+        footerNote="Protected administrator & faculty gateway."
+        switchLabel="Student Portal Login"
+        onSwitch={() => onNavigate('/student/login')}
+      >
+        <div>
+          <h1 className="font-display text-2xl font-extrabold text-[var(--text)] tracking-tight">
             {setupRequired
               ? 'Claim Admin Password'
               : loginRole === 'faculty'
                 ? 'Faculty Portal Sign In'
                 : 'Admin Sign In'}
           </h1>
-          <p className="mt-1.5 text-sm text-[#6B6675] leading-relaxed">
+          <p className="mt-1.5 text-sm text-[var(--text-muted)] leading-relaxed">
             {setupRequired
-              ? 'First-run setup: choose a strong password (8+ characters) to secure the admissions and content dashboard. This setup locks automatically once claimed.'
+              ? 'First-run setup: choose a strong password (8+ characters) to secure the admissions and content dashboard.'
               : loginRole === 'faculty'
                 ? 'Sign in with your administrator-issued Faculty email and password to open the Faculty Portal.'
                 : 'Sign in with your authorized administrator credentials to manage enquiries, accounts, courses, faculty, results, and notices.'}
@@ -464,8 +492,8 @@ export function AdminDashboardPage({
 
           {!setupRequired && (
             <div className="mt-5">
-              <p className="text-xs font-medium text-[#6B6675] mb-1.5">Sign in as</p>
-              <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#F7F3FF] p-1 border border-[#E8E3EF]">
+              <p className="text-xs font-semibold text-[var(--text-muted)] mb-1.5">Sign in as</p>
+              <div className="grid grid-cols-2 gap-1 rounded-lg bg-[var(--surface-raised)] p-1 border border-[var(--border)]">
                 <button
                   type="button"
                   onClick={() => {
@@ -474,8 +502,8 @@ export function AdminDashboardPage({
                   }}
                   className={`py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                     loginRole === 'admin'
-                      ? 'bg-[#5420B8] text-white'
-                      : 'text-[#6B6675] hover:text-[#171321]'
+                      ? 'bg-[var(--sun-500)] text-[var(--ink-950)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                 >
                   Administrator
@@ -488,8 +516,8 @@ export function AdminDashboardPage({
                   }}
                   className={`py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                     loginRole === 'faculty'
-                      ? 'bg-[#5420B8] text-white'
-                      : 'text-[#6B6675] hover:text-[#171321]'
+                      ? 'bg-[var(--sun-500)] text-[var(--ink-950)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                 >
                   Faculty
@@ -499,7 +527,7 @@ export function AdminDashboardPage({
           )}
 
           {!setupRequired && loginRole === 'admin' && supabaseAuthEnabled && passcodeEnabled && (
-            <div className="mt-3 grid grid-cols-2 gap-1 rounded-lg bg-[#FAF8FE] p-1 border border-[#E8E3EF]">
+            <div className="mt-3 grid grid-cols-2 gap-1 rounded-lg bg-[var(--surface-raised)] p-1 border border-[var(--border)]">
               <button
                 type="button"
                 onClick={() => {
@@ -508,8 +536,8 @@ export function AdminDashboardPage({
                 }}
                 className={`py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                   authMode === 'passcode'
-                    ? 'bg-white text-[#5420B8] shadow-xs'
-                    : 'text-[#6B6675] hover:text-[#171321]'
+                    ? 'bg-[var(--surface)] text-[var(--text)] shadow-xs border border-[var(--border)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 Admin Passcode
@@ -522,8 +550,8 @@ export function AdminDashboardPage({
                 }}
                 className={`py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                   authMode === 'email'
-                    ? 'bg-white text-[#5420B8] shadow-xs'
-                    : 'text-[#6B6675] hover:text-[#171321]'
+                    ? 'bg-[var(--surface)] text-[var(--text)] shadow-xs border border-[var(--border)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 Supabase Email
@@ -532,15 +560,15 @@ export function AdminDashboardPage({
           )}
 
           {authError && (
-            <div role="alert" className="mt-4 rounded-lg border border-[#B42318]/30 bg-[#B42318]/5 px-3.5 py-2.5 text-sm text-[#B42318]">
-              {authError}
+            <div className="mt-4">
+              <ErrorState message={authError} />
             </div>
           )}
 
           <form onSubmit={handleAuthSubmit} className="mt-5 space-y-4">
             {!setupRequired && (loginRole === 'faculty' || authMode === 'email') && (
               <div>
-                <label htmlFor="admin-email" className="block text-sm font-medium text-[#171321] mb-1.5">
+                <label htmlFor="admin-email" className="block text-sm font-medium text-[var(--text)] mb-1.5">
                   {loginRole === 'faculty' ? 'Faculty Email' : 'Administrator Email'}
                 </label>
                 <input
@@ -554,44 +582,64 @@ export function AdminDashboardPage({
                       : setEmail(e.target.value)
                   }
                   placeholder={loginRole === 'faculty' ? 'faculty@saharinstitute.in' : 'admin@saharinstitute.in'}
-                  className="w-full rounded-lg border border-[#E8E3EF] px-3.5 py-2.5 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--sun-500)] focus:outline-none focus:ring-2 focus:ring-[var(--sun-500)]/25"
                 />
               </div>
             )}
 
             <div>
-              <label htmlFor="admin-pw" className="block text-sm font-medium text-[#171321] mb-1.5">
+              <label htmlFor="admin-pw" className="block text-sm font-medium text-[var(--text)] mb-1.5">
                 {setupRequired
                   ? 'New Admin Password'
                   : loginRole === 'faculty' || authMode === 'email'
                     ? 'Password'
                     : 'Admin Passcode'}
               </label>
-              <input
-                id="admin-pw"
-                type="password"
-                autoComplete={setupRequired ? 'new-password' : 'current-password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={setupRequired ? 'At least 8 characters' : 'Enter password'}
-                className="w-full rounded-lg border border-[#E8E3EF] px-3.5 py-2.5 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
-              />
+              <div className="relative">
+                <input
+                  id="admin-pw"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete={setupRequired ? 'new-password' : 'current-password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={setupRequired ? 'At least 8 characters' : 'Enter password'}
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] pl-3.5 pr-10 py-2.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--sun-500)] focus:outline-none focus:ring-2 focus:ring-[var(--sun-500)]/25"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((p) => !p)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                </button>
+              </div>
             </div>
 
             {setupRequired && (
               <div>
-                <label htmlFor="admin-pw-confirm" className="block text-sm font-medium text-[#171321] mb-1.5">
+                <label htmlFor="admin-pw-confirm" className="block text-sm font-medium text-[var(--text)] mb-1.5">
                   Confirm Password
                 </label>
-                <input
-                  id="admin-pw-confirm"
-                  type="password"
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Re-enter password"
-                  className="w-full rounded-lg border border-[#E8E3EF] px-3.5 py-2.5 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
-                />
+                <div className="relative">
+                  <input
+                    id="admin-pw-confirm"
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter password"
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] pl-3.5 pr-10 py-2.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--sun-500)] focus:outline-none focus:ring-2 focus:ring-[var(--sun-500)]/25"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((p) => !p)}
+                    aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+                  >
+                    {showConfirmPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                  </button>
+                </div>
               </div>
             )}
 
@@ -604,52 +652,54 @@ export function AdminDashboardPage({
               disabled={authBusy}
             />
 
-            <button
+            <Button
               type="submit"
+              variant="primary"
               disabled={authBusy || setupRequired === null || captchaLoading}
-              className="w-full py-2.5 px-4 rounded-lg bg-[#5420B8] text-white text-sm font-semibold hover:bg-[#6D28D9] disabled:opacity-60 transition-colors cursor-pointer"
+              className="w-full"
             >
               {authBusy ? 'Verifying...' : setupRequired ? 'Save Password & Enter' : 'Sign In'}
-            </button>
+            </Button>
           </form>
         </div>
-      </div>
+      </DawnLoginSplit>
     );
   }
 
-  const NAV_ITEMS: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashboard }> = [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'users', label: 'Users & Accounts', icon: UserCog },
-    { id: 'academics', label: 'Academics & Batches', icon: Layers },
-    { id: 'timetables', label: 'Timetable', icon: CalendarClock },
-    { id: 'attendance', label: 'Attendance', icon: ClipboardCheck },
-    { id: 'materials', label: 'Study Materials', icon: FolderOpen },
-    { id: 'assignments', label: 'Assignments', icon: FileCheck2 },
-    { id: 'examinations', label: 'Examinations & CBT', icon: ClipboardCheck },
-    { id: 'report_cards', label: 'Official Report Cards', icon: Award },
-    { id: 'fees', label: 'Fee Ledger', icon: IndianRupee },
-    { id: 'enquiries', label: 'Manage Enquiries', icon: Inbox },
-    { id: 'appointments', label: 'Appointments', icon: Calendar },
-    { id: 'stories', label: 'Success Stories', icon: Award },
-    { id: 'faculty', label: 'Faculty', icon: Users },
-    { id: 'faculty_videos', label: 'Faculty Videos', icon: Video },
-    { id: 'achievers', label: 'Student Achievers', icon: Sparkles },
-    { id: 'results', label: 'Results', icon: ShieldCheck },
-    { id: 'notices', label: 'Notices', icon: Bell },
-    { id: 'courses', label: 'Courses', icon: BookOpen },
-    { id: 'prospectus', label: 'Prospectus', icon: FileText },
-    { id: 'reviews', label: 'Google Reviews', icon: Star },
-    { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-    { id: 'settings', label: 'Settings', icon: Settings },
-    { id: 'audit', label: 'Audit Logs', icon: Activity },
+  const NAV_ITEMS: Array<PortalNavItem<AdminTab>> = [
+    { id: 'overview', label: 'Overview', icon: LayoutDashboard, group: 'Command' },
+    { id: 'enquiries', label: 'Manage Enquiries', icon: Inbox, group: 'Admissions & CRM', badge: callQueueCounts.pending || undefined },
+    { id: 'appointments', label: 'Appointments', icon: Calendar, group: 'Admissions & CRM', badge: pendingAppointmentsCount || undefined },
+    { id: 'stories', label: 'Success Stories', icon: Award, group: 'Admissions & CRM' },
+    { id: 'users', label: 'Users & Accounts', icon: UserCog, group: 'Academics & Operations' },
+    { id: 'academics', label: 'Academics & Batches', icon: Layers, group: 'Academics & Operations' },
+    { id: 'timetables', label: 'Timetable', icon: CalendarClock, group: 'Academics & Operations' },
+    { id: 'attendance', label: 'Attendance', icon: ClipboardCheck, group: 'Academics & Operations' },
+    { id: 'materials', label: 'Study Materials', icon: FolderOpen, group: 'Academics & Operations' },
+    { id: 'assignments', label: 'Assignments', icon: FileCheck2, group: 'Academics & Operations' },
+    { id: 'examinations', label: 'Examinations & CBT', icon: ClipboardCheck, group: 'Exams & Finance' },
+    { id: 'report_cards', label: 'Official Report Cards', icon: Award, group: 'Exams & Finance' },
+    { id: 'fees', label: 'Fee Ledger', icon: IndianRupee, group: 'Exams & Finance' },
+    { id: 'faculty', label: 'Faculty', icon: Users, group: 'Public Website CMS' },
+    { id: 'faculty_videos', label: 'Faculty Videos', icon: Video, group: 'Public Website CMS' },
+    { id: 'achievers', label: 'Student Achievers', icon: Sparkles, group: 'Public Website CMS' },
+    { id: 'results', label: 'Results', icon: ShieldCheck, group: 'Public Website CMS' },
+    { id: 'notices', label: 'Notices', icon: Bell, group: 'Public Website CMS' },
+    { id: 'courses', label: 'Courses', icon: BookOpen, group: 'Public Website CMS' },
+    { id: 'prospectus', label: 'Prospectus', icon: FileText, group: 'Public Website CMS' },
+    { id: 'reviews', label: 'Google Reviews', icon: Star, group: 'Public Website CMS' },
+    { id: 'analytics', label: 'Analytics', icon: BarChart3, group: 'Insights & System' },
+    { id: 'settings', label: 'Settings', icon: Settings, group: 'Insights & System' },
+    { id: 'audit', label: 'Audit Logs', icon: Activity, group: 'Insights & System' },
   ];
 
   const activeNavLabel = NAV_ITEMS.find((item) => item.id === tab)?.label || tab;
 
-  const notify = (msg: string, _type?: 'success' | 'error') => {
+  const notify = (msg: string, type?: 'success' | 'error') => {
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
+    setFeedbackTone(type === 'error' ? 'danger' : 'success');
     setFeedback(msg);
     toastTimerRef.current = window.setTimeout(() => {
       setFeedback('');
@@ -675,78 +725,50 @@ export function AdminDashboardPage({
     tab === 'settings';
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-[#FAF8FE] flex flex-col lg:flex-row">
-      <aside className="lg:w-60 shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-[#E8E3EF] p-4 flex flex-col">
-        <div className="mb-4 px-2">
-          <p className="text-xs font-medium text-[#5420B8]">Admin Workspace</p>
-          <p className="font-display text-sm font-bold text-[#171321] mt-0.5">
-            SAHAR INSTITUTE
-          </p>
-          {adminEmail && (
-            <p className="text-[11px] text-[#6B6675] truncate mt-0.5">{adminEmail}</p>
-          )}
-        </div>
-
-        <nav aria-label="Admin navigation" className="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0">
-          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
-            const active = tab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setTab(id)}
-                className={`inline-flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#F7F3FF] text-[#5420B8]'
-                    : 'text-[#6B6675] hover:text-[#171321] hover:bg-[#FAF8FE]'
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        <button
+    <PortalShell
+      portalLabel="Admin Workspace"
+      userName="SAHAR INSTITUTE"
+      userSubtext={adminEmail || 'Administrator'}
+      navItems={NAV_ITEMS}
+      activeId={tab}
+      onSelect={setTab}
+      onSignOut={() => void handleLogout()}
+      breadcrumbs={[
+        { label: 'Admin', onClick: () => setTab('overview') },
+        { label: activeNavLabel },
+      ]}
+      pageTitle={tab === 'overview' ? 'Admissions & Content Overview' : activeNavLabel}
+      pageSubtitle={
+        data && tab === 'overview'
+          ? data.storageMode === 'supabase'
+            ? 'Connected to Supabase PostgreSQL'
+            : 'Local storage active — connect your server database to sync across deployments.'
+          : undefined
+      }
+      headerActions={
+        <Button
           type="button"
-          onClick={handleLogout}
-          className="mt-4 lg:mt-auto inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-[#6B6675] hover:text-[#B42318] hover:bg-[#B42318]/5 transition-colors cursor-pointer"
+          variant="outline"
+          size="sm"
+          onClick={() => void loadOverview(activeToken)}
+          disabled={loading}
         >
-          <LogOut className="h-4 w-4" aria-hidden="true" />
-          <span>Sign Out</span>
-        </button>
-      </aside>
-
-      <main className="flex-1 p-5 sm:p-8 max-w-7xl">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-[#E8E3EF] mb-6">
-          <div>
-            <p className="text-xs text-[#6B6675]">
-              Admin / <span className="text-[#171321] font-medium">{activeNavLabel}</span>
-            </p>
-            <h1 className="font-display text-2xl font-bold text-[#171321] mt-1">
-              {tab === 'overview' ? 'Admissions & Content Overview' : activeNavLabel}
-            </h1>
-            {data && tab === 'overview' && (
-              <p className="mt-1 text-xs text-[#6B6675]">
-                {data.storageMode === 'supabase'
-                  ? 'Connected to Supabase PostgreSQL'
-                  : 'Local storage active — connect your server database to sync across deployments.'}
-              </p>
-            )}
-          </div>
-
-          <div className="flex items-center gap-3">
-            {feedback && (
-              <span className="text-xs font-medium text-[#5420B8]" role="status">
-                {feedback}
-              </span>
-            )}
-          </div>
-        </div>
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+          <span className="hidden sm:inline">Refresh</span>
+        </Button>
+      }
+    >
+      <div className="space-y-6">
+        {feedback && (
+          <ToastBanner
+            message={feedback}
+            tone={feedbackTone}
+            onDismiss={() => setFeedback('')}
+          />
+        )}
 
         {crm?.migrationNote && (
-          <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+          <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-4 py-3 text-xs text-[var(--text)]">
             <strong>Database notice:</strong> {crm.migrationNote}
           </div>
         )}
@@ -754,139 +776,139 @@ export function AdminDashboardPage({
         {overviewDependentTabs && loading && !data && (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" aria-label="Loading dashboard overview">
             {[1, 2, 3, 4].map((n) => (
-              <div key={n} className="h-24 rounded-xl bg-[#EDE5FF]/50 animate-pulse" />
+              <Skeleton key={n} className="h-24" />
             ))}
           </div>
         )}
 
         {overviewDependentTabs && !loading && !data && (
-          <div
-            role="alert"
-            className="rounded-xl border border-[#B42318]/30 bg-[#B42318]/5 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-          >
-            <div>
-              <p className="text-sm font-semibold text-[#B42318]">
-                Unable to load dashboard overview data
-              </p>
-              <p className="mt-1 text-xs text-[#6B6675]">
-                {overviewError || 'The overview request did not complete. Please retry.'}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void loadOverview(activeToken)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#5420B8] text-white text-xs font-semibold shrink-0 cursor-pointer"
-            >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Retry</span>
-            </button>
-          </div>
+          <ErrorState
+            message={overviewError || 'Unable to load dashboard overview data. Please retry.'}
+            onRetry={() => void loadOverview(activeToken)}
+          />
         )}
 
         {crmDependentTabs && loading && !crm && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4" aria-label="Loading CRM workspace">
             {[1, 2, 3].map((n) => (
-              <div key={n} className="h-28 rounded-xl bg-[#EDE5FF]/50 animate-pulse" />
+              <Skeleton key={n} className="h-28" />
             ))}
           </div>
         )}
 
         {crmDependentTabs && !loading && !crm && (
-          <div
-            role="alert"
-            className="rounded-xl border border-[#B42318]/30 bg-[#B42318]/5 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-          >
-            <div>
-              <p className="text-sm font-semibold text-[#B42318]">
-                Unable to load CRM module data
-              </p>
-              <p className="mt-1 text-xs text-[#6B6675]">
-                {crmError || 'The CRM service did not return data. Please retry.'}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void loadOverview(activeToken)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#5420B8] text-white text-xs font-semibold shrink-0 cursor-pointer"
-            >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Retry</span>
-            </button>
-          </div>
+          <ErrorState
+            message={crmError || 'Unable to load CRM module data. Please retry.'}
+            onRetry={() => void loadOverview(activeToken)}
+          />
         )}
 
         {/* OVERVIEW */}
         {data && tab === 'overview' && (
           <div className="space-y-6">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              {[
-                ['Total Enquiries', stats.total],
-                ['Pending Calls', callQueueCounts.pending],
-                ['Marked Done', callQueueCounts.done],
-                ['JEE / NEET', `${stats.byProgram.JEE} / ${stats.byProgram.NEET}`],
-              ].map(([label, val]) => (
-                <div key={String(label)} className="rounded-xl border border-[#E8E3EF] bg-white p-5">
-                  <p className="text-xs text-[#6B6675]">{label}</p>
-                  <p className="mt-1 font-display text-2xl sm:text-3xl font-bold text-[#171321] tabular-nums">
-                    {val}
-                  </p>
+            {/* Compact Real-Data "Needs attention today" Strip */}
+            {(callQueueCounts.pending > 0 || pendingAppointmentsCount > 0) && (
+              <Card raised className="p-4 border-[var(--sun-500)]/50">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm">
+                    <span className="inline-flex items-center gap-1.5 font-display font-bold text-[var(--text)]">
+                      <span className="h-2 w-2 rounded-full bg-[var(--sun-500)]" aria-hidden="true" />
+                      Needs attention today:
+                    </span>
+                    {callQueueCounts.pending > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setTab('enquiries')}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--surface)] border border-[var(--border)] px-3 py-1.5 text-xs font-semibold text-[var(--text)] hover:border-[var(--sun-500)] cursor-pointer"
+                      >
+                        <Clock className="h-3.5 w-3.5 text-[var(--warning)]" aria-hidden="true" />
+                        <span>{callQueueCounts.pending} pending call{callQueueCounts.pending === 1 ? '' : 's'}</span>
+                      </button>
+                    )}
+                    {pendingAppointmentsCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setTab('appointments')}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--surface)] border border-[var(--border)] px-3 py-1.5 text-xs font-semibold text-[var(--text)] hover:border-[var(--sun-500)] cursor-pointer"
+                      >
+                        <Calendar className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
+                        <span>{pendingAppointmentsCount} booked counselling slot{pendingAppointmentsCount === 1 ? '' : 's'}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
-              ))}
+              </Card>
+            )}
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <StatTile label="Total Enquiries" value={stats.total} tone="sun" />
+              <StatTile
+                label="Pending Calls"
+                value={callQueueCounts.pending}
+                tone={callQueueCounts.pending > 0 ? 'warning' : 'default'}
+              />
+              <StatTile label="Marked Done" value={callQueueCounts.done} tone="success" />
+              <StatTile label="JEE / NEET" value={`${stats.byProgram.JEE} / ${stats.byProgram.NEET}`} />
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <div className="lg:col-span-7 rounded-xl border border-[#E8E3EF] bg-white p-6">
+              <Card className="lg:col-span-7 p-6">
                 <div className="flex items-center justify-between mb-4">
-                  <h2 className="font-display text-base font-bold text-[#171321]">Recent Enquiries</h2>
+                  <h2 className="font-display text-base font-bold text-[var(--text)]">Recent Enquiries</h2>
                   <button
                     type="button"
                     onClick={() => setTab('enquiries')}
-                    className="text-xs font-semibold text-[#5420B8] cursor-pointer"
+                    className="text-xs font-semibold text-[var(--accent-text)] hover:underline cursor-pointer"
                   >
                     Manage all
                   </button>
                 </div>
-                <div className="divide-y divide-[#E8E3EF]">
+                <div className="divide-y divide-[var(--border)]">
                   {data.enquiries.length === 0 ? (
-                    <p className="py-6 text-sm text-[#6B6675]">No enquiries received yet.</p>
+                    <p className="py-6 text-sm text-[var(--text-muted)]">No enquiries received yet.</p>
                   ) : (
                     data.enquiries.slice(0, 5).map((e) => {
-                    const done = isEnquiryDone(e.status);
-                    const telHref = buildTelHref(e.phone);
-                    return (
-                      <div key={e.id} className="py-3 flex items-center justify-between gap-4 text-sm">
-                        <div className="min-w-0">
-                          <p className="font-medium text-[#171321] truncate">{e.studentName}</p>
-                          <p className="text-xs text-[#6B6675]">
-                            {e.program} · {e.currentClass} · <span className="font-mono tabular-nums">{e.phone}</span>
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          {telHref && (
-                            <a
-                              href={telHref}
-                              className="inline-flex items-center gap-1 rounded-md border border-[#E8E3EF] px-2.5 py-1 text-xs font-semibold text-[#5420B8] hover:bg-[#F7F3FF]"
+                      const done = isEnquiryDone(e.status);
+                      const telHref = buildTelHref(e.phone);
+                      return (
+                        <div key={e.id} className="py-3 flex items-center justify-between gap-4 text-sm">
+                          <div className="min-w-0">
+                            <p className="font-medium text-[var(--text)] truncate">{e.studentName}</p>
+                            <p className="text-xs text-[var(--text-muted)]">
+                              {e.program} · {e.currentClass} · <span className="font-mono tabular-nums">{e.phone}</span>
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            {telHref && (
+                              <a
+                                href={telHref}
+                                className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-raised)] px-2.5 py-1 text-xs font-semibold text-[var(--text)] hover:border-[var(--sun-500)]"
+                              >
+                                <Phone className="h-3 w-3" aria-hidden="true" /> Call
+                              </a>
+                            )}
+                            <Badge
+                              tone={done ? 'success' : 'warning'}
+                              icon={
+                                done ? (
+                                  <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                                ) : (
+                                  <Clock className="h-3 w-3" aria-hidden="true" />
+                                )
+                              }
                             >
-                              <Phone className="h-3 w-3" /> Call
-                            </a>
-                          )}
-                          <span
-                            className={`text-xs font-semibold ${
-                              done ? 'text-emerald-700' : 'text-amber-700'
-                            }`}
-                          >
-                            {done ? 'Done' : 'Pending'}
-                          </span>
+                              {done ? 'Done' : 'Pending'}
+                            </Badge>
+                          </div>
                         </div>
-                      </div>
-                    );
+                      );
                     })
                   )}
                 </div>
-              </div>
+              </Card>
 
-              <div className="lg:col-span-5 rounded-xl border border-[#E8E3EF] bg-white p-6">
-                <h2 className="font-display text-base font-bold text-[#171321] mb-4">
+              <Card className="lg:col-span-5 p-6">
+                <h2 className="font-display text-base font-bold text-[var(--text)] mb-4">
                   Enquiries by Track
                 </h2>
                 <div className="space-y-4">
@@ -895,20 +917,20 @@ export function AdminDashboardPage({
                     const pct = stats.total === 0 ? 0 : Math.round((count / stats.total) * 100);
                     return (
                       <div key={prog}>
-                        <div className="flex justify-between text-xs mb-1">
-                          <span className="font-medium text-[#171321]">{prog}</span>
-                          <span className="font-mono text-[#6B6675] tabular-nums">
+                        <div className="flex justify-between text-xs mb-1.5">
+                          <span className="font-medium text-[var(--text)]">{prog}</span>
+                          <span className="font-mono text-[var(--text-muted)] tabular-nums">
                             {count} ({pct}%)
                           </span>
                         </div>
-                        <div className="h-2 rounded-full bg-[#F7F3FF] overflow-hidden">
-                          <div className="h-full rounded-full bg-[#5420B8]" style={{ width: `${pct}%` }} />
+                        <div className="h-2.5 rounded-full bg-[var(--surface-raised)] overflow-hidden border border-[var(--border)]">
+                          <div className="h-full rounded-full bg-[var(--sun-500)]" style={{ width: `${pct}%` }} />
                         </div>
                       </div>
                     );
                   })}
                 </div>
-              </div>
+              </Card>
             </div>
           </div>
         )}
@@ -1027,7 +1049,7 @@ export function AdminDashboardPage({
             <div
               role="tablist"
               aria-label="Analytics view mode"
-              className="inline-flex items-center gap-1 p-1 bg-white border border-[#E8E3EF] rounded-lg"
+              className="inline-flex items-center gap-1 p-1 bg-[var(--surface-raised)] border border-[var(--border)] rounded-lg"
             >
               <button
                 type="button"
@@ -1036,8 +1058,8 @@ export function AdminDashboardPage({
                 onClick={() => setAnalyticsScope('operations')}
                 className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                   analyticsScope === 'operations'
-                    ? 'bg-[#F7F3FF] text-[#5420B8]'
-                    : 'text-[#6B6675] hover:text-[#171321]'
+                    ? 'bg-[var(--sun-500)] text-[var(--ink-950)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 Institute Operations
@@ -1049,8 +1071,8 @@ export function AdminDashboardPage({
                 onClick={() => setAnalyticsScope('admissions')}
                 className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                   analyticsScope === 'admissions'
-                    ? 'bg-[#F7F3FF] text-[#5420B8]'
-                    : 'text-[#6B6675] hover:text-[#171321]'
+                    ? 'bg-[var(--sun-500)] text-[var(--ink-950)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 Admissions Intelligence
@@ -1081,52 +1103,91 @@ export function AdminDashboardPage({
                   await loadOverview(activeToken);
                   onPublicDataRefresh();
                 } catch (err) {
-                  notify((err as Error).message);
+                  notify((err as Error).message, 'error');
                 }
               }}
-              className="rounded-xl border border-[#E8E3EF] bg-white p-6 grid grid-cols-1 md:grid-cols-2 gap-3"
+              className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 grid grid-cols-1 md:grid-cols-2 gap-3"
             >
-              <input required placeholder="Course name" value={newCourse.name} onChange={(e) => setNewCourse({ ...newCourse, name: e.target.value })} className="rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm" />
-              <select value={newCourse.program} onChange={(e) => setNewCourse({ ...newCourse, program: e.target.value as ProgramType })} className="rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-sm">
+              <input
+                required
+                placeholder="Course name"
+                value={newCourse.name}
+                onChange={(e) => setNewCourse({ ...newCourse, name: e.target.value })}
+                className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] focus:border-[var(--sun-500)] focus:outline-none"
+              />
+              <select
+                value={newCourse.program}
+                onChange={(e) => setNewCourse({ ...newCourse, program: e.target.value as ProgramType })}
+                className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] focus:border-[var(--sun-500)] focus:outline-none"
+              >
                 <option value="JEE">JEE</option>
                 <option value="NEET">NEET</option>
               </select>
-              <input required placeholder="Target class" value={newCourse.targetClass} onChange={(e) => setNewCourse({ ...newCourse, targetClass: e.target.value })} className="rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm" />
-              <input required placeholder="Duration" value={newCourse.duration} onChange={(e) => setNewCourse({ ...newCourse, duration: e.target.value })} className="rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm" />
-              <input required placeholder="Subjects (comma separated)" value={newCourse.subjectsText} onChange={(e) => setNewCourse({ ...newCourse, subjectsText: e.target.value })} className="md:col-span-2 rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm" />
-              <textarea required placeholder="Course description (min 10 chars)" value={newCourse.description} onChange={(e) => setNewCourse({ ...newCourse, description: e.target.value })} className="md:col-span-2 rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm" rows={2} />
-              <button type="submit" className="md:col-span-2 sm:w-fit px-5 py-2 rounded-lg bg-[#5420B8] text-white text-sm font-semibold cursor-pointer">Add Course</button>
+              <input
+                required
+                placeholder="Target class"
+                value={newCourse.targetClass}
+                onChange={(e) => setNewCourse({ ...newCourse, targetClass: e.target.value })}
+                className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] focus:border-[var(--sun-500)] focus:outline-none"
+              />
+              <input
+                required
+                placeholder="Duration"
+                value={newCourse.duration}
+                onChange={(e) => setNewCourse({ ...newCourse, duration: e.target.value })}
+                className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] focus:border-[var(--sun-500)] focus:outline-none"
+              />
+              <input
+                required
+                placeholder="Subjects (comma separated)"
+                value={newCourse.subjectsText}
+                onChange={(e) => setNewCourse({ ...newCourse, subjectsText: e.target.value })}
+                className="md:col-span-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] focus:border-[var(--sun-500)] focus:outline-none"
+              />
+              <textarea
+                required
+                placeholder="Course description (min 10 chars)"
+                value={newCourse.description}
+                onChange={(e) => setNewCourse({ ...newCourse, description: e.target.value })}
+                className="md:col-span-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] focus:border-[var(--sun-500)] focus:outline-none"
+                rows={2}
+              />
+              <div className="md:col-span-2">
+                <Button type="submit" variant="primary" size="sm">
+                  Add Course
+                </Button>
+              </div>
             </form>
 
-            <div className="rounded-xl border border-[#E8E3EF] bg-white divide-y divide-[#E8E3EF]">
+            <Card className="divide-y divide-[var(--border)] overflow-hidden">
               {(data.courses || []).length === 0 ? (
-                <p className="p-6 text-sm text-[#6B6675]">No courses published yet.</p>
+                <p className="p-6 text-sm text-[var(--text-muted)]">No courses published yet.</p>
               ) : (
                 (data.courses || []).map((c) => (
                   <div key={c.id} className="p-4 flex items-center justify-between gap-4 text-sm">
                     <div>
-                      <p className="font-semibold text-[#171321]">{c.name}</p>
-                      <p className="text-xs text-[#6B6675]">{c.program} · {c.targetClass} · {c.duration}</p>
+                      <p className="font-semibold text-[var(--text)]">{c.name}</p>
+                      <p className="text-xs text-[var(--text-muted)]">{c.program} · {c.targetClass} · {c.duration}</p>
                     </div>
-                    <button
-                      type="button"
+                    <Button
+                      variant="outline"
+                      size="sm"
                       onClick={async () => {
                         try {
                           await api.toggleCourse(activeToken, c.id, !c.isPublished);
                           await loadOverview(activeToken);
                           onPublicDataRefresh();
                         } catch (err) {
-                          notify((err as Error).message || 'Failed to update course.');
+                          notify((err as Error).message || 'Failed to update course.', 'error');
                         }
                       }}
-                      className="text-xs font-semibold text-[#5420B8] cursor-pointer"
                     >
                       {c.isPublished ? 'Unpublish' : 'Publish'}
-                    </button>
+                    </Button>
                   </div>
                 ))
               )}
-            </div>
+            </Card>
           </div>
         )}
 
@@ -1177,52 +1238,71 @@ export function AdminDashboardPage({
                   await loadOverview(activeToken);
                   onPublicDataRefresh();
                 } catch (err) {
-                  notify((err as Error).message);
+                  notify((err as Error).message, 'error');
                 }
               }}
-              className="rounded-xl border border-[#E8E3EF] bg-white p-6 space-y-3"
+              className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-3"
             >
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <input required placeholder="Notice title" value={newNotice.title} onChange={(e) => setNewNotice({ ...newNotice, title: e.target.value })} className="md:col-span-2 rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm" />
-                <select value={newNotice.audience} onChange={(e) => setNewNotice({ ...newNotice, audience: e.target.value as 'all' | 'students' | 'faculty' })} className="rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-sm">
+                <input
+                  required
+                  placeholder="Notice title"
+                  value={newNotice.title}
+                  onChange={(e) => setNewNotice({ ...newNotice, title: e.target.value })}
+                  className="md:col-span-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] focus:border-[var(--sun-500)] focus:outline-none"
+                />
+                <select
+                  value={newNotice.audience}
+                  onChange={(e) => setNewNotice({ ...newNotice, audience: e.target.value as 'all' | 'students' | 'faculty' })}
+                  className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] focus:border-[var(--sun-500)] focus:outline-none"
+                >
                   <option value="all">Public &amp; Students</option>
                   <option value="students">Students Only</option>
                   <option value="faculty">Faculty Only</option>
                 </select>
               </div>
-              <textarea required placeholder="Notice details" value={newNotice.body} onChange={(e) => setNewNotice({ ...newNotice, body: e.target.value })} className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm" rows={3} />
-              <button type="submit" className="px-5 py-2 rounded-lg bg-[#5420B8] text-white text-sm font-semibold cursor-pointer">Publish Notice</button>
+              <textarea
+                required
+                placeholder="Notice details"
+                value={newNotice.body}
+                onChange={(e) => setNewNotice({ ...newNotice, body: e.target.value })}
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] focus:border-[var(--sun-500)] focus:outline-none"
+                rows={3}
+              />
+              <Button type="submit" variant="primary" size="sm">
+                Publish Notice
+              </Button>
             </form>
 
-            <div className="rounded-xl border border-[#E8E3EF] bg-white divide-y divide-[#E8E3EF]">
+            <Card className="divide-y divide-[var(--border)] overflow-hidden">
               {(data.notices || []).length === 0 ? (
-                <p className="p-6 text-sm text-[#6B6675]">No notices created yet.</p>
+                <p className="p-6 text-sm text-[var(--text-muted)]">No notices created yet.</p>
               ) : (
                 (data.notices || []).map((n) => (
                   <div key={n.id} className="p-4 flex items-center justify-between gap-4 text-sm">
                     <div>
-                      <p className="font-semibold text-[#171321]">{n.title}</p>
-                      <p className="text-xs text-[#6B6675]">Audience: {n.audience} · {n.publishedAt.slice(0, 10)}</p>
+                      <p className="font-semibold text-[var(--text)]">{n.title}</p>
+                      <p className="text-xs text-[var(--text-muted)]">Audience: {n.audience} · {n.publishedAt.slice(0, 10)}</p>
                     </div>
-                    <button
-                      type="button"
+                    <Button
+                      variant="outline"
+                      size="sm"
                       onClick={async () => {
                         try {
                           await api.toggleNotice(activeToken, n.id, !n.isPublished);
                           await loadOverview(activeToken);
                           onPublicDataRefresh();
                         } catch (err) {
-                          notify((err as Error).message || 'Failed to update notice.');
+                          notify((err as Error).message || 'Failed to update notice.', 'error');
                         }
                       }}
-                      className="text-xs font-semibold text-[#5420B8] cursor-pointer"
                     >
                       {n.isPublished ? 'Unpublish' : 'Publish'}
-                    </button>
+                    </Button>
                   </div>
                 ))
               )}
-            </div>
+            </Card>
           </div>
         )}
 
@@ -1230,7 +1310,7 @@ export function AdminDashboardPage({
         {tab === 'audit' && (
           <InstituteAnalyticsPanel token={activeToken} mode="audit" />
         )}
-      </main>
-    </div>
+      </div>
+    </PortalShell>
   );
 }

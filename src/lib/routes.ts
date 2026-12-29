@@ -62,6 +62,16 @@ export const ROUTE_META: Record<string, RouteMeta> = {
     description:
       'Call, email, or WhatsApp SAHAR INSTITUTE in Batla House, Okhla, Delhi for batch details and campus visit scheduling.',
   },
+  '/privacy-policy': {
+    title: `Privacy Policy — ${SITE_SUFFIX}`,
+    description:
+      'Read how SAHAR INSTITUTE handles enquiry form submissions, portal records, Supabase/Vercel/WhatsApp processing, parental consent, and deletion requests.',
+  },
+  '/terms-and-conditions': {
+    title: `Terms & Conditions — ${SITE_SUFFIX}`,
+    description:
+      'Review admission rules, fee and refund disclosures, attendance expectations, student conduct, study material usage, and no rank-guarantee terms at SAHAR INSTITUTE.',
+  },
   '/admin': {
     title: `Admin Console — ${SITE_SUFFIX}`,
     description: 'Internal institute administration dashboard.',

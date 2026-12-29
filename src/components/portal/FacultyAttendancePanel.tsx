@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, RefreshCw } from 'lucide-react';
+import { Button, Card, ErrorState, Skeleton, ToastBanner } from '../ui/DawnUI';
 import { formatTimeDisplay, getDayShortLabel } from '../../lib/academicValidation';
 import {
   ATTENDANCE_STATUSES,
@@ -190,33 +191,25 @@ export function FacultyAttendancePanel({
   return (
     <div className="space-y-5">
       {sheet?.migrationPending && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+        <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-4 py-3 text-xs text-[var(--text)]">
           <strong>Database notice:</strong> Attendance marking requires database activation (`0009_attendance_system.sql`) by an administrator.
         </div>
       )}
 
-      {errorMessage && (
-        <div
-          role="alert"
-          className="rounded-xl border border-[#B42318]/30 bg-[#B42318]/5 px-4 py-3 text-sm text-[#B42318]"
-        >
-          {errorMessage}
-        </div>
-      )}
+      {errorMessage && <ErrorState message={errorMessage} />}
 
       {statusMessage && (
-        <div
-          role="status"
-          className="rounded-xl border border-[#15803D]/30 bg-[#15803D]/5 px-4 py-3 text-sm text-[#15803D] font-medium"
-        >
-          {statusMessage}
-        </div>
+        <ToastBanner
+          message={statusMessage}
+          tone="success"
+          onDismiss={() => setStatusMessage('')}
+        />
       )}
 
       {/* Session & Date Controls */}
-      <section className="rounded-xl border border-[#E8E3EF] bg-white p-5 space-y-4">
+      <Card className="p-5 space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <label className="text-xs text-[#6B6675] space-y-1">
+          <label className="text-xs text-[var(--text-muted)] space-y-1">
             <span>Assigned Batch</span>
             <select
               value={batchId}
@@ -227,7 +220,7 @@ export function FacultyAttendancePanel({
                 setStatusMessage('');
                 void loadSheet({ batchId: nextBatch, sessionId: '', date: classDate });
               }}
-              className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-xs font-medium text-[#171321]"
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-medium text-[var(--text)] focus:border-[var(--sun-500)] focus:outline-none"
             >
               <option value="">All Assigned Batches</option>
               {(sheet?.batches || []).map((b) => (
@@ -238,7 +231,7 @@ export function FacultyAttendancePanel({
             </select>
           </label>
 
-          <label className="text-xs text-[#6B6675] space-y-1">
+          <label className="text-xs text-[var(--text-muted)] space-y-1">
             <span>Scheduled Class Session</span>
             <select
               value={sessionId}
@@ -249,7 +242,7 @@ export function FacultyAttendancePanel({
                 void loadSheet({ batchId, sessionId: nextSess, date: classDate });
               }}
               disabled={(sheet?.sessions || []).length === 0}
-              className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-xs font-medium text-[#171321] disabled:bg-[#FAF8FE]"
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-medium text-[var(--text)] disabled:opacity-60 focus:border-[var(--sun-500)] focus:outline-none"
             >
               {(sheet?.sessions || []).length === 0 ? (
                 <option value="">No scheduled sessions assigned</option>
@@ -263,7 +256,7 @@ export function FacultyAttendancePanel({
             </select>
           </label>
 
-          <label className="text-xs text-[#6B6675] space-y-1">
+          <label className="text-xs text-[var(--text-muted)] space-y-1">
             <span>Class Date</span>
             <input
               type="date"
@@ -276,15 +269,15 @@ export function FacultyAttendancePanel({
                   void loadSheet({ batchId, sessionId, date: nextDate });
                 }
               }}
-              className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-xs font-mono text-[#171321] tabular-nums"
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-mono text-[var(--text)] tabular-nums focus:border-[var(--sun-500)] focus:outline-none"
             />
           </label>
         </div>
 
         {activeSession && (
-          <div className="pt-3 border-t border-[#E8E3EF] flex flex-wrap items-center justify-between gap-3">
-            <div className="text-xs text-[#6B6675] flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-[#171321]">{activeSession.subjectName}</span>
+          <div className="pt-3 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs text-[var(--text-muted)] flex flex-wrap items-center gap-2">
+              <span className="font-semibold text-[var(--text)]">{activeSession.subjectName}</span>
               <span aria-hidden="true">·</span>
               <span>{activeSession.batchName}</span>
               <span aria-hidden="true">·</span>
@@ -296,81 +289,82 @@ export function FacultyAttendancePanel({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={markAllPresent}
                 disabled={loading || (sheet?.entries || []).length === 0}
-                className="px-3 py-1.5 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#5420B8] hover:bg-[#F7F3FF] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
               >
                 Mark All Present
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => void loadSheet()}
                 disabled={loading}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#171321] hover:border-[#5420B8]/40 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
                 <span>Reload</span>
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
                 onClick={() => void handleSave()}
                 disabled={saving || loading || (sheet?.entries || []).length === 0}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#5420B8] text-white text-xs font-semibold hover:bg-[#6D28D9] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
               >
                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{saving ? 'Saving...' : 'Save Attendance'}</span>
-              </button>
+              </Button>
             </div>
           </div>
         )}
-      </section>
+      </Card>
 
       {/* Roster Marking Sheet */}
-      <section className="rounded-xl border border-[#E8E3EF] bg-white p-5 space-y-4">
+      <Card className="p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-base font-bold text-[#171321]">
+          <h2 className="font-display text-base font-bold text-[var(--text)]">
             Student Attendance Register
           </h2>
           <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums">
-            <span className="text-[#15803D] font-semibold">Present: {counts.present}</span>
-            <span className="text-[#B45309] font-semibold">Late: {counts.late}</span>
-            <span className="text-[#B42318] font-semibold">Absent: {counts.absent}</span>
-            <span className="text-[#5420B8] font-semibold">Excused: {counts.excused}</span>
-            <span className="text-[#6B6675]">Unmarked: {counts.unmarked}</span>
+            <span className="text-[var(--success)] font-semibold">Present: {counts.present}</span>
+            <span className="text-[var(--warning)] font-semibold">Late: {counts.late}</span>
+            <span className="text-[var(--danger)] font-semibold">Absent: {counts.absent}</span>
+            <span className="text-[var(--accent-text)] font-semibold">Excused: {counts.excused}</span>
+            <span className="text-[var(--text-muted)]">Unmarked: {counts.unmarked}</span>
           </div>
         </div>
 
         {loading && !sheet ? (
-          <div className="space-y-2 border-t border-[#E8E3EF] pt-4" aria-label="Loading attendance roster">
+          <div className="space-y-2 border-t border-[var(--border)] pt-4" aria-label="Loading attendance roster">
             {[1, 2, 3, 4].map((n) => (
-              <div key={n} className="h-12 rounded bg-[#EDE5FF]/40 animate-pulse" />
+              <Skeleton key={n} className="h-12" />
             ))}
           </div>
         ) : !activeSession ? (
-          <div className="py-10 text-center space-y-2 border-t border-[#E8E3EF]">
-            <p className="text-sm font-medium text-[#171321]">No Class Sessions Available</p>
-            <p className="text-xs text-[#6B6675] max-w-md mx-auto">
+          <div className="py-10 text-center space-y-2 border-t border-[var(--border)]">
+            <p className="text-sm font-medium text-[var(--text)]">No Class Sessions Available</p>
+            <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto">
               Attendance is tied to your scheduled classroom sessions. Ask Admin to publish your timetable slots for your assigned batches.
             </p>
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => onNavigate('/faculty/timetable')}
-              className="mt-2 px-4 py-2 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#5420B8] hover:bg-[#F7F3FF] cursor-pointer"
+              className="mt-2"
             >
               View Teaching Timetable
-            </button>
+            </Button>
           </div>
         ) : !sheet ? null : sheet.entries.length === 0 ? (
-          <div className="py-10 text-center space-y-2 border-t border-[#E8E3EF]">
-            <p className="text-sm font-medium text-[#171321]">No Active Students Enrolled</p>
-            <p className="text-xs text-[#6B6675]">
+          <div className="py-10 text-center space-y-2 border-t border-[var(--border)]">
+            <p className="text-sm font-medium text-[var(--text)]">No Active Students Enrolled</p>
+            <p className="text-xs text-[var(--text-muted)]">
               {activeSession.batchName} does not have any active enrolled students yet.
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-[#E8E3EF] border-t border-[#E8E3EF]">
+          <div className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
             {sheet.entries.map((entry) => {
               const draft = drafts[entry.studentId] || { status: null, remarks: '' };
               return (
@@ -379,8 +373,8 @@ export function FacultyAttendancePanel({
                   className="py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[#171321]">{entry.fullName}</p>
-                    <p className="text-xs text-[#6B6675] mt-0.5">
+                    <p className="text-sm font-semibold text-[var(--text)]">{entry.fullName}</p>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
                       <span className="font-mono tabular-nums">{entry.admissionNumber}</span>
                       <span className="mx-1.5" aria-hidden="true">·</span>
                       <span>
@@ -394,28 +388,28 @@ export function FacultyAttendancePanel({
                     <div
                       role="group"
                       aria-label={`Attendance status for ${entry.fullName}`}
-                      className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#FAF8FE] border border-[#E8E3EF]"
+                      className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[var(--surface-raised)] border border-[var(--border)]"
                     >
                       {ATTENDANCE_STATUSES.map((st) => {
                         const selected = draft.status === st;
                         const activeColor =
                           st === 'present'
-                            ? 'bg-[#15803D] text-white'
+                            ? 'bg-[var(--success)] text-white'
                             : st === 'late'
-                              ? 'bg-[#B45309] text-white'
+                              ? 'bg-[var(--warning)] text-white'
                               : st === 'excused'
-                                ? 'bg-[#5420B8] text-white'
-                                : 'bg-[#B42318] text-white';
+                                ? 'bg-[var(--sun-500)] text-[var(--ink-950)]'
+                                : 'bg-[var(--danger)] text-white';
                         return (
                           <button
                             key={st}
                             type="button"
                             aria-pressed={selected}
                             onClick={() => setStudentStatus(entry.studentId, st)}
-                            className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                            className={`min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                               selected
                                 ? activeColor
-                                : 'text-[#6B6675] hover:text-[#171321] hover:bg-white'
+                                : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface)]'
                             }`}
                           >
                             {ATTENDANCE_STATUS_LABELS[st]}
@@ -431,7 +425,7 @@ export function FacultyAttendancePanel({
                       onChange={(e) => setStudentRemarks(entry.studentId, e.target.value)}
                       placeholder="Optional remark"
                       aria-label={`Remarks for ${entry.fullName}`}
-                      className="w-full sm:w-44 rounded-lg border border-[#E8E3EF] bg-white px-2.5 py-1.5 text-xs text-[#171321] placeholder:text-[#6B6675]"
+                      className="w-full sm:w-44 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 text-xs text-[var(--text)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--sun-500)] focus:outline-none"
                     />
                   </div>
                 </div>
@@ -439,7 +433,7 @@ export function FacultyAttendancePanel({
             })}
           </div>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

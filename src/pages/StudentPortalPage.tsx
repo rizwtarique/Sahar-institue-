@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertCircle,
+  AlertTriangle,
   Award,
   Bell,
   BookOpen,
@@ -8,20 +10,31 @@ import {
   FileCheck2,
   FolderOpen,
   IndianRupee,
+  Info,
   LayoutDashboard,
-  LogOut,
   RefreshCw,
-  Search,
   User,
 } from 'lucide-react';
 import { ForcePasswordChangeCard } from '../components/portal/ForcePasswordChangeCard';
 import { PortalLoginCard } from '../components/portal/PortalLoginCard';
+import { PortalShell, type PortalNavItem } from '../components/portal/PortalShell';
 import { StudentAssignmentsPanel } from '../components/portal/StudentAssignmentsPanel';
 import { StudentAttendancePanel } from '../components/portal/StudentAttendancePanel';
 import { StudentFeesPanel } from '../components/portal/StudentFeesPanel';
 import { StudentMaterialsPanel } from '../components/portal/StudentMaterialsPanel';
 import { StudentReportCardsPanel } from '../components/portal/StudentReportCardsPanel';
 import { StudentTestsPanel } from '../components/portal/StudentTestsPanel';
+import {
+  Badge,
+  Button,
+  Card,
+  DawnBackground,
+  ErrorState,
+  SearchBar,
+  Skeleton,
+  StatTile,
+  Table,
+} from '../components/ui/DawnUI';
 import {
   DAY_SHORT_NAMES,
   formatTimeDisplay,
@@ -73,16 +86,26 @@ function getSectionFromPath(pathname: string): StudentSection {
   return 'overview';
 }
 
-function getPriorityTextClass(priority?: 'normal' | 'important' | 'urgent'): string {
-  if (priority === 'urgent') return 'text-[#B42318] font-semibold';
-  if (priority === 'important') return 'text-[#B45309] font-semibold';
-  return 'text-[#5420B8] font-medium';
-}
-
-function getPriorityLabel(priority?: 'normal' | 'important' | 'urgent'): string {
-  if (priority === 'urgent') return 'Urgent';
-  if (priority === 'important') return 'Important';
-  return 'General';
+function PriorityBadge({ priority }: { priority?: 'normal' | 'important' | 'urgent' }) {
+  if (priority === 'urgent') {
+    return (
+      <Badge tone="danger" icon={<AlertCircle className="h-3 w-3" aria-hidden="true" />}>
+        Urgent
+      </Badge>
+    );
+  }
+  if (priority === 'important') {
+    return (
+      <Badge tone="warning" icon={<AlertTriangle className="h-3 w-3" aria-hidden="true" />}>
+        Important
+      </Badge>
+    );
+  }
+  return (
+    <Badge tone="neutral" icon={<Info className="h-3 w-3" aria-hidden="true" />}>
+      General
+    </Badge>
+  );
 }
 
 export function StudentPortalPage({
@@ -323,12 +346,12 @@ export function StudentPortalPage({
 
   if (checking) {
     return (
-      <div className="min-h-[calc(100vh-4rem)] bg-[#F7F3FF] hero-grid-surface flex items-center justify-center px-4 py-14">
-        <div className="w-full max-w-md rounded-2xl border border-[#E8E3EF] bg-white p-8 space-y-3" aria-label="Checking student session">
-          <div className="h-6 w-36 rounded bg-[#EDE5FF] animate-pulse" />
-          <div className="h-4 w-56 rounded bg-[#EDE5FF]/70 animate-pulse" />
-        </div>
-      </div>
+      <DawnBackground className="min-h-[calc(100vh-4rem)] bg-[var(--bg)] flex items-center justify-center px-4 py-14">
+        <Card className="w-full max-w-md p-8 space-y-3" aria-label="Checking student session">
+          <Skeleton className="h-6 w-36" />
+          <Skeleton className="h-4 w-56" />
+        </Card>
+      </DawnBackground>
     );
   }
 
@@ -344,7 +367,7 @@ export function StudentPortalPage({
 
   if (mustChangePassword) {
     return (
-      <div className="min-h-[calc(100vh-4rem)] bg-[#F7F3FF] hero-grid-surface flex items-center justify-center px-4 py-14">
+      <DawnBackground className="min-h-[calc(100vh-4rem)] bg-[var(--bg)] flex items-center justify-center px-4 py-14">
         <ForcePasswordChangeCard
           role="student"
           token={token}
@@ -357,27 +380,22 @@ export function StudentPortalPage({
           }}
           onLogout={() => void handleLogout()}
         />
-      </div>
+      </DawnBackground>
     );
   }
 
-  const NAV_ITEMS: Array<{
-    id: StudentSection;
-    path: string;
-    label: string;
-    icon: typeof LayoutDashboard;
-  }> = [
-    { id: 'overview', path: '/student/dashboard', label: 'Overview', icon: LayoutDashboard },
-    { id: 'classes', path: '/student/classes', label: 'Classes & Timetable', icon: CalendarDays },
-    { id: 'attendance', path: '/student/attendance', label: 'Attendance', icon: ClipboardCheck },
-    { id: 'materials', path: '/student/materials', label: 'Study Materials', icon: FolderOpen },
-    { id: 'assignments', path: '/student/assignments', label: 'Assignments', icon: FileCheck2 },
-    { id: 'tests', path: '/student/tests', label: 'Online Tests & CBT', icon: ClipboardCheck },
-    { id: 'results', path: '/student/results', label: 'Exam Results', icon: BookOpen },
-    { id: 'report-cards', path: '/student/report-cards', label: 'Report Cards', icon: Award },
-    { id: 'fees', path: '/student/fees', label: 'Fees & Receipts', icon: IndianRupee },
-    { id: 'notices', path: '/student/notices', label: 'Announcements', icon: Bell },
-    { id: 'profile', path: '/student/profile', label: 'Profile & Security', icon: User },
+  const NAV_ITEMS: Array<PortalNavItem<StudentSection> & { path: string }> = [
+    { id: 'overview', path: '/student/dashboard', label: 'Overview', icon: LayoutDashboard, group: 'Academics' },
+    { id: 'classes', path: '/student/classes', label: 'Classes & Timetable', icon: CalendarDays, group: 'Academics' },
+    { id: 'attendance', path: '/student/attendance', label: 'Attendance', icon: ClipboardCheck, group: 'Academics' },
+    { id: 'materials', path: '/student/materials', label: 'Study Materials', icon: FolderOpen, group: 'Academics' },
+    { id: 'assignments', path: '/student/assignments', label: 'Assignments', icon: FileCheck2, group: 'Academics' },
+    { id: 'tests', path: '/student/tests', label: 'Online Tests & CBT', icon: ClipboardCheck, group: 'Exams & Records' },
+    { id: 'results', path: '/student/results', label: 'Exam Results', icon: BookOpen, group: 'Exams & Records' },
+    { id: 'report-cards', path: '/student/report-cards', label: 'Report Cards', icon: Award, group: 'Exams & Records' },
+    { id: 'fees', path: '/student/fees', label: 'Fees & Receipts', icon: IndianRupee, group: 'Exams & Records' },
+    { id: 'notices', path: '/student/notices', label: 'Announcements', icon: Bell, group: 'Account' },
+    { id: 'profile', path: '/student/profile', label: 'Profile & Security', icon: User, group: 'Account' },
   ];
 
   const activeNav = NAV_ITEMS.find((i) => i.id === section) || NAV_ITEMS[0];
@@ -386,90 +404,44 @@ export function StudentPortalPage({
   const migrationPending = Boolean(overview?.migrationPending || classesData?.migrationPending);
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-[#FAF8FE] flex flex-col lg:flex-row">
-      <aside className="lg:w-64 shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-[#E8E3EF] p-4 flex flex-col">
-        <div className="mb-4 px-2">
-          <p className="text-xs font-medium text-[#5420B8]">Student Portal</p>
-          <p className="font-display text-sm font-bold text-[#171321] mt-0.5 truncate">
-            {overview?.profile.fullName || fullName || 'SAHAR Student'}
-          </p>
-          <p className="text-xs text-[#6B6675] truncate mt-0.5">{email}</p>
-        </div>
-
-        <nav aria-label="Student portal navigation" className="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0">
-          {NAV_ITEMS.map(({ id, path, label, icon: Icon }) => {
-            const active = section === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => onNavigate(path)}
-                aria-current={active ? 'page' : undefined}
-                className={`inline-flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#F7F3FF] text-[#5420B8]'
-                    : 'text-[#6B6675] hover:text-[#171321] hover:bg-[#FAF8FE]'
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        <button
+    <PortalShell
+      portalLabel="Student Portal"
+      userName={overview?.profile.fullName || fullName || 'SAHAR Student'}
+      userSubtext={email}
+      navItems={NAV_ITEMS}
+      activeId={section}
+      onSelect={(id) => {
+        const target = NAV_ITEMS.find((i) => i.id === id);
+        if (target) onNavigate(target.path);
+      }}
+      onSignOut={() => void handleLogout()}
+      breadcrumbs={[
+        { label: 'Student Portal', onClick: () => onNavigate('/student/dashboard') },
+        { label: activeNav.label },
+      ]}
+      pageTitle={
+        section === 'overview'
+          ? `Welcome, ${overview?.profile.fullName || fullName || 'Student'}`
+          : activeNav.label
+      }
+      headerActions={
+        <Button
           type="button"
-          onClick={() => void handleLogout()}
-          className="mt-4 lg:mt-auto inline-flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium text-[#6B6675] hover:text-[#B42318] hover:bg-[#B42318]/5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          variant="outline"
+          size="sm"
+          onClick={handleRefresh}
+          disabled={isRefreshing}
         >
-          <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Sign Out</span>
-        </button>
-      </aside>
-
-      <main className="flex-1 min-w-0 p-5 sm:p-8 max-w-6xl">
-        <div className="pb-5 border-b border-[#E8E3EF] mb-6 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs text-[#6B6675]">
-              Student Portal / <span className="text-[#171321] font-medium">{activeNav.label}</span>
-            </p>
-            <h1 className="font-display text-2xl font-bold text-[#171321] mt-1">
-              {section === 'overview'
-                ? `Welcome, ${overview?.profile.fullName || fullName || 'Student'}`
-                : activeNav.label}
-            </h1>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-[#E8E3EF] bg-white text-xs font-semibold text-[#171321] hover:border-[#5420B8]/40 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
-            <span>Refresh</span>
-          </button>
-        </div>
-
-        {error && (
-          <div
-            role="alert"
-            className="mb-6 rounded-xl border border-[#B42318]/30 bg-[#B42318]/5 px-4 py-3 text-sm text-[#B42318] flex items-center justify-between gap-4"
-          >
-            <span>{error}</span>
-            <button
-              type="button"
-              onClick={handleRefresh}
-              className="text-xs font-semibold underline whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Retry
-            </button>
-          </div>
-        )}
+          <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+          <span className="hidden sm:inline">Refresh</span>
+        </Button>
+      }
+    >
+      <div className="space-y-6">
+        {error && <ErrorState message={error} onRetry={handleRefresh} />}
 
         {migrationPending && (
-          <div className="mb-6 rounded-xl border border-[#E8E3EF] bg-white px-4 py-3 text-xs text-[#6B6675]">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-xs text-[var(--text-muted)]">
             Timetable and batch schedule tables await database activation by the institute administrator. Your core student profile remains active below.
           </div>
         )}
@@ -480,47 +452,34 @@ export function StudentPortalPage({
               <div className="space-y-6" aria-label="Loading student workspace">
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                   {[1, 2, 3, 4].map((n) => (
-                    <div key={n} className="h-24 rounded-xl bg-[#EDE5FF]/50 animate-pulse" />
+                    <Skeleton key={n} className="h-24" />
                   ))}
                 </div>
-                <div className="h-48 rounded-xl bg-[#EDE5FF]/40 animate-pulse" />
+                <Skeleton className="h-48" />
               </div>
             ) : overview ? (
               <div className="space-y-6">
                 {/* 4-column KPI strip */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                  <div className="rounded-xl border border-[#E8E3EF] bg-white p-5">
-                    <p className="text-xs text-[#6B6675]">Program &amp; Class</p>
-                    <p className="mt-1 font-display text-lg font-bold text-[#171321] truncate">
-                      {overview.student.program}
-                      {overview.student.currentClass ? ` · ${overview.student.currentClass}` : ''}
-                    </p>
-                    <p className="mt-1 text-xs font-mono text-[#6B6675] tabular-nums truncate">
-                      {overview.student.admissionNumber}
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-[#E8E3EF] bg-white p-5">
-                    <p className="text-xs text-[#6B6675]">Enrolled Batches</p>
-                    <p className="mt-1 font-display text-2xl font-bold text-[#171321] tabular-nums">
-                      {overview.batches.length}
-                    </p>
-                    <p className="mt-1 text-xs text-[#6B6675] truncate">
-                      {overview.student.batchName || 'Pending batch assignment'}
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-[#E8E3EF] bg-white p-5">
-                    <p className="text-xs text-[#6B6675]">Classes Today</p>
-                    <p className="mt-1 font-display text-2xl font-bold text-[#171321] tabular-nums">
-                      {overview.todaySessions.length}
-                    </p>
-                    <p className="mt-1 text-xs text-[#6B6675]">{todayLabel}</p>
-                  </div>
-
-                  <div className="rounded-xl border border-[#E8E3EF] bg-white p-5">
-                    <p className="text-xs text-[#6B6675]">Attendance Rate</p>
-                    <p className="mt-1 font-display text-2xl font-bold text-[#171321] tabular-nums">
+                  <StatTile
+                    label="Program & Class"
+                    value={`${overview.student.program}${overview.student.currentClass ? ` · ${overview.student.currentClass}` : ''}`}
+                    sublabel={overview.student.admissionNumber}
+                    tone="sun"
+                  />
+                  <StatTile
+                    label="Enrolled Batches"
+                    value={overview.batches.length}
+                    sublabel={overview.student.batchName || 'Pending batch assignment'}
+                  />
+                  <StatTile
+                    label="Classes Today"
+                    value={overview.todaySessions.length}
+                    sublabel={todayLabel}
+                  />
+                  <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+                    <p className="text-xs font-medium text-[var(--text-muted)]">Attendance Rate</p>
+                    <p className="mt-1.5 font-display text-2xl font-extrabold text-[var(--text)] tabular-nums">
                       {overview.attendanceSummary?.percentage === null ||
                       overview.attendanceSummary?.percentage === undefined
                         ? 'Not Marked'
@@ -529,7 +488,7 @@ export function StudentPortalPage({
                     <button
                       type="button"
                       onClick={() => onNavigate('/student/attendance')}
-                      className="mt-1 text-xs font-semibold text-[#5420B8] hover:underline cursor-pointer"
+                      className="mt-1 text-xs font-semibold text-[var(--accent-text)] hover:underline cursor-pointer"
                     >
                       {overview.attendanceSummary?.total
                         ? `${overview.attendanceSummary.total} sessions recorded`
@@ -539,50 +498,46 @@ export function StudentPortalPage({
                 </div>
 
                 {/* Today's schedule */}
-                <section className="rounded-xl border border-[#E8E3EF] bg-white p-6">
+                <Card className="p-6">
                   <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                     <div>
-                      <h2 className="font-display text-base font-bold text-[#171321]">
+                      <h2 className="font-display text-base font-bold text-[var(--text)]">
                         Today&apos;s Classroom Schedule
                       </h2>
-                      <p className="text-xs text-[#6B6675] mt-0.5">
+                      <p className="text-xs text-[var(--text-muted)] mt-0.5">
                         {todayLabel} offline sessions across your enrolled batches
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => onNavigate('/student/classes')}
-                      className="text-xs font-semibold text-[#5420B8] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                      className="text-xs font-semibold text-[var(--accent-text)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       Open Weekly Timetable
                     </button>
                   </div>
 
                   {overview.todaySessions.length === 0 ? (
-                    <div className="py-6 border-t border-[#E8E3EF] flex flex-wrap items-center justify-between gap-4">
-                      <p className="text-sm text-[#6B6675]">
+                    <div className="py-6 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-4">
+                      <p className="text-sm text-[var(--text-muted)]">
                         No classes are scheduled for {todayLabel}. Review your full weekly timetable for upcoming sessions.
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => onNavigate('/student/classes')}
-                        className="px-4 py-2 rounded-lg bg-[#5420B8] text-white text-xs font-semibold hover:bg-[#6D28D9] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                      >
+                      <Button variant="primary" size="sm" onClick={() => onNavigate('/student/classes')}>
                         View Weekly Timetable
-                      </button>
+                      </Button>
                     </div>
                   ) : (
-                    <div className="divide-y divide-[#E8E3EF] border-t border-[#E8E3EF]">
+                    <div className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
                       {overview.todaySessions.map((sess) => (
                         <div
                           key={sess.id}
                           className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                         >
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-[#171321] truncate">
+                            <p className="text-sm font-semibold text-[var(--text)] truncate">
                               {sess.subjectName}
                             </p>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[#6B6675]">
+                            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
                               <span>{sess.batchName}</span>
                               <span aria-hidden="true">·</span>
                               <span>{sess.facultyName}</span>
@@ -596,38 +551,38 @@ export function StudentPortalPage({
                               )}
                             </div>
                           </div>
-                          <div className="font-mono text-xs font-semibold text-[#171321] tabular-nums whitespace-nowrap shrink-0">
+                          <div className="font-mono text-xs font-semibold text-[var(--text)] tabular-nums whitespace-nowrap shrink-0">
                             {formatTimeDisplay(sess.startTime)} – {formatTimeDisplay(sess.endTime)}
                           </div>
                         </div>
                       ))}
                     </div>
                   )}
-                </section>
+                </Card>
 
                 {/* Batches + Subject Mentors */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  <section className="rounded-xl border border-[#E8E3EF] bg-white p-6">
-                    <h2 className="font-display text-base font-bold text-[#171321] mb-3">
+                  <Card className="p-6">
+                    <h2 className="font-display text-base font-bold text-[var(--text)] mb-3">
                       My Enrolled Batches
                     </h2>
                     {overview.batches.length === 0 ? (
-                      <p className="text-sm text-[#6B6675]">
+                      <p className="text-sm text-[var(--text-muted)]">
                         No active batch enrollments assigned yet. Contact institute administration for batch placement.
                       </p>
                     ) : (
-                      <div className="divide-y divide-[#E8E3EF]">
+                      <div className="divide-y divide-[var(--border)]">
                         {overview.batches.map((b) => (
                           <div key={b.id} className="py-3 first:pt-0 last:pb-0">
                             <div className="flex items-baseline justify-between gap-3">
-                              <p className="text-sm font-semibold text-[#171321]">{b.name}</p>
+                              <p className="text-sm font-semibold text-[var(--text)]">{b.name}</p>
                               {b.batchCode && (
-                                <span className="font-mono text-xs text-[#6B6675] tabular-nums whitespace-nowrap">
+                                <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums whitespace-nowrap">
                                   {b.batchCode}
                                 </span>
                               )}
                             </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#6B6675]">
+                            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
                               <span>{b.courseName || b.program}</span>
                               {b.sessionName && (
                                 <>
@@ -652,80 +607,77 @@ export function StudentPortalPage({
                         ))}
                       </div>
                     )}
-                  </section>
+                  </Card>
 
-                  <section className="rounded-xl border border-[#E8E3EF] bg-white p-6">
-                    <h2 className="font-display text-base font-bold text-[#171321] mb-3">
+                  <Card className="p-6">
+                    <h2 className="font-display text-base font-bold text-[var(--text)] mb-3">
                       Subject Faculty Mentors
                     </h2>
                     {overview.mentors.length === 0 ? (
-                      <p className="text-sm text-[#6B6675]">
+                      <p className="text-sm text-[var(--text-muted)]">
                         Subject mentor assignments will appear once linked to your batch.
                       </p>
                     ) : (
-                      <div className="divide-y divide-[#E8E3EF]">
+                      <div className="divide-y divide-[var(--border)]">
                         {overview.mentors.map((m, idx) => (
                           <div
                             key={`${m.batchName}-${m.subjectId}-${m.facultyId}-${idx}`}
                             className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
                           >
                             <div className="min-w-0">
-                              <p className="text-sm font-semibold text-[#171321] truncate">
+                              <p className="text-sm font-semibold text-[var(--text)] truncate">
                                 {m.subjectName}
                               </p>
-                              <p className="text-xs text-[#6B6675] truncate mt-0.5">
+                              <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">
                                 {m.facultyName}
                                 {m.designation ? ` · ${m.designation}` : ''}
                               </p>
                             </div>
-                            <span className="text-xs text-[#6B6675] whitespace-nowrap shrink-0">
+                            <span className="text-xs text-[var(--text-muted)] whitespace-nowrap shrink-0">
                               {m.batchName}
                             </span>
                           </div>
                         ))}
                       </div>
                     )}
-                  </section>
+                  </Card>
                 </div>
 
                 {/* Recent Announcements Preview */}
-                <section className="rounded-xl border border-[#E8E3EF] bg-white p-6">
+                <Card className="p-6">
                   <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-                    <h2 className="font-display text-base font-bold text-[#171321]">
+                    <h2 className="font-display text-base font-bold text-[var(--text)]">
                       Recent Announcements
                     </h2>
                     <button
                       type="button"
                       onClick={() => onNavigate('/student/notices')}
-                      className="text-xs font-semibold text-[#5420B8] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                      className="text-xs font-semibold text-[var(--accent-text)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       View All Notices
                     </button>
                   </div>
                   {overview.notices.length === 0 ? (
-                    <p className="text-sm text-[#6B6675]">No published notices at this time.</p>
+                    <p className="text-sm text-[var(--text-muted)]">No published notices at this time.</p>
                   ) : (
-                    <div className="divide-y divide-[#E8E3EF]">
+                    <div className="divide-y divide-[var(--border)]">
                       {overview.notices.slice(0, 4).map((n) => (
                         <div key={n.id} className="py-3.5 last:pb-0">
-                          <div className="flex flex-wrap items-baseline justify-between gap-2">
-                            <p className="text-sm font-semibold text-[#171321]">{n.title}</p>
-                            <div className="flex items-center gap-2 text-xs text-[#6B6675] whitespace-nowrap">
-                              <span className={getPriorityTextClass(n.priority)}>
-                                {getPriorityLabel(n.priority)}
-                              </span>
-                              <span aria-hidden="true">·</span>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-sm font-semibold text-[var(--text)]">{n.title}</p>
+                            <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] whitespace-nowrap">
+                              <PriorityBadge priority={n.priority} />
                               <span>{n.batchName || 'Institute'}</span>
                               <span aria-hidden="true">·</span>
                               <span className="font-mono tabular-nums">{n.publishedAt.slice(0, 10)}</span>
                             </div>
                           </div>
-                          <p className="text-xs text-[#6B6675] mt-1 leading-relaxed">{n.body}</p>
+                          <p className="text-xs text-[var(--text-muted)] mt-1 leading-relaxed">{n.body}</p>
                         </div>
                       ))}
                     </div>
                   )}
-                </section>
+                </Card>
               </div>
             ) : null}
           </>
@@ -735,36 +687,34 @@ export function StudentPortalPage({
           <div className="space-y-6">
             {loadingClasses && !classesData ? (
               <div className="space-y-4" aria-label="Loading weekly timetable">
-                <div className="h-12 rounded-xl bg-[#EDE5FF]/50 animate-pulse" />
-                <div className="h-64 rounded-xl bg-[#EDE5FF]/40 animate-pulse" />
+                <Skeleton className="h-12" />
+                <Skeleton className="h-64" />
               </div>
             ) : classesData ? (
               <>
-                {/* Enrolled Batch strip */}
                 {classesData.batches.length > 0 && (
-                  <div className="rounded-xl border border-[#E8E3EF] bg-white p-5">
-                    <p className="text-xs text-[#6B6675] mb-2">Active Enrolled Batches</p>
+                  <Card className="p-5">
+                    <p className="text-xs text-[var(--text-muted)] mb-2">Active Enrolled Batches</p>
                     <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
                       {classesData.batches.map((b) => (
                         <div key={b.id} className="flex items-center gap-2">
-                          <BookOpen className="h-4 w-4 text-[#5420B8] shrink-0" aria-hidden="true" />
-                          <span className="font-semibold text-[#171321]">{b.name}</span>
+                          <BookOpen className="h-4 w-4 text-[var(--accent-text)] shrink-0" aria-hidden="true" />
+                          <span className="font-semibold text-[var(--text)]">{b.name}</span>
                           {b.roomDefault && (
-                            <span className="text-xs text-[#6B6675]">({b.roomDefault})</span>
+                            <span className="text-xs text-[var(--text-muted)]">({b.roomDefault})</span>
                           )}
                         </div>
                       ))}
                     </div>
-                  </div>
+                  </Card>
                 )}
 
-                {/* Day Filter Bar & Search */}
-                <div className="rounded-xl border border-[#E8E3EF] bg-white p-5 space-y-4">
+                <Card className="p-5 space-y-4">
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                     <div
                       role="tablist"
                       aria-label="Filter timetable by weekday"
-                      className="flex flex-wrap items-center gap-1 p-1 bg-[#FAF8FE] border border-[#E8E3EF] rounded-lg"
+                      className="flex flex-wrap items-center gap-1 p-1 bg-[var(--surface-raised)] border border-[var(--border)] rounded-lg"
                     >
                       <button
                         type="button"
@@ -773,8 +723,8 @@ export function StudentPortalPage({
                         onClick={() => setSelectedDay('all')}
                         className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                           selectedDay === 'all'
-                            ? 'bg-white text-[#5420B8] border border-[#E8E3EF]'
-                            : 'text-[#6B6675] hover:text-[#171321]'
+                            ? 'bg-[var(--sun-500)] text-[var(--ink-950)]'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                         }`}
                       >
                         All Days
@@ -790,8 +740,8 @@ export function StudentPortalPage({
                             onClick={() => setSelectedDay(dayNum)}
                             className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                               active
-                                ? 'bg-white text-[#5420B8] border border-[#E8E3EF]'
-                                : 'text-[#6B6675] hover:text-[#171321]'
+                                ? 'bg-[var(--sun-500)] text-[var(--ink-950)]'
+                                : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                             }`}
                           >
                             {DAY_SHORT_NAMES[dayNum]}
@@ -801,118 +751,109 @@ export function StudentPortalPage({
                       })}
                     </div>
 
-                    <div className="relative w-full md:w-64">
-                      <Search
-                        className="h-4 w-4 text-[#6B6675] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                        aria-hidden="true"
-                      />
-                      <input
-                        type="search"
-                        value={classSearch}
-                        onChange={(e) => setClassSearch(e.target.value)}
-                        placeholder="Filter subject, faculty, room..."
-                        aria-label="Filter timetable sessions"
-                        className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-[#E8E3EF] bg-white text-[#171321] placeholder:text-[#6B6675] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/30 focus:border-[#5420B8]"
-                      />
-                    </div>
+                    <SearchBar
+                      value={classSearch}
+                      onChange={setClassSearch}
+                      placeholder="Filter subject, faculty, room..."
+                      ariaLabel="Filter timetable sessions"
+                      className="w-full md:w-64"
+                    />
                   </div>
 
                   {filteredSessions.length === 0 ? (
-                    <div className="py-10 text-center space-y-2 border-t border-[#E8E3EF]">
-                      <p className="text-sm font-medium text-[#171321]">
+                    <div className="py-10 text-center space-y-2 border-t border-[var(--border)]">
+                      <p className="text-sm font-medium text-[var(--text)]">
                         No classes match the selected day or filter
                       </p>
-                      <p className="text-xs text-[#6B6675]">
+                      <p className="text-xs text-[var(--text-muted)]">
                         {classesData.sessions.length === 0
                           ? 'Your classroom timetable has not been published yet.'
                           : 'Switch to All Days or clear the search filter to see your weekly sessions.'}
                       </p>
                       {(selectedDay !== 'all' || classSearch) && (
-                        <button
-                          type="button"
+                        <Button
+                          variant="outline"
+                          size="sm"
                           onClick={() => {
                             setSelectedDay('all');
                             setClassSearch('');
                           }}
-                          className="mt-2 px-3.5 py-1.5 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#5420B8] hover:bg-[#F7F3FF] cursor-pointer"
+                          className="mt-2"
                         >
                           Show All Days
-                        </button>
+                        </Button>
                       )}
                     </div>
                   ) : (
-                    <div className="overflow-x-auto border-t border-[#E8E3EF]">
-                      <table className="w-full text-left border-collapse text-sm">
-                        <thead>
-                          <tr className="border-b border-[#E8E3EF] text-xs text-[#6B6675]">
-                            <th className="py-3 pr-4 font-medium">Day</th>
-                            <th className="py-3 px-4 font-medium">Time</th>
-                            <th className="py-3 px-4 font-medium">Subject</th>
-                            <th className="py-3 px-4 font-medium">Batch</th>
-                            <th className="py-3 px-4 font-medium">Faculty</th>
-                            <th className="py-3 pl-4 font-medium">Classroom</th>
+                    <Table>
+                      <thead>
+                        <tr className="border-b border-[var(--border)] bg-[var(--surface-raised)] text-xs text-[var(--text-muted)]">
+                          <th className="py-3 px-4 font-semibold">Day</th>
+                          <th className="py-3 px-4 font-semibold">Time</th>
+                          <th className="py-3 px-4 font-semibold">Subject</th>
+                          <th className="py-3 px-4 font-semibold">Batch</th>
+                          <th className="py-3 px-4 font-semibold">Faculty</th>
+                          <th className="py-3 px-4 font-semibold">Classroom</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--border)]">
+                        {filteredSessions.map((sess) => (
+                          <tr key={sess.id} className="hover:bg-[var(--surface-raised)]/60 transition-colors">
+                            <td className="py-3 px-4 whitespace-nowrap font-medium text-[var(--text)]">
+                              {getDayShortLabel(sess.dayOfWeek)}
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap font-mono text-xs text-[var(--text)] tabular-nums">
+                              {formatTimeDisplay(sess.startTime)} – {formatTimeDisplay(sess.endTime)}
+                            </td>
+                            <td className="py-3 px-4">
+                              <p className="font-semibold text-[var(--text)]">{sess.subjectName}</p>
+                              {sess.topicNote && (
+                                <p className="text-xs text-[var(--text-muted)] mt-0.5">{sess.topicNote}</p>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 text-[var(--text-muted)] whitespace-nowrap">
+                              {sess.batchName}
+                            </td>
+                            <td className="py-3 px-4 text-[var(--text)] whitespace-nowrap">
+                              {sess.facultyName}
+                            </td>
+                            <td className="py-3 px-4 text-[var(--text-muted)] whitespace-nowrap">
+                              {sess.roomName}
+                            </td>
                           </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#E8E3EF]">
-                          {filteredSessions.map((sess) => (
-                            <tr key={sess.id} className="hover:bg-[#FAF8FE]/70 transition-colors">
-                              <td className="py-3 pr-4 whitespace-nowrap font-medium text-[#171321]">
-                                {getDayShortLabel(sess.dayOfWeek)}
-                              </td>
-                              <td className="py-3 px-4 whitespace-nowrap font-mono text-xs text-[#171321] tabular-nums">
-                                {formatTimeDisplay(sess.startTime)} – {formatTimeDisplay(sess.endTime)}
-                              </td>
-                              <td className="py-3 px-4">
-                                <p className="font-semibold text-[#171321]">{sess.subjectName}</p>
-                                {sess.topicNote && (
-                                  <p className="text-xs text-[#6B6675] mt-0.5">{sess.topicNote}</p>
-                                )}
-                              </td>
-                              <td className="py-3 px-4 text-[#6B6675] whitespace-nowrap">
-                                {sess.batchName}
-                              </td>
-                              <td className="py-3 px-4 text-[#171321] whitespace-nowrap">
-                                {sess.facultyName}
-                              </td>
-                              <td className="py-3 pl-4 text-[#6B6675] whitespace-nowrap">
-                                {sess.roomName}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                        ))}
+                      </tbody>
+                    </Table>
                   )}
-                </div>
+                </Card>
 
-                {/* Subject Mentors Breakdown */}
-                <section className="rounded-xl border border-[#E8E3EF] bg-white p-6">
-                  <h2 className="font-display text-base font-bold text-[#171321] mb-3">
+                <Card className="p-6">
+                  <h2 className="font-display text-base font-bold text-[var(--text)] mb-3">
                     Subject Mentors
                   </h2>
                   {classesData.mentors.length === 0 ? (
-                    <p className="text-sm text-[#6B6675]">No faculty subject assignments listed yet.</p>
+                    <p className="text-sm text-[var(--text-muted)]">No faculty subject assignments listed yet.</p>
                   ) : (
-                    <div className="divide-y divide-[#E8E3EF]">
+                    <div className="divide-y divide-[var(--border)]">
                       {classesData.mentors.map((m, idx) => (
                         <div
                           key={`${m.subjectId}-${m.facultyId}-${idx}`}
                           className="py-3 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-2 text-sm"
                         >
                           <div>
-                            <span className="font-semibold text-[#171321]">{m.subjectName}</span>
-                            <span className="mx-2 text-[#6B6675]" aria-hidden="true">·</span>
-                            <span className="text-[#171321]">{m.facultyName}</span>
+                            <span className="font-semibold text-[var(--text)]">{m.subjectName}</span>
+                            <span className="mx-2 text-[var(--text-muted)]" aria-hidden="true">·</span>
+                            <span className="text-[var(--text)]">{m.facultyName}</span>
                             {m.designation && (
-                              <span className="text-xs text-[#6B6675]"> ({m.designation})</span>
+                              <span className="text-xs text-[var(--text-muted)]"> ({m.designation})</span>
                             )}
                           </div>
-                          <span className="text-xs text-[#6B6675]">{m.batchName}</span>
+                          <span className="text-xs text-[var(--text-muted)]">{m.batchName}</span>
                         </div>
                       ))}
                     </div>
                   )}
-                </section>
+                </Card>
               </>
             ) : null}
           </div>
@@ -956,7 +897,7 @@ export function StudentPortalPage({
               <div
                 role="tablist"
                 aria-label="Filter notices by scope"
-                className="inline-flex items-center gap-1 p-1 bg-white border border-[#E8E3EF] rounded-lg"
+                className="inline-flex items-center gap-1 p-1 bg-[var(--surface-raised)] border border-[var(--border)] rounded-lg"
               >
                 {[
                   { id: 'all' as const, label: 'All Notices' },
@@ -971,15 +912,15 @@ export function StudentPortalPage({
                     onClick={() => setNoticeFilter(opt.id)}
                     className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       noticeFilter === opt.id
-                        ? 'bg-[#F7F3FF] text-[#5420B8]'
-                        : 'text-[#6B6675] hover:text-[#171321]'
+                        ? 'bg-[var(--sun-500)] text-[var(--ink-950)]'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                     }`}
                   >
                     {opt.label}
                   </button>
                 ))}
               </div>
-              <p className="text-xs text-[#6B6675] tabular-nums">
+              <p className="text-xs text-[var(--text-muted)] tabular-nums">
                 Showing {filteredNotices.length} notice{filteredNotices.length === 1 ? '' : 's'}
               </p>
             </div>
@@ -987,35 +928,32 @@ export function StudentPortalPage({
             {loadingNotices && !noticesList ? (
               <div className="space-y-3" aria-label="Loading announcements">
                 {[1, 2, 3].map((n) => (
-                  <div key={n} className="h-24 rounded-xl bg-[#EDE5FF]/50 animate-pulse" />
+                  <Skeleton key={n} className="h-24" />
                 ))}
               </div>
             ) : (
-              <div className="rounded-xl border border-[#E8E3EF] bg-white divide-y divide-[#E8E3EF]">
+              <Card className="divide-y divide-[var(--border)] overflow-hidden">
                 {filteredNotices.length === 0 ? (
-                  <p className="p-6 text-sm text-[#6B6675]">
+                  <p className="p-6 text-sm text-[var(--text-muted)]">
                     No announcements match this filter right now.
                   </p>
                 ) : (
                   filteredNotices.map((n) => (
                     <article key={n.id} className="p-5">
-                      <div className="flex flex-wrap items-baseline justify-between gap-3">
-                        <h2 className="font-display text-sm font-bold text-[#171321]">{n.title}</h2>
-                        <div className="flex items-center gap-2 text-xs text-[#6B6675] whitespace-nowrap">
-                          <span className={getPriorityTextClass(n.priority)}>
-                            {getPriorityLabel(n.priority)}
-                          </span>
-                          <span aria-hidden="true">·</span>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h2 className="font-display text-sm font-bold text-[var(--text)]">{n.title}</h2>
+                        <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] whitespace-nowrap">
+                          <PriorityBadge priority={n.priority} />
                           <span>{n.batchName || 'Institute-Wide'}</span>
                           <span aria-hidden="true">·</span>
                           <span className="font-mono tabular-nums">{n.publishedAt.slice(0, 10)}</span>
                         </div>
                       </div>
-                      <p className="mt-1.5 text-sm text-[#6B6675] leading-relaxed">{n.body}</p>
+                      <p className="mt-1.5 text-sm text-[var(--text-muted)] leading-relaxed">{n.body}</p>
                     </article>
                   ))
                 )}
-              </div>
+              </Card>
             )}
           </div>
         )}
@@ -1023,58 +961,58 @@ export function StudentPortalPage({
         {section === 'profile' && (
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
             {overview && (
-              <div className="rounded-xl border border-[#E8E3EF] bg-white p-6 space-y-4">
-                <h2 className="font-display text-base font-bold text-[#171321]">
+              <Card className="p-6 space-y-4">
+                <h2 className="font-display text-base font-bold text-[var(--text)]">
                   Student Academic Profile
                 </h2>
                 <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                   <div>
-                    <dt className="text-xs text-[#6B6675]">Full Name</dt>
-                    <dd className="font-medium text-[#171321] mt-0.5">{overview.profile.fullName}</dd>
+                    <dt className="text-xs text-[var(--text-muted)]">Full Name</dt>
+                    <dd className="font-medium text-[var(--text)] mt-0.5">{overview.profile.fullName}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#6B6675]">Email Address</dt>
-                    <dd className="font-medium text-[#171321] mt-0.5 break-all">{overview.profile.email}</dd>
+                    <dt className="text-xs text-[var(--text-muted)]">Email Address</dt>
+                    <dd className="font-medium text-[var(--text)] mt-0.5 break-all">{overview.profile.email}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#6B6675]">Registration ID</dt>
-                    <dd className="font-mono text-[#171321] tabular-nums mt-0.5">
+                    <dt className="text-xs text-[var(--text-muted)]">Registration ID</dt>
+                    <dd className="font-mono text-[var(--text)] tabular-nums mt-0.5">
                       {overview.student.admissionNumber}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#6B6675]">Course &amp; Program</dt>
-                    <dd className="font-medium text-[#171321] mt-0.5">
+                    <dt className="text-xs text-[var(--text-muted)]">Course &amp; Program</dt>
+                    <dd className="font-medium text-[var(--text)] mt-0.5">
                       {overview.student.courseName || overview.student.program}
                       {overview.student.currentClass ? ` · ${overview.student.currentClass}` : ''}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#6B6675]">Primary Batch</dt>
-                    <dd className="font-medium text-[#171321] mt-0.5">
+                    <dt className="text-xs text-[var(--text-muted)]">Primary Batch</dt>
+                    <dd className="font-medium text-[var(--text)] mt-0.5">
                       {overview.student.batchName || 'Pending batch assignment'}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#6B6675]">Academic Session</dt>
-                    <dd className="font-medium text-[#171321] mt-0.5">
+                    <dt className="text-xs text-[var(--text-muted)]">Academic Session</dt>
+                    <dd className="font-medium text-[var(--text)] mt-0.5">
                       {overview.student.sessionName || 'Current Session'}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#6B6675]">Guardian Name</dt>
-                    <dd className="font-medium text-[#171321] mt-0.5">
+                    <dt className="text-xs text-[var(--text-muted)]">Guardian Name</dt>
+                    <dd className="font-medium text-[var(--text)] mt-0.5">
                       {overview.student.guardianName || '—'}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-[#6B6675]">Admission Date</dt>
-                    <dd className="font-mono text-[#171321] tabular-nums mt-0.5">
+                    <dt className="text-xs text-[var(--text-muted)]">Admission Date</dt>
+                    <dd className="font-mono text-[var(--text)] tabular-nums mt-0.5">
                       {overview.student.admissionDate || '—'}
                     </dd>
                   </div>
                 </dl>
-              </div>
+              </Card>
             )}
 
             <ForcePasswordChangeCard
@@ -1086,7 +1024,7 @@ export function StudentPortalPage({
             />
           </div>
         )}
-      </main>
-    </div>
+      </div>
+    </PortalShell>
   );
 }

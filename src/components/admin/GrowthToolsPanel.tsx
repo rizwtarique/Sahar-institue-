@@ -21,6 +21,7 @@ import type {
 } from '../../lib/advancedTypes';
 import { formatFileSize } from '../../lib/advancedUtils';
 import { isSafeHref } from '../../lib/validation';
+import { Badge, Button, Card, EmptyState, IconButton } from '../ui/DawnUI';
 
 interface GrowthToolsPanelProps {
   mode: 'prospectus' | 'reviews' | 'settings';
@@ -31,6 +32,9 @@ interface GrowthToolsPanelProps {
   onRefresh: () => Promise<void>;
   onToast: (msg: string, type?: 'success' | 'error') => void;
 }
+
+const fieldClass =
+  'mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--sun-500)] focus:outline-none focus:ring-2 focus:ring-[var(--sun-500)]/25';
 
 export const GrowthToolsPanel: React.FC<GrowthToolsPanelProps> = ({
   mode,
@@ -49,7 +53,6 @@ export const GrowthToolsPanel: React.FC<GrowthToolsPanelProps> = ({
   const [pdfName, setPdfName] = useState('');
   const [busy, setBusy] = useState(false);
 
-  // Reviews live preview & settings state
   const [reviewsUrl, setReviewsUrl] = useState(siteSettings.googleReviewsUrl || googleReviewsStatus.reviewsUrl);
   const [reviewsVisible, setReviewsVisible] = useState(siteSettings.googleReviewsVisible);
   const [hiddenIdsText, setHiddenIdsText] = useState((siteSettings.googleReviewsHiddenIds || []).join('\n'));
@@ -113,67 +116,75 @@ export const GrowthToolsPanel: React.FC<GrowthToolsPanelProps> = ({
     return (
       <div className="space-y-6">
         <div>
-          <h2 className="font-['Plus_Jakarta_Sans'] text-xl font-bold text-[#171321]">
+          <h2 className="font-display text-xl font-bold text-[var(--text)]">
             Downloadable PDF Prospectus
           </h2>
-          <p className="text-sm text-[#4F4A5C]">
+          <p className="text-sm text-[var(--text-muted)]">
             Upload the official institute PDF brochure (up to 20 MB). Only one active published edition is shown publicly.
           </p>
         </div>
 
-        <form onSubmit={handleUploadProspectus} className="space-y-4 rounded-xl border border-purple-100 bg-white p-5 shadow-xs">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="block text-xs font-semibold text-[#171321]">Prospectus Title</label>
-              <input value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" required />
+        <Card className="p-5">
+          <form onSubmit={handleUploadProspectus} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text)]">Prospectus Title</label>
+                <input value={title} onChange={(e) => setTitle(e.target.value)} className={fieldClass} required />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text)]">Academic Year</label>
+                <input value={academicYear} onChange={(e) => setAcademicYear(e.target.value)} className={fieldClass} required />
+              </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#171321]">Academic Year</label>
-              <input value={academicYear} onChange={(e) => setAcademicYear(e.target.value)} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" required />
+              <label className="block text-xs font-semibold text-[var(--text)]">Description</label>
+              <input value={description} onChange={(e) => setDescription(e.target.value)} className={fieldClass} />
             </div>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-[#171321]">Description</label>
-            <input value={description} onChange={(e) => setDescription(e.target.value)} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-purple-200 bg-[#F5F1FF] px-4 py-2 text-xs font-semibold text-[#5420B8] hover:bg-purple-100">
-              <Upload className="h-4 w-4" />
-              <span>{pdfName || 'Select PDF file (max 20 MB)'}</span>
-              <input type="file" accept="application/pdf,.pdf" onChange={handleFileChange} className="hidden" />
-            </label>
-            <label className="flex items-center gap-2 text-xs font-medium text-[#171321]">
-              <input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} />
-              Publish immediately
-            </label>
-            <button
-              type="submit"
-              disabled={busy || !pdfDataUrl}
-              className="rounded-lg bg-[#5420B8] px-5 py-2 text-sm font-semibold text-white hover:bg-[#431896] disabled:opacity-50"
-            >
-              {busy ? 'Uploading…' : 'Upload PDF'}
-            </button>
-          </div>
-        </form>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-2 text-xs font-semibold text-[var(--text)] hover:border-[var(--sun-500)] transition-colors">
+                <Upload className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+                <span>{pdfName || 'Select PDF file (max 20 MB)'}</span>
+                <input type="file" accept="application/pdf,.pdf" onChange={handleFileChange} className="hidden" />
+              </label>
+              <label className="flex items-center gap-2 text-xs font-medium text-[var(--text)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={published}
+                  onChange={(e) => setPublished(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--sun-500)]"
+                />
+                <span>Publish immediately</span>
+              </label>
+              <Button type="submit" disabled={busy || !pdfDataUrl} loading={busy}>
+                {busy ? 'Uploading…' : 'Upload PDF'}
+              </Button>
+            </div>
+          </form>
+        </Card>
 
         <div className="space-y-3">
           {prospectuses.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-500">
-              No prospectus uploaded yet.
-            </div>
+            <EmptyState
+              icon={<FileText className="h-5 w-5" aria-hidden="true" />}
+              title="No prospectus uploaded yet"
+              description="Upload your official institute brochure PDF above so students and parents can download it from the website."
+            />
           ) : (
             prospectuses.map((p) => (
-              <div key={p.id} className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+              <Card key={p.id} className="p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-start gap-3">
-                  <FileText className="mt-0.5 h-5 w-5 shrink-0 text-[#5420B8]" />
+                  <FileText className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
                   <div>
-                    <p className="font-semibold text-[#171321]">
+                    <p className="font-semibold text-[var(--text)]">
                       {p.title}{' '}
-                      <span className="ml-2 text-xs font-medium text-[#5420B8]">({p.academicYear})</span>
+                      <span className="ml-2 text-xs font-medium text-[var(--accent-text)]">({p.academicYear})</span>
                     </p>
-                    <p className="text-xs text-[#6B6578]">
-                      {formatFileSize(p.fileSizeBytes)} · {p.published ? 'Published (Live)' : p.isArchived ? 'Archived' : 'Draft'}
-                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                      <span>{formatFileSize(p.fileSizeBytes)}</span>
+                      <Badge tone={p.published ? 'success' : p.isArchived ? 'neutral' : 'warning'}>
+                        {p.published ? 'Published (Live)' : p.isArchived ? 'Archived' : 'Draft'}
+                      </Badge>
+                    </div>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -181,12 +192,15 @@ export const GrowthToolsPanel: React.FC<GrowthToolsPanelProps> = ({
                     href={p.fileUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2.5 py-1 text-xs font-semibold text-[#171321] hover:bg-gray-50"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text)] hover:bg-[var(--surface-raised)]"
                   >
-                    <Download className="h-3.5 w-3.5" /> Download
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Download</span>
                   </a>
-                  <button
+                  <Button
                     type="button"
+                    size="sm"
+                    variant="outline"
                     onClick={async () => {
                       try {
                         await api.updateProspectus(token, p.id, { published: !p.published, isArchived: false });
@@ -196,12 +210,11 @@ export const GrowthToolsPanel: React.FC<GrowthToolsPanelProps> = ({
                         onToast((err as Error).message || 'Could not update prospectus status.', 'error');
                       }
                     }}
-                    className="rounded-md border border-purple-200 px-2.5 py-1 text-xs font-semibold text-[#5420B8] hover:bg-[#F5F1FF]"
                   >
                     {p.published ? 'Unpublish' : 'Publish'}
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <IconButton
+                    label="Archive prospectus"
                     onClick={async () => {
                       try {
                         await api.updateProspectus(token, p.id, { isArchived: true, published: false });
@@ -211,13 +224,12 @@ export const GrowthToolsPanel: React.FC<GrowthToolsPanelProps> = ({
                         onToast((err as Error).message || 'Could not archive prospectus.', 'error');
                       }
                     }}
-                    className="rounded-md border border-gray-200 p-1.5 text-amber-700 hover:bg-amber-50"
-                    title="Archive"
                   >
-                    <Archive className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
+                    <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                  </IconButton>
+                  <IconButton
+                    label="Delete prospectus"
+                    className="hover:text-[var(--danger)]"
                     onClick={async () => {
                       try {
                         await api.deleteProspectus(token, p.id);
@@ -227,13 +239,11 @@ export const GrowthToolsPanel: React.FC<GrowthToolsPanelProps> = ({
                         onToast((err as Error).message || 'Could not delete prospectus.', 'error');
                       }
                     }}
-                    className="rounded-md p-1.5 text-red-600 hover:bg-red-50"
-                    title="Delete"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </IconButton>
                 </div>
-              </div>
+              </Card>
             ))
           )}
         </div>
@@ -264,41 +274,49 @@ export const GrowthToolsPanel: React.FC<GrowthToolsPanelProps> = ({
       <div className="space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-['Plus_Jakarta_Sans'] text-xl font-bold text-[#171321]">
+            <h2 className="font-display text-xl font-bold text-[var(--text)]">
               Google Maps Reviews Integration
             </h2>
-            <p className="text-sm text-[#4F4A5C]">
+            <p className="text-sm text-[var(--text-muted)]">
               Pulls real verified Google Maps reviews directly via Google Places API (New). Zero synthetic reviews are ever created.
             </p>
           </div>
-          <button
+          <Button
             type="button"
+            size="sm"
             disabled={syncingReviews}
+            loading={syncingReviews}
             onClick={() => void syncGoogleReviews()}
-            className="inline-flex items-center gap-1.5 self-start rounded-lg bg-[#5420B8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#431896] disabled:opacity-60 cursor-pointer"
+            className="self-start"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${syncingReviews ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${syncingReviews ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>{syncingReviews ? 'Syncing…' : 'Fetch Live Reviews Now'}</span>
-          </button>
+          </Button>
         </div>
 
-        <div className={`rounded-xl border p-4 text-sm ${googleReviewsStatus.configured ? 'border-emerald-200 bg-emerald-50 text-emerald-950' : 'border-amber-200 bg-amber-50 text-amber-950'}`}>
+        <div
+          className={`rounded-xl border p-4 text-sm ${
+            googleReviewsStatus.configured
+              ? 'border-[var(--success)]/35 bg-[var(--success)]/10 text-[var(--text)]'
+              : 'border-[var(--warning)]/35 bg-[var(--warning)]/10 text-[var(--text)]'
+          }`}
+        >
           <div className="flex items-start gap-2.5">
             {googleReviewsStatus.configured ? (
-              <CheckCircle2 className="mt-0.5 h-5 w-5 text-emerald-600" />
+              <CheckCircle2 className="mt-0.5 h-5 w-5 text-[var(--success)] shrink-0" aria-hidden="true" />
             ) : (
-              <AlertCircle className="mt-0.5 h-5 w-5 text-amber-600" />
+              <AlertCircle className="mt-0.5 h-5 w-5 text-[var(--warning)] shrink-0" aria-hidden="true" />
             )}
             <div>
               <p className="font-semibold">
                 {googleReviewsStatus.configured ? 'Google Places API key connected' : 'Google Places API key missing'}
               </p>
               {!googleReviewsStatus.configured ? (
-                <p className="mt-1 text-xs">
+                <p className="mt-1 text-xs text-[var(--text-muted)]">
                   Add a Google Maps / Places API key (<strong>{googleReviewsStatus.missingVars.join(', ')}</strong>). Once configured, live reviews for SAHAR INSTITUTE load automatically.
                 </p>
               ) : (
-                <p className="mt-1 text-xs">
+                <p className="mt-1 text-xs text-[var(--text-muted)]">
                   Automatically resolves SAHAR INSTITUTE&apos;s Google Maps listing or uses your configured Place ID to display genuine reviews.
                 </p>
               )}
@@ -307,114 +325,142 @@ export const GrowthToolsPanel: React.FC<GrowthToolsPanelProps> = ({
         </div>
 
         {liveReviews && (
-          <div className="rounded-xl border border-purple-200 bg-white p-5 space-y-3 shadow-xs">
+          <Card className="p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="font-display text-sm font-bold text-[#171321]">
+                <p className="font-display text-sm font-bold text-[var(--text)]">
                   {liveReviews.placeName || 'Google Maps Lookup Result'}
                 </p>
                 {liveReviews.placeId && (
-                  <p className="text-[11px] font-mono text-[#6B6675]">Place ID: {liveReviews.placeId}</p>
+                  <p className="text-[11px] font-mono text-[var(--text-muted)]">Place ID: {liveReviews.placeId}</p>
                 )}
               </div>
               {liveReviews.rating !== null && (
-                <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-900">
-                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                <Badge tone="sun" icon={<Star className="h-3 w-3 fill-current" aria-hidden="true" />}>
                   {liveReviews.rating.toFixed(1)} ({liveReviews.totalReviews ?? liveReviews.reviews.length} reviews)
-                </span>
+                </Badge>
               )}
             </div>
-            {liveReviews.message && (
-              <p className="text-xs text-[#4F4A5C]">{liveReviews.message}</p>
-            )}
+            {liveReviews.message && <p className="text-xs text-[var(--text-muted)]">{liveReviews.message}</p>}
             {liveReviews.reviews.length > 0 && (
               <div className="grid gap-3 md:grid-cols-2 pt-2">
                 {liveReviews.reviews.map((r) => (
-                  <div key={r.id} className="rounded-lg border border-gray-200 bg-[#FAF8FE] p-3 text-xs">
-                    <div className="flex items-center justify-between font-semibold text-[#171321]">
+                  <div
+                    key={r.id}
+                    className="rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-3 text-xs"
+                  >
+                    <div className="flex items-center justify-between font-semibold text-[var(--text)]">
                       <span>{r.authorName}</span>
-                      <span>{r.rating} ★</span>
+                      <span className="text-[var(--accent-text)]">{r.rating} ★</span>
                     </div>
-                    <p className="mt-1 text-[#4F4A5C] line-clamp-3">{r.text}</p>
-                    <p className="mt-1.5 font-mono text-[10px] text-[#6B6675]">ID: {r.id}</p>
+                    <p className="mt-1 text-[var(--text-muted)] line-clamp-3">{r.text}</p>
+                    <p className="mt-1.5 font-mono text-[10px] text-[var(--text-muted)]">ID: {r.id}</p>
                   </div>
                 ))}
               </div>
             )}
-          </div>
+          </Card>
         )}
 
-        <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-5 shadow-xs">
+        <Card className="p-5 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[#171321]">Official Google Reviews URL</label>
+            <label className="block text-xs font-semibold text-[var(--text)]">Official Google Reviews URL</label>
             <div className="mt-1 flex gap-2">
-              <input value={reviewsUrl} onChange={(e) => setReviewsUrl(e.target.value)} className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+              <input value={reviewsUrl} onChange={(e) => setReviewsUrl(e.target.value)} className={fieldClass} />
               {isSafeHref(reviewsUrl) && (
-                <a href={reviewsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-[#5420B8]">
-                  Test <ExternalLink className="h-3.5 w-3.5" />
+                <a
+                  href={reviewsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--surface-raised)] shrink-0"
+                >
+                  <span>Test</span>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
               )}
             </div>
           </div>
-          <label className="flex items-center gap-2 text-sm font-medium text-[#171321]">
-            <input type="checkbox" checked={reviewsVisible} onChange={(e) => setReviewsVisible(e.target.checked)} />
-            Show Google Reviews section on the public homepage
+          <label className="flex items-center gap-2 text-sm font-medium text-[var(--text)] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={reviewsVisible}
+              onChange={(e) => setReviewsVisible(e.target.checked)}
+              className="h-4 w-4 accent-[var(--sun-500)]"
+            />
+            <span>Show Google Reviews section on the public homepage</span>
           </label>
           <div>
-            <label className="block text-xs font-semibold text-[#171321]">Hidden Review IDs (one per line)</label>
-            <textarea rows={3} value={hiddenIdsText} onChange={(e) => setHiddenIdsText(e.target.value)} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-xs font-mono" />
+            <label className="block text-xs font-semibold text-[var(--text)]">Hidden Review IDs (one per line)</label>
+            <textarea
+              rows={3}
+              value={hiddenIdsText}
+              onChange={(e) => setHiddenIdsText(e.target.value)}
+              className={`${fieldClass} font-mono text-xs`}
+            />
           </div>
-          <button
+          <Button
             type="button"
             disabled={busy}
+            loading={busy}
             onClick={() =>
               void saveSettings({
                 googleReviewsUrl: reviewsUrl.trim(),
                 googleReviewsVisible: reviewsVisible,
-                googleReviewsHiddenIds: hiddenIdsText.split('\n').map((s) => s.trim()).filter(Boolean),
+                googleReviewsHiddenIds: hiddenIdsText
+                  .split('\n')
+                  .map((s) => s.trim())
+                  .filter(Boolean),
               })
             }
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#5420B8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#431896]"
           >
-            <Save className="h-4 w-4" /> Save Review Settings
-          </button>
-        </div>
+            <Save className="h-4 w-4" aria-hidden="true" />
+            <span>Save Review Settings</span>
+          </Button>
+        </Card>
       </div>
     );
   }
 
-  // Settings mode
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="flex items-center gap-2 font-['Plus_Jakarta_Sans'] text-xl font-bold text-[#171321]">
-          <Settings className="h-5 w-5 text-[#5420B8]" /> Website Settings
+        <h2 className="flex items-center gap-2 font-display text-xl font-bold text-[var(--text)]">
+          <Settings className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
+          <span>Website Settings</span>
         </h2>
-        <p className="text-sm text-[#4F4A5C]">Manage default counsellors list and integration display preferences.</p>
+        <p className="text-sm text-[var(--text-muted)]">
+          Manage default counsellors list and integration display preferences.
+        </p>
       </div>
-      <div className="max-w-xl space-y-4 rounded-xl border border-gray-200 bg-white p-5 shadow-xs">
+      <Card className="max-w-xl p-5 space-y-4">
         <div>
-          <label className="block text-xs font-semibold text-[#171321]">Admissions Counsellors (one per line)</label>
+          <label className="block text-xs font-semibold text-[var(--text)]">
+            Admissions Counsellors (one per line)
+          </label>
           <textarea
             rows={4}
             value={counsellorsText}
             onChange={(e) => setCounsellorsText(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+            className={fieldClass}
           />
         </div>
-        <button
+        <Button
           type="button"
           disabled={busy}
+          loading={busy}
           onClick={() =>
             void saveSettings({
-              counsellors: counsellorsText.split('\n').map((s) => s.trim()).filter(Boolean),
+              counsellors: counsellorsText
+                .split('\n')
+                .map((s) => s.trim())
+                .filter(Boolean),
             })
           }
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#5420B8] px-4 py-2 text-sm font-semibold text-white"
         >
-          <Save className="h-4 w-4" /> Save Website Settings
-        </button>
-      </div>
+          <Save className="h-4 w-4" aria-hidden="true" />
+          <span>Save Website Settings</span>
+        </Button>
+      </Card>
     </div>
   );
 };

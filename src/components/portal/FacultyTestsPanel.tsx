@@ -14,7 +14,6 @@ import {
 import { portalApi } from '../../lib/portalApi';
 import type {
   ExamOption,
-  ExamRecord,
   ExamStatus,
   ExamTemplateRecord,
   ExamType,
@@ -23,6 +22,7 @@ import type {
   FacultyMarksWorkspace,
   QuestionType,
 } from '../../lib/portalTypes';
+import { Badge, Button, Card, ErrorState, Skeleton, Table, ToastBanner } from '../ui/DawnUI';
 
 interface FacultyTestsPanelProps {
   mode: 'tests' | 'results';
@@ -47,14 +47,14 @@ function getStatusTextClass(status: ExamStatus): string {
   switch (status) {
     case 'approved':
     case 'live':
-      return 'text-[#15803D] font-semibold';
+      return 'text-[var(--success)] font-semibold';
     case 'returned':
-      return 'text-[#B42318] font-semibold';
+      return 'text-[var(--danger)] font-semibold';
     case 'submitted_for_approval':
     case 'scheduled':
-      return 'text-[#B45309] font-semibold';
+      return 'text-[var(--warning)] font-semibold';
     default:
-      return 'text-[#6B6675] font-medium';
+      return 'text-[var(--text-muted)] font-medium';
   }
 }
 
@@ -64,6 +64,9 @@ function defaultOptions(count: number = 4): ExamOption[] {
     return { id: `opt-${idx + 1}`, label: letter, text: '' };
   });
 }
+
+const INPUT_CLASS =
+  'w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] focus:border-[var(--sun-500)] focus:outline-none focus:ring-2 focus:ring-[var(--sun-500)]/25';
 
 export function FacultyTestsPanel({
   mode,
@@ -671,8 +674,8 @@ export function FacultyTestsPanel({
     if (loadingMarks && !marksData) {
       return (
         <div className="space-y-4" aria-label="Loading marks entry workspace">
-          <div className="h-24 rounded-xl bg-[#EDE5FF]/50 animate-pulse" />
-          <div className="h-64 rounded-xl bg-[#EDE5FF]/40 animate-pulse" />
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-64 w-full" />
         </div>
       );
     }
@@ -684,33 +687,23 @@ export function FacultyTestsPanel({
     return (
       <div className="space-y-6">
         {marksData?.migrationPending && (
-          <div className="rounded-xl border border-[#E8E3EF] bg-white px-4 py-3 text-xs text-[#6B6675]">
+          <Card className="px-4 py-3 text-xs text-[var(--text-muted)]">
             Examination and marks tables await activation (`0012_examinations_cbt.sql`) by Admin.
-          </div>
+          </Card>
         )}
 
-        {errorMessage && (
-          <div
-            role="alert"
-            className="rounded-xl border border-[#B42318]/30 bg-[#B42318]/5 px-4 py-3 text-sm text-[#B42318]"
-          >
-            {errorMessage}
-          </div>
-        )}
-
+        {errorMessage && <ErrorState message={errorMessage} />}
         {statusMessage && (
-          <div
-            role="status"
-            className="rounded-xl border border-[#15803D]/30 bg-[#15803D]/5 px-4 py-3 text-sm text-[#15803D] flex items-center gap-2"
-          >
-            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{statusMessage}</span>
-          </div>
+          <ToastBanner
+            message={statusMessage}
+            tone="success"
+            onDismiss={() => setStatusMessage('')}
+          />
         )}
 
-        <div className="rounded-xl border border-[#E8E3EF] bg-white p-5 flex flex-wrap items-center justify-between gap-4">
+        <Card className="p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
-            <label className="text-xs font-semibold text-[#171321] flex items-center gap-2">
+            <label className="text-xs font-semibold text-[var(--text)] flex items-center gap-2">
               <span>Select Examination:</span>
               <select
                 value={marksData?.selectedExamId || ''}
@@ -719,7 +712,7 @@ export function FacultyTestsPanel({
                   setSelectedExamIdForMarks(nextId);
                   void loadMarksWorkspace(nextId);
                 }}
-                className="px-3 py-2 rounded-lg border border-[#E8E3EF] bg-white text-xs font-medium text-[#171321] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/30"
+                className="px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-medium text-[var(--text)] focus:outline-none focus:border-[var(--sun-500)]"
               >
                 {(marksData?.examinations || []).length === 0 ? (
                   <option value="">No examinations available</option>
@@ -734,7 +727,7 @@ export function FacultyTestsPanel({
             </label>
 
             {activeExam && (
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B6675]">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
                 <span className={getStatusTextClass(activeExam.status)}>
                   {STATUS_LABELS[activeExam.status]}
                 </span>
@@ -748,196 +741,192 @@ export function FacultyTestsPanel({
 
           <div className="flex items-center gap-2">
             {onNavigate && (
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => onNavigate('/faculty/tests')}
-                className="px-3.5 py-2 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#5420B8] hover:bg-[#F7F3FF] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Manage Tests &amp; Questions
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => void loadMarksWorkspace(marksData?.selectedExamId || undefined)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#171321] hover:border-[#5420B8]/40 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loadingMarks ? 'animate-spin' : ''}`} aria-hidden="true" />
               <span>Refresh</span>
-            </button>
+            </Button>
           </div>
-        </div>
+        </Card>
 
         {activeExam && (marksData?.cbtAttempts || []).length > 0 && (
-          <section className="rounded-xl border border-[#E8E3EF] bg-white p-6 space-y-3">
-            <h2 className="font-display text-base font-bold text-[#171321]">
+          <Card className="p-6 space-y-3">
+            <h2 className="font-display text-base font-bold text-[var(--text)]">
               Online CBT Attempt Scores
             </h2>
-            <div className="overflow-x-auto border-t border-[#E8E3EF]">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[#E8E3EF] text-xs text-[#6B6675]">
-                    <th className="py-2.5 pr-4 font-medium">Student</th>
-                    <th className="py-2.5 px-4 font-medium">Reg ID</th>
-                    <th className="py-2.5 px-4 font-medium">Status</th>
-                    <th className="py-2.5 px-4 font-medium text-right">Score</th>
-                    <th className="py-2.5 pl-4 font-medium text-right">C / W / Blank</th>
+            <Table>
+              <thead>
+                <tr className="border-b border-[var(--border)] bg-[var(--surface-raised)] text-xs text-[var(--text-muted)]">
+                  <th className="py-2.5 px-4 font-medium">Student</th>
+                  <th className="py-2.5 px-4 font-medium">Reg ID</th>
+                  <th className="py-2.5 px-4 font-medium">Status</th>
+                  <th className="py-2.5 px-4 font-medium text-right">Score</th>
+                  <th className="py-2.5 px-4 font-medium text-right">C / W / Blank</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border)]">
+                {(marksData?.cbtAttempts || []).map((att) => (
+                  <tr key={att.id}>
+                    <td className="py-2.5 px-4 font-semibold text-[var(--text)]">
+                      {att.studentName || 'Student'}
+                    </td>
+                    <td className="py-2.5 px-4 font-mono text-xs text-[var(--text-muted)] tabular-nums">
+                      {att.admissionNumber || '—'}
+                    </td>
+                    <td className="py-2.5 px-4 capitalize text-xs text-[var(--success)] font-semibold">
+                      {att.status.replace('_', ' ')}
+                    </td>
+                    <td className="py-2.5 px-4 text-right font-mono font-semibold text-[var(--text)] tabular-nums">
+                      {att.autoScore}
+                    </td>
+                    <td className="py-2.5 px-4 text-right font-mono text-xs text-[var(--text-muted)] tabular-nums">
+                      {att.correctCount} / {att.wrongCount} / {att.unansweredCount}
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E8E3EF]">
-                  {(marksData?.cbtAttempts || []).map((att) => (
-                    <tr key={att.id}>
-                      <td className="py-2.5 pr-4 font-semibold text-[#171321]">
-                        {att.studentName || 'Student'}
-                      </td>
-                      <td className="py-2.5 px-4 font-mono text-xs text-[#6B6675] tabular-nums">
-                        {att.admissionNumber || '—'}
-                      </td>
-                      <td className="py-2.5 px-4 capitalize text-xs text-[#15803D] font-semibold">
-                        {att.status.replace('_', ' ')}
-                      </td>
-                      <td className="py-2.5 px-4 text-right font-mono font-semibold text-[#171321] tabular-nums">
-                        {att.autoScore}
-                      </td>
-                      <td className="py-2.5 pl-4 text-right font-mono text-xs text-[#6B6675] tabular-nums">
-                        {att.correctCount} / {att.wrongCount} / {att.unansweredCount}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
+                ))}
+              </tbody>
+            </Table>
+          </Card>
         )}
 
-        <section className="rounded-xl border border-[#E8E3EF] bg-white p-6 space-y-4">
+        <Card className="p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-base font-bold text-[#171321]">
+              <h2 className="font-display text-base font-bold text-[var(--text)]">
                 Subject-Wise Marks Entry
               </h2>
-              <p className="text-xs text-[#6B6675] mt-0.5">
+              <p className="text-xs text-[var(--text-muted)] mt-0.5">
                 Faculty can save drafts and submit marks for Admin review. Only Admin can approve and finalize official results.
               </p>
             </div>
             {isLocked && (
-              <span className="text-xs font-semibold text-[#15803D]">
+              <Badge tone="success" icon={<CheckCircle2 className="h-3 w-3" aria-hidden="true" />}>
                 Approved &amp; Locked by Admin
-              </span>
+              </Badge>
             )}
           </div>
 
           {!activeExam ? (
-            <p className="py-6 text-sm text-[#6B6675]">
+            <p className="py-6 text-sm text-[var(--text-muted)]">
               Create an online or offline examination first to enter or review student marks.
             </p>
           ) : (marksData?.marks || []).length === 0 ? (
-            <p className="py-6 text-sm text-[#6B6675]">
+            <p className="py-6 text-sm text-[var(--text-muted)]">
               No active enrolled students found in this examination&apos;s batch.
             </p>
           ) : (
             <>
-              <div className="overflow-x-auto border-t border-[#E8E3EF]">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-[#E8E3EF] text-xs text-[#6B6675]">
-                      <th className="py-3 pr-4 font-medium">Student</th>
-                      <th className="py-3 px-4 font-medium">Reg ID</th>
-                      <th className="py-3 px-4 font-medium">Subject</th>
-                      <th className="py-3 px-4 font-medium">Obtained / Max</th>
-                      <th className="py-3 px-4 font-medium">Remarks</th>
-                      <th className="py-3 pl-4 font-medium">State</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E8E3EF]">
-                    {(marksData?.marks || []).map((row) => {
-                      const key = `${row.examSubjectId}:${row.studentId}`;
-                      const draft = markDrafts[key] || { marks: '', remarks: '' };
-                      return (
-                        <tr key={key}>
-                          <td className="py-3 pr-4 font-semibold text-[#171321] whitespace-nowrap">
-                            {row.studentName}
-                          </td>
-                          <td className="py-3 px-4 font-mono text-xs text-[#6B6675] tabular-nums whitespace-nowrap">
-                            {row.admissionNumber}
-                          </td>
-                          <td className="py-3 px-4 text-[#171321] whitespace-nowrap">
-                            {row.subjectName}
-                          </td>
-                          <td className="py-3 px-4 whitespace-nowrap">
-                            <div className="inline-flex items-center gap-1.5">
-                              <input
-                                type="number"
-                                min={0}
-                                max={row.maxMarks}
-                                step="0.25"
-                                disabled={isLocked}
-                                aria-label={`Marks for ${row.studentName} in ${row.subjectName}`}
-                                value={draft.marks}
-                                onChange={(e) =>
-                                  setMarkDrafts((prev) => ({
-                                    ...prev,
-                                    [key]: { ...draft, marks: e.target.value },
-                                  }))
-                                }
-                                className="w-24 px-2.5 py-1.5 rounded-lg border border-[#E8E3EF] font-mono text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-[#5420B8]/30 disabled:bg-[#FAF8FE]"
-                              />
-                              <span className="font-mono text-xs text-[#6B6675] tabular-nums">
-                                / {row.maxMarks}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="py-3 px-4">
+              <Table>
+                <thead>
+                  <tr className="border-b border-[var(--border)] bg-[var(--surface-raised)] text-xs text-[var(--text-muted)]">
+                    <th className="py-3 px-4 font-medium">Student</th>
+                    <th className="py-3 px-4 font-medium">Reg ID</th>
+                    <th className="py-3 px-4 font-medium">Subject</th>
+                    <th className="py-3 px-4 font-medium">Obtained / Max</th>
+                    <th className="py-3 px-4 font-medium">Remarks</th>
+                    <th className="py-3 px-4 font-medium">State</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border)]">
+                  {(marksData?.marks || []).map((row) => {
+                    const key = `${row.examSubjectId}:${row.studentId}`;
+                    const draft = markDrafts[key] || { marks: '', remarks: '' };
+                    return (
+                      <tr key={key}>
+                        <td className="py-3 px-4 font-semibold text-[var(--text)] whitespace-nowrap">
+                          {row.studentName}
+                        </td>
+                        <td className="py-3 px-4 font-mono text-xs text-[var(--text-muted)] tabular-nums whitespace-nowrap">
+                          {row.admissionNumber}
+                        </td>
+                        <td className="py-3 px-4 text-[var(--text)] whitespace-nowrap">
+                          {row.subjectName}
+                        </td>
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
                             <input
-                              type="text"
-                              maxLength={200}
+                              type="number"
+                              min={0}
+                              max={row.maxMarks}
+                              step="0.25"
                               disabled={isLocked}
-                              placeholder="Optional note..."
-                              aria-label={`Remarks for ${row.studentName}`}
-                              value={draft.remarks}
+                              aria-label={`Marks for ${row.studentName} in ${row.subjectName}`}
+                              value={draft.marks}
                               onChange={(e) =>
                                 setMarkDrafts((prev) => ({
                                   ...prev,
-                                  [key]: { ...draft, remarks: e.target.value },
+                                  [key]: { ...draft, marks: e.target.value },
                                 }))
                               }
-                              className="w-44 px-2.5 py-1.5 rounded-lg border border-[#E8E3EF] text-xs focus:outline-none focus:ring-2 focus:ring-[#5420B8]/30 disabled:bg-[#FAF8FE]"
+                              className="w-24 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] font-mono text-xs tabular-nums focus:outline-none focus:border-[var(--sun-500)] disabled:bg-[var(--surface-raised)]"
                             />
-                          </td>
-                          <td className="py-3 pl-4 text-xs capitalize whitespace-nowrap text-[#6B6675]">
-                            {row.status}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                            <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
+                              / {row.maxMarks}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <input
+                            type="text"
+                            maxLength={200}
+                            disabled={isLocked}
+                            placeholder="Optional note..."
+                            aria-label={`Remarks for ${row.studentName}`}
+                            value={draft.remarks}
+                            onChange={(e) =>
+                              setMarkDrafts((prev) => ({
+                                ...prev,
+                                [key]: { ...draft, remarks: e.target.value },
+                              }))
+                            }
+                            className="w-44 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] text-xs focus:outline-none focus:border-[var(--sun-500)] disabled:bg-[var(--surface-raised)]"
+                          />
+                        </td>
+                        <td className="py-3 px-4 text-xs capitalize whitespace-nowrap text-[var(--text-muted)]">
+                          {row.status}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </Table>
 
               {!isLocked && (
                 <div className="pt-3 flex flex-wrap items-center justify-end gap-3">
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
+                    size="sm"
                     disabled={savingMarks}
                     onClick={() => void handleSaveMarks(false)}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#171321] hover:bg-[#FAF8FE] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Save className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Save Draft Marks</span>
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
                     disabled={savingMarks}
                     onClick={() => void handleSaveMarks(true)}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#5420B8] text-white text-xs font-semibold hover:bg-[#6D28D9] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Send className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{savingMarks ? 'Submitting...' : 'Submit for Admin Approval'}</span>
-                  </button>
+                  </Button>
                 </div>
               )}
             </>
           )}
-        </section>
+        </Card>
       </div>
     );
   }
@@ -946,8 +935,8 @@ export function FacultyTestsPanel({
   if (loadingTests && !testsData) {
     return (
       <div className="space-y-4" aria-label="Loading tests and question builder">
-        <div className="h-24 rounded-xl bg-[#EDE5FF]/50 animate-pulse" />
-        <div className="h-64 rounded-xl bg-[#EDE5FF]/40 animate-pulse" />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-64 w-full" />
       </div>
     );
   }
@@ -955,28 +944,18 @@ export function FacultyTestsPanel({
   return (
     <div className="space-y-6">
       {testsData?.migrationPending && (
-        <div className="rounded-xl border border-[#E8E3EF] bg-white px-4 py-3 text-xs text-[#6B6675]">
+        <Card className="px-4 py-3 text-xs text-[var(--text-muted)]">
           Examinations and CBT tables (`0012_examinations_cbt.sql`) await database activation by Admin.
-        </div>
+        </Card>
       )}
 
-      {errorMessage && (
-        <div
-          role="alert"
-          className="rounded-xl border border-[#B42318]/30 bg-[#B42318]/5 px-4 py-3 text-sm text-[#B42318]"
-        >
-          {errorMessage}
-        </div>
-      )}
-
+      {errorMessage && <ErrorState message={errorMessage} />}
       {statusMessage && (
-        <div
-          role="status"
-          className="rounded-xl border border-[#15803D]/30 bg-[#15803D]/5 px-4 py-3 text-sm text-[#15803D] flex items-center gap-2"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{statusMessage}</span>
-        </div>
+        <ToastBanner
+          message={statusMessage}
+          tone="success"
+          onDismiss={() => setStatusMessage('')}
+        />
       )}
 
       {/* Sub-navigation bar */}
@@ -984,7 +963,7 @@ export function FacultyTestsPanel({
         <div
           role="tablist"
           aria-label="Test builder sections"
-          className="inline-flex items-center gap-1 p-1 bg-white border border-[#E8E3EF] rounded-lg overflow-x-auto max-w-full"
+          className="inline-flex items-center gap-1 p-1 bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl overflow-x-auto max-w-full"
         >
           {[
             { id: 'exams' as const, label: 'Examinations & CBT', icon: ClipboardList },
@@ -997,10 +976,10 @@ export function FacultyTestsPanel({
               role="tab"
               aria-selected={builderTab === id}
               onClick={() => setBuilderTab(id)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 builderTab === id
-                  ? 'bg-[#F7F3FF] text-[#5420B8]'
-                  : 'text-[#6B6675] hover:text-[#171321]'
+                  ? 'bg-[var(--sun-500)] text-[var(--ink-950)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text)]'
               }`}
             >
               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1009,258 +988,253 @@ export function FacultyTestsPanel({
           ))}
         </div>
 
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="sm"
           onClick={() => void loadTestsWorkspace()}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#E8E3EF] bg-white text-xs font-semibold text-[#171321] hover:border-[#5420B8]/40 whitespace-nowrap shrink-0 cursor-pointer"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loadingTests ? 'animate-spin' : ''}`} aria-hidden="true" />
           <span>Refresh</span>
-        </button>
+        </Button>
       </div>
 
       {/* TAB 1: EXAMINATIONS & CBT */}
       {builderTab === 'exams' && (
         <div className="space-y-6">
-          <form
-            onSubmit={handleCreateExam}
-            className="rounded-xl border border-[#E8E3EF] bg-white p-6 space-y-4"
-          >
-            <div>
-              <h2 className="font-display text-base font-bold text-[#171321]">
-                Create Online CBT or Offline Examination
-              </h2>
-              <p className="text-xs text-[#6B6675] mt-0.5">
-                Configure timing, marks scheme, and subject breakdown—or pre-fill from a batch template.
-              </p>
-            </div>
+          <Card className="p-6">
+            <form onSubmit={handleCreateExam} className="space-y-4">
+              <div>
+                <h2 className="font-display text-base font-bold text-[var(--text)]">
+                  Create Online CBT or Offline Examination
+                </h2>
+                <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                  Configure timing, marks scheme, and subject breakdown—or pre-fill from a batch template.
+                </p>
+              </div>
 
-            {batches.length === 0 ? (
-              <p className="text-sm text-[#6B6675]">
-                No batches assigned to your faculty profile yet. Contact Admin for batch assignment.
-              </p>
-            ) : (
-              <>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <label className="space-y-1 text-xs">
-                    <span className="font-medium text-[#171321]">Batch</span>
-                    <select
-                      required
-                      value={examBatchId}
-                      onChange={(e) => handleBatchSelectionChange(e.target.value)}
-                      className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-sm text-[#171321]"
-                    >
-                      {batches.map((b) => (
-                        <option key={b.batchId} value={b.batchId}>
-                          {b.batchName}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+              {batches.length === 0 ? (
+                <p className="text-sm text-[var(--text-muted)]">
+                  No batches assigned to your faculty profile yet. Contact Admin for batch assignment.
+                </p>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <label className="space-y-1 text-xs">
+                      <span className="font-medium text-[var(--text)]">Batch</span>
+                      <select
+                        required
+                        value={examBatchId}
+                        onChange={(e) => handleBatchSelectionChange(e.target.value)}
+                        className={INPUT_CLASS}
+                      >
+                        {batches.map((b) => (
+                          <option key={b.batchId} value={b.batchId}>
+                            {b.batchName}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
 
-                  <label className="space-y-1 text-xs">
-                    <span className="font-medium text-[#171321]">Apply Batch Template</span>
-                    <select
-                      value={examTemplateId}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setExamTemplateId(val);
-                        const tpl = templates.find((t) => t.id === val);
-                        if (tpl) applyTemplateToExamForm(tpl);
-                      }}
-                      className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-sm text-[#171321]"
-                    >
-                      <option value="">Custom settings (no template)</option>
-                      {templatesForExamBatch.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.name} ({t.defaultDurationMinutes} min · +{t.defaultMarksPerQuestion}/-{t.defaultNegativeMarks})
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                    <label className="space-y-1 text-xs">
+                      <span className="font-medium text-[var(--text)]">Apply Batch Template</span>
+                      <select
+                        value={examTemplateId}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setExamTemplateId(val);
+                          const tpl = templates.find((t) => t.id === val);
+                          if (tpl) applyTemplateToExamForm(tpl);
+                        }}
+                        className={INPUT_CLASS}
+                      >
+                        <option value="">Custom settings (no template)</option>
+                        {templatesForExamBatch.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name} ({t.defaultDurationMinutes} min · +{t.defaultMarksPerQuestion}/-{t.defaultNegativeMarks})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
 
-                  <label className="space-y-1 text-xs">
-                    <span className="font-medium text-[#171321]">Mode</span>
-                    <select
-                      value={examType}
-                      onChange={(e) => setExamType(e.target.value as ExamType)}
-                      className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-sm text-[#171321]"
-                    >
-                      <option value="online">Online CBT</option>
-                      <option value="offline">Offline Classroom Exam</option>
-                    </select>
-                  </label>
+                    <label className="space-y-1 text-xs">
+                      <span className="font-medium text-[var(--text)]">Mode</span>
+                      <select
+                        value={examType}
+                        onChange={(e) => setExamType(e.target.value as ExamType)}
+                        className={INPUT_CLASS}
+                      >
+                        <option value="online">Online CBT</option>
+                        <option value="offline">Offline Classroom Exam</option>
+                      </select>
+                    </label>
 
-                  <label className="md:col-span-2 space-y-1 text-xs">
-                    <span className="font-medium text-[#171321]">Examination Title</span>
-                    <input
-                      required
-                      minLength={3}
-                      placeholder="e.g. JEE Main Part Test 04 — Mechanics & Thermodynamics"
-                      value={examTitle}
-                      onChange={(e) => setExamTitle(e.target.value)}
-                      className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm text-[#171321]"
-                    />
-                  </label>
+                    <label className="md:col-span-2 space-y-1 text-xs">
+                      <span className="font-medium text-[var(--text)]">Examination Title</span>
+                      <input
+                        required
+                        minLength={3}
+                        placeholder="e.g. JEE Main Part Test 04 — Mechanics & Thermodynamics"
+                        value={examTitle}
+                        onChange={(e) => setExamTitle(e.target.value)}
+                        className={INPUT_CLASS}
+                      />
+                    </label>
 
-                  <label className="space-y-1 text-xs">
-                    <span className="font-medium text-[#171321]">Exam Date</span>
-                    <input
-                      type="date"
-                      required
-                      value={examDate}
-                      onChange={(e) => setExamDate(e.target.value)}
-                      className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm font-mono tabular-nums"
-                    />
-                  </label>
+                    <label className="space-y-1 text-xs">
+                      <span className="font-medium text-[var(--text)]">Exam Date</span>
+                      <input
+                        type="date"
+                        required
+                        value={examDate}
+                        onChange={(e) => setExamDate(e.target.value)}
+                        className={`${INPUT_CLASS} font-mono tabular-nums`}
+                      />
+                    </label>
 
-                  <label className="space-y-1 text-xs">
-                    <span className="font-medium text-[#171321]">Duration (Minutes)</span>
-                    <input
-                      type="number"
-                      required
-                      min={5}
-                      max={600}
-                      value={examDuration}
-                      onChange={(e) => setExamDuration(e.target.value)}
-                      className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm font-mono tabular-nums"
-                    />
-                  </label>
+                    <label className="space-y-1 text-xs">
+                      <span className="font-medium text-[var(--text)]">Duration (Minutes)</span>
+                      <input
+                        type="number"
+                        required
+                        min={5}
+                        max={600}
+                        value={examDuration}
+                        onChange={(e) => setExamDuration(e.target.value)}
+                        className={`${INPUT_CLASS} font-mono tabular-nums`}
+                      />
+                    </label>
 
-                  <label className="space-y-1 text-xs">
-                    <span className="font-medium text-[#171321]">Total Marks</span>
-                    <input
-                      type="number"
-                      required
-                      min={1}
-                      max={5000}
-                      value={examTotalMarks}
-                      onChange={(e) => setExamTotalMarks(e.target.value)}
-                      className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm font-mono tabular-nums"
-                    />
-                  </label>
+                    <label className="space-y-1 text-xs">
+                      <span className="font-medium text-[var(--text)]">Total Marks</span>
+                      <input
+                        type="number"
+                        required
+                        min={1}
+                        max={5000}
+                        value={examTotalMarks}
+                        onChange={(e) => setExamTotalMarks(e.target.value)}
+                        className={`${INPUT_CLASS} font-mono tabular-nums`}
+                      />
+                    </label>
 
-                  <label className="space-y-1 text-xs">
-                    <span className="font-medium text-[#171321]">Passing Marks</span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={5000}
-                      value={examPassingMarks}
-                      onChange={(e) => setExamPassingMarks(e.target.value)}
-                      className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm font-mono tabular-nums"
-                    />
-                  </label>
-                </div>
+                    <label className="space-y-1 text-xs">
+                      <span className="font-medium text-[var(--text)]">Passing Marks</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={5000}
+                        value={examPassingMarks}
+                        onChange={(e) => setExamPassingMarks(e.target.value)}
+                        className={`${INPUT_CLASS} font-mono tabular-nums`}
+                      />
+                    </label>
+                  </div>
 
-                {/* Subjects Selection */}
-                <div className="space-y-2">
-                  <p className="text-xs font-medium text-[#171321]">
-                    Included Subjects &amp; Subject Maximum Marks
-                  </p>
-                  {selectedExamBatchSubjects.length === 0 ? (
-                    <p className="text-xs text-[#6B6675]">
-                      No subjects assigned for this batch yet.
+                  {/* Subjects Selection */}
+                  <div className="space-y-2">
+                    <p className="text-xs font-medium text-[var(--text)]">
+                      Included Subjects &amp; Subject Maximum Marks
                     </p>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                      {selectedExamBatchSubjects.map((sub) => {
-                        const cfg = examSubjectMarks[sub.id] || { selected: false, maxMarks: '100' };
-                        return (
-                          <div
-                            key={sub.id}
-                            className="flex items-center justify-between gap-2 rounded-lg border border-[#E8E3EF] px-3 py-2"
-                          >
-                            <label className="flex items-center gap-2 text-xs font-medium text-[#171321] cursor-pointer">
+                    {selectedExamBatchSubjects.length === 0 ? (
+                      <p className="text-xs text-[var(--text-muted)]">
+                        No subjects assigned for this batch yet.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                        {selectedExamBatchSubjects.map((sub) => {
+                          const cfg = examSubjectMarks[sub.id] || { selected: false, maxMarks: '100' };
+                          return (
+                            <div
+                              key={sub.id}
+                              className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)]/40 px-3 py-2"
+                            >
+                              <label className="flex items-center gap-2 text-xs font-medium text-[var(--text)] cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={cfg.selected}
+                                  onChange={(e) =>
+                                    setExamSubjectMarks((prev) => ({
+                                      ...prev,
+                                      [sub.id]: { ...cfg, selected: e.target.checked },
+                                    }))
+                                  }
+                                  className="rounded accent-[var(--sun-500)]"
+                                />
+                                <span>{sub.name}</span>
+                              </label>
                               <input
-                                type="checkbox"
-                                checked={cfg.selected}
+                                type="number"
+                                min={1}
+                                max={2000}
+                                disabled={!cfg.selected}
+                                aria-label={`Max marks for ${sub.name}`}
+                                value={cfg.maxMarks}
                                 onChange={(e) =>
                                   setExamSubjectMarks((prev) => ({
                                     ...prev,
-                                    [sub.id]: { ...cfg, selected: e.target.checked },
+                                    [sub.id]: { ...cfg, maxMarks: e.target.value },
                                   }))
                                 }
-                                className="rounded accent-[#5420B8]"
+                                className="w-20 rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs font-mono text-[var(--text)] tabular-nums disabled:opacity-50"
                               />
-                              <span>{sub.name}</span>
-                            </label>
-                            <input
-                              type="number"
-                              min={1}
-                              max={2000}
-                              disabled={!cfg.selected}
-                              aria-label={`Max marks for ${sub.name}`}
-                              value={cfg.maxMarks}
-                              onChange={(e) =>
-                                setExamSubjectMarks((prev) => ({
-                                  ...prev,
-                                  [sub.id]: { ...cfg, maxMarks: e.target.value },
-                                }))
-                              }
-                              className="w-20 rounded border border-[#E8E3EF] px-2 py-1 text-xs font-mono tabular-nums disabled:opacity-50"
-                            />
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <label className="space-y-1 text-xs">
-                    <span className="font-medium text-[#171321]">Initial Publish State</span>
-                    <select
-                      value={examStatus}
-                      onChange={(e) =>
-                        setExamStatus(e.target.value as 'draft' | 'scheduled' | 'live')
-                      }
-                      className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-sm text-[#171321]"
-                    >
-                      <option value="draft">Draft (hidden from students)</option>
-                      <option value="scheduled">Scheduled (visible, locked until live)</option>
-                      <option value="live">Live for CBT (students can start immediately)</option>
-                    </select>
-                  </label>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <label className="space-y-1 text-xs">
+                      <span className="font-medium text-[var(--text)]">Initial Publish State</span>
+                      <select
+                        value={examStatus}
+                        onChange={(e) =>
+                          setExamStatus(e.target.value as 'draft' | 'scheduled' | 'live')
+                        }
+                        className={INPUT_CLASS}
+                      >
+                        <option value="draft">Draft (hidden from students)</option>
+                        <option value="scheduled">Scheduled (visible, locked until live)</option>
+                        <option value="live">Live for CBT (students can start immediately)</option>
+                      </select>
+                    </label>
 
-                  <label className="flex items-center gap-2.5 text-xs font-medium text-[#171321] pt-5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={examShowImmediate}
-                      onChange={(e) => setExamShowImmediate(e.target.checked)}
-                      className="rounded accent-[#5420B8]"
+                    <label className="flex items-center gap-2.5 text-xs font-medium text-[var(--text)] pt-5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={examShowImmediate}
+                        onChange={(e) => setExamShowImmediate(e.target.checked)}
+                        className="rounded accent-[var(--sun-500)]"
+                      />
+                      <span>Release CBT score &amp; solution breakdown immediately on submit</span>
+                    </label>
+                  </div>
+
+                  <label className="block space-y-1 text-xs">
+                    <span className="font-medium text-[var(--text)]">Candidate Instructions</span>
+                    <textarea
+                      rows={2}
+                      placeholder="Instructions displayed on the CBT start screen..."
+                      value={examInstructions}
+                      onChange={(e) => setExamInstructions(e.target.value)}
+                      className={INPUT_CLASS}
                     />
-                    <span>Release CBT score &amp; solution breakdown immediately on submit</span>
                   </label>
-                </div>
 
-                <label className="block space-y-1 text-xs">
-                  <span className="font-medium text-[#171321]">Candidate Instructions</span>
-                  <textarea
-                    rows={2}
-                    placeholder="Instructions displayed on the CBT start screen..."
-                    value={examInstructions}
-                    onChange={(e) => setExamInstructions(e.target.value)}
-                    className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm text-[#171321]"
-                  />
-                </label>
-
-                <button
-                  type="submit"
-                  disabled={savingExam}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#5420B8] text-white text-xs font-semibold hover:bg-[#6D28D9] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{savingExam ? 'Creating...' : 'Create Examination'}</span>
-                </button>
-              </>
-            )}
-          </form>
+                  <Button type="submit" variant="primary" size="sm" disabled={savingExam}>
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{savingExam ? 'Creating...' : 'Create Examination'}</span>
+                  </Button>
+                </>
+              )}
+            </form>
+          </Card>
 
           {/* Examinations List */}
-          <section className="rounded-xl border border-[#E8E3EF] bg-white divide-y divide-[#E8E3EF]">
+          <Card className="divide-y divide-[var(--border)]">
             {examinations.length === 0 ? (
-              <div className="p-8 text-center text-sm text-[#6B6675]">
+              <div className="p-8 text-center text-sm text-[var(--text-muted)]">
                 No examinations created yet for your assigned batches.
               </div>
             ) : (
@@ -1271,12 +1245,12 @@ export function FacultyTestsPanel({
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-baseline gap-2">
-                      <h3 className="font-display text-sm font-bold text-[#171321]">{ex.title}</h3>
+                      <h3 className="font-display text-sm font-bold text-[var(--text)]">{ex.title}</h3>
                       <span className={`text-xs ${getStatusTextClass(ex.status)}`}>
                         {STATUS_LABELS[ex.status]}
                       </span>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B6675]">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
                       <span>{ex.examType === 'online' ? 'Online CBT' : 'Offline Exam'}</span>
                       <span aria-hidden="true">·</span>
                       <span>{ex.batchName}</span>
@@ -1299,16 +1273,16 @@ export function FacultyTestsPanel({
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     {ex.examType === 'online' && (
-                      <button
-                        type="button"
+                      <Button
+                        variant="outline"
+                        size="sm"
                         onClick={() => {
                           setBuilderExamId(ex.id);
                           setBuilderTab('questions');
                         }}
-                        className="px-3 py-1.5 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#5420B8] hover:bg-[#F7F3FF] whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         Manage Questions ({ex.questionCount})
-                      </button>
+                      </Button>
                     )}
 
                     {ex.status !== 'approved' && (
@@ -1319,7 +1293,7 @@ export function FacultyTestsPanel({
                         onChange={(e) =>
                           void handleExamStatusUpdate(ex.id, e.target.value as ExamStatus)
                         }
-                        className="px-2.5 py-1.5 rounded-lg border border-[#E8E3EF] bg-white text-xs font-medium text-[#171321]"
+                        className="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-medium text-[var(--text)]"
                       >
                         <option value="draft">Draft</option>
                         <option value="scheduled">Scheduled</option>
@@ -1330,40 +1304,40 @@ export function FacultyTestsPanel({
                     )}
 
                     {onNavigate && (
-                      <button
-                        type="button"
+                      <Button
+                        variant="outline"
+                        size="sm"
                         onClick={() => onNavigate('/faculty/results')}
-                        className="px-3 py-1.5 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#171321] hover:bg-[#FAF8FE] whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         Marks &amp; Scores
-                      </button>
+                      </Button>
                     )}
 
                     {ex.status !== 'approved' &&
                       (confirmDeleteExamId === ex.id ? (
                         <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
+                          <Button
+                            variant="danger"
+                            size="sm"
                             disabled={busyId === ex.id}
                             onClick={() => void handleDeleteExam(ex.id)}
-                            className="px-2.5 py-1.5 rounded-lg bg-[#B42318] text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             Confirm Delete
-                          </button>
-                          <button
-                            type="button"
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
                             onClick={() => setConfirmDeleteExamId(null)}
-                            className="px-2 py-1.5 text-xs text-[#6B6675] hover:text-[#171321] cursor-pointer"
                           >
                             Cancel
-                          </button>
+                          </Button>
                         </div>
                       ) : (
                         <button
                           type="button"
                           aria-label={`Delete examination ${ex.title}`}
                           onClick={() => setConfirmDeleteExamId(ex.id)}
-                          className="p-2 rounded-lg border border-[#E8E3EF] text-[#6B6675] hover:text-[#B42318] hover:border-[#B42318]/40 cursor-pointer"
+                          className="p-2 rounded-lg border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--danger)] hover:border-[var(--danger)]/40 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -1372,15 +1346,15 @@ export function FacultyTestsPanel({
                 </div>
               ))
             )}
-          </section>
+          </Card>
         </div>
       )}
 
       {/* TAB 2: CUSTOM QUESTION & OPTIONS BUILDER */}
       {builderTab === 'questions' && (
         <div className="space-y-6">
-          <div className="rounded-xl border border-[#E8E3EF] bg-white p-5 flex flex-wrap items-center justify-between gap-4">
-            <label className="text-xs font-semibold text-[#171321] flex items-center gap-2">
+          <Card className="p-5 flex flex-wrap items-center justify-between gap-4">
+            <label className="text-xs font-semibold text-[var(--text)] flex items-center gap-2">
               <span>Target CBT Exam:</span>
               <select
                 value={builderExamId}
@@ -1388,7 +1362,7 @@ export function FacultyTestsPanel({
                   setBuilderExamId(e.target.value);
                   resetQuestionForm();
                 }}
-                className="px-3 py-2 rounded-lg border border-[#E8E3EF] bg-white text-xs font-medium text-[#171321]"
+                className="px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-medium text-[var(--text)]"
               >
                 {examinations.length === 0 ? (
                   <option value="">Create an examination first</option>
@@ -1402,283 +1376,279 @@ export function FacultyTestsPanel({
               </select>
             </label>
 
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => setShowBulkPaste((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#5420B8] hover:bg-[#F7F3FF] whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Upload className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{showBulkPaste ? 'Hide Bulk JSON Upload' : 'Bulk Upload JSON'}</span>
-            </button>
-          </div>
+            </Button>
+          </Card>
 
           {showBulkPaste && (
-            <form
-              onSubmit={handleBulkJsonUpload}
-              className="rounded-xl border border-[#E8E3EF] bg-white p-6 space-y-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="font-display text-sm font-bold text-[#171321]">
-                    Bulk Upload Questions (JSON Array)
-                  </h3>
-                  <p className="text-xs text-[#6B6675]">
-                    Upload multiple custom questions with 2–8 options, timing/marks per question, and multiple or single correct answers.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setBulkJson(
-                      JSON.stringify(
-                        [
-                          {
-                            questionType: 'single_choice',
-                            questionText: 'What is the SI unit of magnetic flux?',
-                            options: [
-                              { id: 'a', label: 'A', text: 'Tesla' },
-                              { id: 'b', label: 'B', text: 'Weber' },
-                              { id: 'c', label: 'C', text: 'Henry' },
-                              { id: 'd', label: 'D', text: 'Gauss' },
-                            ],
-                            correctOptionIds: ['b'],
-                            marks: 4,
-                            negativeMarks: 1,
-                            explanation: 'Magnetic flux is measured in Weber (Wb).',
-                          },
-                        ],
-                        null,
-                        2,
-                      ),
-                    )
-                  }
-                  className="text-xs font-semibold text-[#5420B8] hover:underline cursor-pointer"
-                >
-                  Insert Sample Format
-                </button>
-              </div>
-              <textarea
-                rows={7}
-                required
-                placeholder="Paste JSON array of questions..."
-                value={bulkJson}
-                onChange={(e) => setBulkJson(e.target.value)}
-                className="w-full rounded-lg border border-[#E8E3EF] p-3 font-mono text-xs text-[#171321]"
-              />
-              <button
-                type="submit"
-                disabled={savingBulk || !builderExamId}
-                className="px-4 py-2 rounded-lg bg-[#5420B8] text-white text-xs font-semibold hover:bg-[#6D28D9] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {savingBulk ? 'Uploading...' : 'Upload All Questions'}
-              </button>
-            </form>
-          )}
-
-          <form
-            onSubmit={handleSaveQuestion}
-            className="rounded-xl border border-[#E8E3EF] bg-white p-6 space-y-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-base font-bold text-[#171321]">
-                {editingQId ? 'Edit Question' : 'Add Custom Question & Options'}
-              </h2>
-              {editingQId && (
-                <button
-                  type="button"
-                  onClick={resetQuestionForm}
-                  className="text-xs font-semibold text-[#6B6675] hover:text-[#171321] cursor-pointer"
-                >
-                  Cancel Edit
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <label className="space-y-1 text-xs">
-                <span className="font-medium text-[#171321]">Answer Mode</span>
-                <select
-                  value={qType}
-                  onChange={(e) => {
-                    const nextType = e.target.value as QuestionType;
-                    setQType(nextType);
-                    if (nextType === 'single_choice' && qCorrectIds.length > 1) {
-                      setQCorrectIds([qCorrectIds[0]]);
-                    }
-                  }}
-                  className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-sm text-[#171321]"
-                >
-                  <option value="single_choice">Single Correct Choice</option>
-                  <option value="multiple_choice">Multiple Correct Choices</option>
-                </select>
-              </label>
-
-              <label className="space-y-1 text-xs">
-                <span className="font-medium text-[#171321]">Subject Tag</span>
-                <select
-                  value={qSubjectId}
-                  onChange={(e) => setQSubjectId(e.target.value)}
-                  className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-sm text-[#171321]"
-                >
-                  <option value="">General / Mixed</option>
-                  {builderBatchSubjects.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="space-y-1 text-xs">
-                <span className="font-medium text-[#171321]">Positive Marks (+)</span>
-                <input
-                  type="number"
-                  step="0.25"
-                  min={0.25}
-                  max={100}
-                  required
-                  value={qMarks}
-                  onChange={(e) => setQMarks(e.target.value)}
-                  className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm font-mono tabular-nums"
-                />
-              </label>
-
-              <label className="space-y-1 text-xs">
-                <span className="font-medium text-[#171321]">Negative Marks (-)</span>
-                <input
-                  type="number"
-                  step="0.25"
-                  min={0}
-                  max={100}
-                  required
-                  value={qNegativeMarks}
-                  onChange={(e) => setQNegativeMarks(e.target.value)}
-                  className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm font-mono tabular-nums"
-                />
-              </label>
-            </div>
-
-            <label className="block space-y-1 text-xs">
-              <span className="font-medium text-[#171321]">Question Prompt</span>
-              <textarea
-                rows={3}
-                required
-                minLength={3}
-                placeholder="Type the complete question prompt..."
-                value={qText}
-                onChange={(e) => setQText(e.target.value)}
-                className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm text-[#171321]"
-              />
-            </label>
-
-            {/* Flexible Options Builder (2 to 8 options) */}
-            <div className="space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-medium text-[#171321]">
-                  Options ({qOptions.length} of 8 max) — select the correct option
-                  {qType === 'multiple_choice' ? '(s)' : ''}
-                </p>
-                {qOptions.length < 8 && (
+            <Card className="p-6">
+              <form onSubmit={handleBulkJsonUpload} className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-display text-sm font-bold text-[var(--text)]">
+                      Bulk Upload Questions (JSON Array)
+                    </h3>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Upload multiple custom questions with 2–8 options, timing/marks per question, and multiple or single correct answers.
+                    </p>
+                  </div>
                   <button
                     type="button"
-                    onClick={handleAddOption}
-                    className="inline-flex items-center gap-1 px-3 py-1 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#5420B8] hover:bg-[#F7F3FF] cursor-pointer"
+                    onClick={() =>
+                      setBulkJson(
+                        JSON.stringify(
+                          [
+                            {
+                              questionType: 'single_choice',
+                              questionText: 'What is the SI unit of magnetic flux?',
+                              options: [
+                                { id: 'a', label: 'A', text: 'Tesla' },
+                                { id: 'b', label: 'B', text: 'Weber' },
+                                { id: 'c', label: 'C', text: 'Henry' },
+                                { id: 'd', label: 'D', text: 'Gauss' },
+                              ],
+                              correctOptionIds: ['b'],
+                              marks: 4,
+                              negativeMarks: 1,
+                              explanation: 'Magnetic flux is measured in Weber (Wb).',
+                            },
+                          ],
+                          null,
+                          2,
+                        ),
+                      )
+                    }
+                    className="text-xs font-semibold text-[var(--accent-text)] hover:underline cursor-pointer"
                   >
-                    <Plus className="h-3 w-3" aria-hidden="true" />
-                    <span>Add Option</span>
+                    Insert Sample Format
+                  </button>
+                </div>
+                <textarea
+                  rows={7}
+                  required
+                  placeholder="Paste JSON array of questions..."
+                  value={bulkJson}
+                  onChange={(e) => setBulkJson(e.target.value)}
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 font-mono text-xs text-[var(--text)]"
+                />
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  disabled={savingBulk || !builderExamId}
+                >
+                  {savingBulk ? 'Uploading...' : 'Upload All Questions'}
+                </Button>
+              </form>
+            </Card>
+          )}
+
+          <Card className="p-6">
+            <form onSubmit={handleSaveQuestion} className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-base font-bold text-[var(--text)]">
+                  {editingQId ? 'Edit Question' : 'Add Custom Question & Options'}
+                </h2>
+                {editingQId && (
+                  <button
+                    type="button"
+                    onClick={resetQuestionForm}
+                    className="text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+                  >
+                    Cancel Edit
                   </button>
                 )}
               </div>
 
-              <div className="space-y-2">
-                {qOptions.map((opt, idx) => {
-                  const isCorrect = qCorrectIds.includes(opt.id);
-                  return (
-                    <div key={opt.id} className="flex items-center gap-2">
-                      <input
-                        type={qType === 'single_choice' ? 'radio' : 'checkbox'}
-                        name="correct-option-select"
-                        aria-label={`Mark option ${opt.label || idx + 1} as correct`}
-                        checked={isCorrect}
-                        onChange={() => handleToggleCorrectOption(opt.id)}
-                        className="accent-[#5420B8] shrink-0 cursor-pointer"
-                      />
-                      <input
-                        type="text"
-                        maxLength={8}
-                        aria-label={`Option label ${idx + 1}`}
-                        value={opt.label}
-                        onChange={(e) =>
-                          setQOptions((prev) =>
-                            prev.map((p) => (p.id === opt.id ? { ...p, label: e.target.value } : p)),
-                          )
-                        }
-                        className="w-12 rounded-lg border border-[#E8E3EF] px-2 py-2 text-center font-mono text-xs font-semibold"
-                      />
-                      <input
-                        type="text"
-                        required
-                        placeholder={`Option ${opt.label || idx + 1} text...`}
-                        aria-label={`Option ${opt.label || idx + 1} text`}
-                        value={opt.text}
-                        onChange={(e) =>
-                          setQOptions((prev) =>
-                            prev.map((p) => (p.id === opt.id ? { ...p, text: e.target.value } : p)),
-                          )
-                        }
-                        className="flex-1 rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm text-[#171321]"
-                      />
-                      {qOptions.length > 2 && (
-                        <button
-                          type="button"
-                          aria-label={`Remove option ${opt.label}`}
-                          onClick={() => handleRemoveOption(opt.id)}
-                          className="p-2 rounded-lg border border-[#E8E3EF] text-[#6B6675] hover:text-[#B42318] cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <label className="space-y-1 text-xs">
+                  <span className="font-medium text-[var(--text)]">Answer Mode</span>
+                  <select
+                    value={qType}
+                    onChange={(e) => {
+                      const nextType = e.target.value as QuestionType;
+                      setQType(nextType);
+                      if (nextType === 'single_choice' && qCorrectIds.length > 1) {
+                        setQCorrectIds([qCorrectIds[0]]);
+                      }
+                    }}
+                    className={INPUT_CLASS}
+                  >
+                    <option value="single_choice">Single Correct Choice</option>
+                    <option value="multiple_choice">Multiple Correct Choices</option>
+                  </select>
+                </label>
+
+                <label className="space-y-1 text-xs">
+                  <span className="font-medium text-[var(--text)]">Subject Tag</span>
+                  <select
+                    value={qSubjectId}
+                    onChange={(e) => setQSubjectId(e.target.value)}
+                    className={INPUT_CLASS}
+                  >
+                    <option value="">General / Mixed</option>
+                    {builderBatchSubjects.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="space-y-1 text-xs">
+                  <span className="font-medium text-[var(--text)]">Positive Marks (+)</span>
+                  <input
+                    type="number"
+                    step="0.25"
+                    min={0.25}
+                    max={100}
+                    required
+                    value={qMarks}
+                    onChange={(e) => setQMarks(e.target.value)}
+                    className={`${INPUT_CLASS} font-mono tabular-nums`}
+                  />
+                </label>
+
+                <label className="space-y-1 text-xs">
+                  <span className="font-medium text-[var(--text)]">Negative Marks (-)</span>
+                  <input
+                    type="number"
+                    step="0.25"
+                    min={0}
+                    max={100}
+                    required
+                    value={qNegativeMarks}
+                    onChange={(e) => setQNegativeMarks(e.target.value)}
+                    className={`${INPUT_CLASS} font-mono tabular-nums`}
+                  />
+                </label>
               </div>
-            </div>
 
-            <label className="block space-y-1 text-xs">
-              <span className="font-medium text-[#171321]">Solution Explanation (Optional)</span>
-              <input
-                type="text"
-                placeholder="Shown to students only after submission and result release..."
-                value={qExplanation}
-                onChange={(e) => setQExplanation(e.target.value)}
-                className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm text-[#171321]"
-              />
-            </label>
+              <label className="block space-y-1 text-xs">
+                <span className="font-medium text-[var(--text)]">Question Prompt</span>
+                <textarea
+                  rows={3}
+                  required
+                  minLength={3}
+                  placeholder="Type the complete question prompt..."
+                  value={qText}
+                  onChange={(e) => setQText(e.target.value)}
+                  className={INPUT_CLASS}
+                />
+              </label>
 
-            <button
-              type="submit"
-              disabled={savingQ || !builderExamId || selectedExamForBuilder?.status === 'approved'}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#5420B8] text-white text-xs font-semibold hover:bg-[#6D28D9] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Save className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{savingQ ? 'Saving...' : editingQId ? 'Update Question' : 'Save Question to Exam'}</span>
-            </button>
-          </form>
+              {/* Flexible Options Builder (2 to 8 options) */}
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-[var(--text)]">
+                    Options ({qOptions.length} of 8 max) — select the correct option
+                    {qType === 'multiple_choice' ? '(s)' : ''}
+                  </p>
+                  {qOptions.length < 8 && (
+                    <Button variant="outline" size="sm" onClick={handleAddOption}>
+                      <Plus className="h-3 w-3" aria-hidden="true" />
+                      <span>Add Option</span>
+                    </Button>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  {qOptions.map((opt, idx) => {
+                    const isCorrect = qCorrectIds.includes(opt.id);
+                    return (
+                      <div key={opt.id} className="flex items-center gap-2">
+                        <input
+                          type={qType === 'single_choice' ? 'radio' : 'checkbox'}
+                          name="correct-option-select"
+                          aria-label={`Mark option ${opt.label || idx + 1} as correct`}
+                          checked={isCorrect}
+                          onChange={() => handleToggleCorrectOption(opt.id)}
+                          className="accent-[var(--sun-500)] shrink-0 cursor-pointer"
+                        />
+                        <input
+                          type="text"
+                          maxLength={8}
+                          aria-label={`Option label ${idx + 1}`}
+                          value={opt.label}
+                          onChange={(e) =>
+                            setQOptions((prev) =>
+                              prev.map((p) => (p.id === opt.id ? { ...p, label: e.target.value } : p)),
+                            )
+                          }
+                          className="w-12 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-2 text-center font-mono text-xs font-semibold text-[var(--text)]"
+                        />
+                        <input
+                          type="text"
+                          required
+                          placeholder={`Option ${opt.label || idx + 1} text...`}
+                          aria-label={`Option ${opt.label || idx + 1} text`}
+                          value={opt.text}
+                          onChange={(e) =>
+                            setQOptions((prev) =>
+                              prev.map((p) => (p.id === opt.id ? { ...p, text: e.target.value } : p)),
+                            )
+                          }
+                          className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)]"
+                        />
+                        {qOptions.length > 2 && (
+                          <button
+                            type="button"
+                            aria-label={`Remove option ${opt.label}`}
+                            onClick={() => handleRemoveOption(opt.id)}
+                            className="p-2 rounded-lg border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <label className="block space-y-1 text-xs">
+                <span className="font-medium text-[var(--text)]">Solution Explanation (Optional)</span>
+                <input
+                  type="text"
+                  placeholder="Shown to students only after submission and result release..."
+                  value={qExplanation}
+                  onChange={(e) => setQExplanation(e.target.value)}
+                  className={INPUT_CLASS}
+                />
+              </label>
+
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                disabled={savingQ || !builderExamId || selectedExamForBuilder?.status === 'approved'}
+              >
+                <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{savingQ ? 'Saving...' : editingQId ? 'Update Question' : 'Save Question to Exam'}</span>
+              </Button>
+            </form>
+          </Card>
 
           {/* Existing Questions List */}
-          <section className="rounded-xl border border-[#E8E3EF] bg-white divide-y divide-[#E8E3EF]">
+          <Card className="divide-y divide-[var(--border)]">
             <div className="p-5 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-display text-sm font-bold text-[#171321]">
+              <h3 className="font-display text-sm font-bold text-[var(--text)]">
                 Uploaded CBT Questions ({builderQuestions.length})
               </h3>
-              <span className="font-mono text-xs text-[#6B6675] tabular-nums">
+              <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
                 Total Question Weight:{' '}
                 {builderQuestions.reduce((acc, q) => acc + q.marks, 0)} marks
               </span>
             </div>
 
             {builderQuestions.length === 0 ? (
-              <p className="p-6 text-sm text-[#6B6675]">
+              <p className="p-6 text-sm text-[var(--text-muted)]">
                 No questions uploaded for this exam yet. Use the builder above to add questions with 2–8 options.
               </p>
             ) : (
@@ -1686,8 +1656,8 @@ export function FacultyTestsPanel({
                 <div key={q.id} className="p-5 space-y-2">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1 min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B6675]">
-                        <span className="font-mono font-semibold text-[#171321] tabular-nums">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                        <span className="font-mono font-semibold text-[var(--text)] tabular-nums">
                           Q{index + 1}
                         </span>
                         <span aria-hidden="true">·</span>
@@ -1697,49 +1667,49 @@ export function FacultyTestsPanel({
                           {q.questionType === 'multiple_choice' ? 'Multi-Select' : 'Single Choice'}
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span className="font-mono text-[#15803D] tabular-nums">+{q.marks}</span>
+                        <span className="font-mono text-[var(--success)] tabular-nums">+{q.marks}</span>
                         {q.negativeMarks > 0 && (
-                          <span className="font-mono text-[#B42318] tabular-nums">
+                          <span className="font-mono text-[var(--danger)] tabular-nums">
                             -{q.negativeMarks}
                           </span>
                         )}
                       </div>
-                      <p className="text-sm font-medium text-[#171321]">{q.questionText}</p>
+                      <p className="text-sm font-medium text-[var(--text)]">{q.questionText}</p>
                     </div>
 
                     {selectedExamForBuilder?.status !== 'approved' && (
                       <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
+                        <Button
+                          variant="outline"
+                          size="sm"
                           onClick={() => handleLoadQuestionForEdit(q)}
-                          className="px-3 py-1.5 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#5420B8] hover:bg-[#F7F3FF] cursor-pointer"
                         >
                           Edit
-                        </button>
+                        </Button>
                         {confirmDeleteQId === q.id ? (
                           <div className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
+                            <Button
+                              variant="danger"
+                              size="sm"
                               disabled={busyId === q.id}
                               onClick={() => void handleDeleteQuestion(q.id)}
-                              className="px-2.5 py-1.5 rounded-lg bg-[#B42318] text-white text-xs font-semibold cursor-pointer"
                             >
                               Confirm
-                            </button>
-                            <button
-                              type="button"
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
                               onClick={() => setConfirmDeleteQId(null)}
-                              className="px-2 py-1.5 text-xs text-[#6B6675] cursor-pointer"
                             >
                               Cancel
-                            </button>
+                            </Button>
                           </div>
                         ) : (
                           <button
                             type="button"
                             aria-label={`Delete question ${index + 1}`}
                             onClick={() => setConfirmDeleteQId(q.id)}
-                            className="p-2 rounded-lg border border-[#E8E3EF] text-[#6B6675] hover:text-[#B42318] cursor-pointer"
+                            className="p-2 rounded-lg border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
@@ -1756,8 +1726,8 @@ export function FacultyTestsPanel({
                           key={opt.id}
                           className={`rounded-lg border px-3 py-1.5 ${
                             isCorrect
-                              ? 'border-[#15803D]/40 bg-[#15803D]/5 text-[#15803D] font-semibold'
-                              : 'border-[#E8E3EF] text-[#6B6675]'
+                              ? 'border-[var(--success)]/40 bg-[var(--success)]/10 text-[var(--success)] font-semibold'
+                              : 'border-[var(--border)] text-[var(--text-muted)]'
                           }`}
                         >
                           <span className="font-mono mr-2">{opt.label}.</span>
@@ -1769,175 +1739,175 @@ export function FacultyTestsPanel({
                 </div>
               ))
             )}
-          </section>
+          </Card>
         </div>
       )}
 
       {/* TAB 3: BATCH EXAM TEMPLATES */}
       {builderTab === 'templates' && (
         <div className="space-y-6">
-          <form
-            onSubmit={handleSaveTemplate}
-            className="rounded-xl border border-[#E8E3EF] bg-white p-6 space-y-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="font-display text-base font-bold text-[#171321]">
-                  {editingTplId ? 'Edit Batch Exam Template' : 'Create Reusable Batch Exam Template'}
-                </h2>
-                <p className="text-xs text-[#6B6675] mt-0.5">
-                  Set standard duration, marking scheme, and instructions per batch so new exams inherit defaults automatically.
-                </p>
+          <Card className="p-6">
+            <form onSubmit={handleSaveTemplate} className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-base font-bold text-[var(--text)]">
+                    {editingTplId ? 'Edit Batch Exam Template' : 'Create Reusable Batch Exam Template'}
+                  </h2>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                    Set standard duration, marking scheme, and instructions per batch so new exams inherit defaults automatically.
+                  </p>
+                </div>
+                {editingTplId && (
+                  <button
+                    type="button"
+                    onClick={resetTemplateForm}
+                    className="text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+                  >
+                    Cancel Edit
+                  </button>
+                )}
               </div>
-              {editingTplId && (
-                <button
-                  type="button"
-                  onClick={resetTemplateForm}
-                  className="text-xs font-semibold text-[#6B6675] hover:text-[#171321] cursor-pointer"
-                >
-                  Cancel Edit
-                </button>
-              )}
-            </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <label className="space-y-1 text-xs">
-                <span className="font-medium text-[#171321]">Batch</span>
-                <select
-                  required
-                  value={tplBatchId}
-                  onChange={(e) => {
-                    setTplBatchId(e.target.value);
-                    setTplSubjectId('');
-                  }}
-                  className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-sm text-[#171321]"
-                >
-                  {batches.map((b) => (
-                    <option key={b.batchId} value={b.batchId}>
-                      {b.batchName}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="space-y-1 text-xs">
-                <span className="font-medium text-[#171321]">Template Name</span>
-                <input
-                  required
-                  minLength={3}
-                  placeholder="e.g. JEE Main Pattern (+4 / -1)"
-                  value={tplName}
-                  onChange={(e) => setTplName(e.target.value)}
-                  className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm text-[#171321]"
-                />
-              </label>
-
-              <label className="space-y-1 text-xs">
-                <span className="font-medium text-[#171321]">Subject Scope</span>
-                <select
-                  value={tplSubjectId}
-                  onChange={(e) => setTplSubjectId(e.target.value)}
-                  className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-sm text-[#171321]"
-                >
-                  <option value="">All Batch Subjects</option>
-                  {templatesForTplBatch.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="space-y-1 text-xs">
-                <span className="font-medium text-[#171321]">Default Exam Mode</span>
-                <select
-                  value={tplExamType}
-                  onChange={(e) => setTplExamType(e.target.value as ExamType)}
-                  className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-sm text-[#171321]"
-                >
-                  <option value="online">Online CBT</option>
-                  <option value="offline">Offline Classroom Exam</option>
-                </select>
-              </label>
-
-              <label className="space-y-1 text-xs">
-                <span className="font-medium text-[#171321]">Default Duration (min)</span>
-                <input
-                  type="number"
-                  required
-                  min={5}
-                  max={600}
-                  value={tplDuration}
-                  onChange={(e) => setTplDuration(e.target.value)}
-                  className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm font-mono tabular-nums"
-                />
-              </label>
-
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <label className="space-y-1 text-xs">
-                  <span className="font-medium text-[#171321]">+ Marks / Q</span>
-                  <input
-                    type="number"
-                    step="0.25"
-                    min={0.25}
-                    max={100}
+                  <span className="font-medium text-[var(--text)]">Batch</span>
+                  <select
                     required
-                    value={tplMarksPerQ}
-                    onChange={(e) => setTplMarksPerQ(e.target.value)}
-                    className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm font-mono tabular-nums"
+                    value={tplBatchId}
+                    onChange={(e) => {
+                      setTplBatchId(e.target.value);
+                      setTplSubjectId('');
+                    }}
+                    className={INPUT_CLASS}
+                  >
+                    {batches.map((b) => (
+                      <option key={b.batchId} value={b.batchId}>
+                        {b.batchName}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="space-y-1 text-xs">
+                  <span className="font-medium text-[var(--text)]">Template Name</span>
+                  <input
+                    required
+                    minLength={3}
+                    placeholder="e.g. JEE Main Pattern (+4 / -1)"
+                    value={tplName}
+                    onChange={(e) => setTplName(e.target.value)}
+                    className={INPUT_CLASS}
                   />
                 </label>
+
                 <label className="space-y-1 text-xs">
-                  <span className="font-medium text-[#171321]">- Negative / Q</span>
+                  <span className="font-medium text-[var(--text)]">Subject Scope</span>
+                  <select
+                    value={tplSubjectId}
+                    onChange={(e) => setTplSubjectId(e.target.value)}
+                    className={INPUT_CLASS}
+                  >
+                    <option value="">All Batch Subjects</option>
+                    {templatesForTplBatch.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="space-y-1 text-xs">
+                  <span className="font-medium text-[var(--text)]">Default Exam Mode</span>
+                  <select
+                    value={tplExamType}
+                    onChange={(e) => setTplExamType(e.target.value as ExamType)}
+                    className={INPUT_CLASS}
+                  >
+                    <option value="online">Online CBT</option>
+                    <option value="offline">Offline Classroom Exam</option>
+                  </select>
+                </label>
+
+                <label className="space-y-1 text-xs">
+                  <span className="font-medium text-[var(--text)]">Default Duration (min)</span>
                   <input
                     type="number"
-                    step="0.25"
-                    min={0}
-                    max={100}
                     required
-                    value={tplNegativeMarks}
-                    onChange={(e) => setTplNegativeMarks(e.target.value)}
-                    className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm font-mono tabular-nums"
+                    min={5}
+                    max={600}
+                    value={tplDuration}
+                    onChange={(e) => setTplDuration(e.target.value)}
+                    className={`${INPUT_CLASS} font-mono tabular-nums`}
                   />
                 </label>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="space-y-1 text-xs">
+                    <span className="font-medium text-[var(--text)]">+ Marks / Q</span>
+                    <input
+                      type="number"
+                      step="0.25"
+                      min={0.25}
+                      max={100}
+                      required
+                      value={tplMarksPerQ}
+                      onChange={(e) => setTplMarksPerQ(e.target.value)}
+                      className={`${INPUT_CLASS} font-mono tabular-nums`}
+                    />
+                  </label>
+                  <label className="space-y-1 text-xs">
+                    <span className="font-medium text-[var(--text)]">- Negative / Q</span>
+                    <input
+                      type="number"
+                      step="0.25"
+                      min={0}
+                      max={100}
+                      required
+                      value={tplNegativeMarks}
+                      onChange={(e) => setTplNegativeMarks(e.target.value)}
+                      className={`${INPUT_CLASS} font-mono tabular-nums`}
+                    />
+                  </label>
+                </div>
               </div>
-            </div>
 
-            <label className="block space-y-1 text-xs">
-              <span className="font-medium text-[#171321]">Default Candidate Instructions</span>
-              <textarea
-                rows={2}
-                value={tplInstructions}
-                onChange={(e) => setTplInstructions(e.target.value)}
-                className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm text-[#171321]"
-              />
-            </label>
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="flex items-center gap-2 text-xs font-medium text-[#171321] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={tplIsDefault}
-                  onChange={(e) => setTplIsDefault(e.target.checked)}
-                  className="rounded accent-[#5420B8]"
+              <label className="block space-y-1 text-xs">
+                <span className="font-medium text-[var(--text)]">Default Candidate Instructions</span>
+                <textarea
+                  rows={2}
+                  value={tplInstructions}
+                  onChange={(e) => setTplInstructions(e.target.value)}
+                  className={INPUT_CLASS}
                 />
-                <span>Set as default template for this batch</span>
               </label>
 
-              <button
-                type="submit"
-                disabled={savingTpl || batches.length === 0}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#5420B8] text-white text-xs font-semibold hover:bg-[#6D28D9] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{savingTpl ? 'Saving...' : editingTplId ? 'Update Template' : 'Save Batch Template'}</span>
-              </button>
-            </div>
-          </form>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <label className="flex items-center gap-2 text-xs font-medium text-[var(--text)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={tplIsDefault}
+                    onChange={(e) => setTplIsDefault(e.target.checked)}
+                    className="rounded accent-[var(--sun-500)]"
+                  />
+                  <span>Set as default template for this batch</span>
+                </label>
 
-          <section className="rounded-xl border border-[#E8E3EF] bg-white divide-y divide-[#E8E3EF]">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  disabled={savingTpl || batches.length === 0}
+                >
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{savingTpl ? 'Saving...' : editingTplId ? 'Update Template' : 'Save Batch Template'}</span>
+                </Button>
+              </div>
+            </form>
+          </Card>
+
+          <Card className="divide-y divide-[var(--border)]">
             {templates.length === 0 ? (
-              <p className="p-6 text-sm text-[#6B6675]">
+              <p className="p-6 text-sm text-[var(--text-muted)]">
                 No batch templates saved yet. Create one above so your batch exams inherit consistent timing and marking schemes.
               </p>
             ) : (
@@ -1948,12 +1918,12 @@ export function FacultyTestsPanel({
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-baseline gap-2">
-                      <p className="font-display text-sm font-bold text-[#171321]">{tpl.name}</p>
+                      <p className="font-display text-sm font-bold text-[var(--text)]">{tpl.name}</p>
                       {tpl.isDefault && (
-                        <span className="text-xs font-semibold text-[#5420B8]">Batch Default</span>
+                        <Badge tone="sun">Batch Default</Badge>
                       )}
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B6675]">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
                       <span>{tpl.batchName}</span>
                       <span aria-hidden="true">·</span>
                       <span>{tpl.subjectName}</span>
@@ -1967,37 +1937,37 @@ export function FacultyTestsPanel({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
+                    <Button
+                      variant="outline"
+                      size="sm"
                       onClick={() => handleEditTemplate(tpl)}
-                      className="px-3 py-1.5 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#5420B8] hover:bg-[#F7F3FF] cursor-pointer"
                     >
                       Edit
-                    </button>
+                    </Button>
                     {confirmDeleteTplId === tpl.id ? (
                       <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
+                        <Button
+                          variant="danger"
+                          size="sm"
                           disabled={busyId === tpl.id}
                           onClick={() => void handleDeleteTemplate(tpl.id)}
-                          className="px-2.5 py-1.5 rounded-lg bg-[#B42318] text-white text-xs font-semibold cursor-pointer"
                         >
                           Confirm
-                        </button>
-                        <button
-                          type="button"
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
                           onClick={() => setConfirmDeleteTplId(null)}
-                          className="px-2 py-1.5 text-xs text-[#6B6675] cursor-pointer"
                         >
                           Cancel
-                        </button>
+                        </Button>
                       </div>
                     ) : (
                       <button
                         type="button"
                         aria-label={`Delete template ${tpl.name}`}
                         onClick={() => setConfirmDeleteTplId(tpl.id)}
-                        className="p-2 rounded-lg border border-[#E8E3EF] text-[#6B6675] hover:text-[#B42318] cursor-pointer"
+                        className="p-2 rounded-lg border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -2006,7 +1976,7 @@ export function FacultyTestsPanel({
                 </div>
               ))
             )}
-          </section>
+          </Card>
         </div>
       )}
     </div>

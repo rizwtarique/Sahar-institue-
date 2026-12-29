@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { AdminCaptcha } from '../admin/AdminCaptcha';
-import { BrandMark } from '../ui/Primitives';
+import { Button, ErrorState } from '../ui/DawnUI';
+import { DawnLoginSplit } from './DawnLoginSplit';
 import { portalApi, type LoginSuccessResponse } from '../../lib/portalApi';
 
 interface PortalLoginCardProps {
@@ -12,6 +14,7 @@ interface PortalLoginCardProps {
 export function PortalLoginCard({ role, onLoginSuccess, onNavigate }: PortalLoginCardProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [captchaToken, setCaptchaToken] = useState('');
   const [captchaImage, setCaptchaImage] = useState('');
   const [captchaAnswer, setCaptchaAnswer] = useState('');
@@ -73,39 +76,49 @@ export function PortalLoginCard({ role, onLoginSuccess, onNavigate }: PortalLogi
   };
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-[#F7F3FF] hero-grid-surface flex items-center justify-center px-4 py-14">
-      <div className="w-full max-w-md rounded-2xl border border-[#E8E3EF] bg-white p-7 sm:p-8 shadow-xs">
-        <div className="flex items-center justify-between gap-3 mb-5">
-          <div className="flex items-center gap-2.5">
-            <BrandMark className="h-7 w-7" />
-            <span className="font-display text-base font-extrabold text-[#171321]">
-              {role === 'faculty' ? 'Faculty Portal' : 'Student Portal'}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate(role === 'faculty' ? '/faculty' : '/')}
-            className="text-xs font-medium text-[#5420B8] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            {role === 'faculty' ? 'Public Faculty Page' : 'Institute Home'}
-          </button>
-        </div>
-
-        <h1 className="font-display text-2xl font-bold text-[#171321]">
+    <DawnLoginSplit
+      portalBadge={role === 'faculty' ? 'Faculty Portal' : 'Student Portal'}
+      headline={
+        role === 'faculty'
+          ? 'Classroom command for assigned mentors.'
+          : 'Your daily academic workspace at Sahar.'
+      }
+      subheadline={
+        role === 'faculty'
+          ? 'Mark physical attendance, publish study material, review assignments, and manage scheduled tests across your assigned batches.'
+          : 'Review your weekly timetable, track attendance, take online CBT tests, verify report cards, and check fee receipts in one place.'
+      }
+      highlights={
+        role === 'faculty'
+          ? [
+              'Live daily timetable & classroom attendance marking',
+              'Batch-scoped study notes & assignment evaluation',
+              'CBT exam builder and verified marks submission',
+            ]
+          : [
+              'Real-time batch timetable & subject faculty mentors',
+              'Online CBT practice tests with detailed scorecards',
+              'QR-verified academic report cards & fee receipts',
+            ]
+      }
+      backLabel={role === 'faculty' ? 'Public Faculty Page' : 'Institute Home'}
+      onBack={() => onNavigate(role === 'faculty' ? '/faculty' : '/')}
+      switchLabel={role === 'faculty' ? 'Admin Login' : 'Faculty Login'}
+      onSwitch={() => onNavigate(role === 'faculty' ? '/admin/login' : '/faculty/login')}
+    >
+      <div>
+        <h1 className="font-display text-2xl font-extrabold text-[var(--text)] tracking-tight">
           {role === 'faculty' ? 'Faculty Sign In' : 'Student Sign In'}
         </h1>
-        <p className="mt-1.5 text-sm text-[#6B6675] leading-relaxed">
+        <p className="mt-1.5 text-sm text-[var(--text-muted)] leading-relaxed">
           {role === 'faculty'
             ? 'Access your assigned batches, classroom schedule, attendance, materials, and examinations.'
             : 'Sign in using the credentials issued by SAHAR INSTITUTE administration.'}
         </p>
 
         {error && (
-          <div
-            role="alert"
-            className="mt-4 rounded-lg border border-[#B42318]/30 bg-[#B42318]/5 px-3.5 py-2.5 text-sm text-[#B42318]"
-          >
-            {error}
+          <div className="mt-4">
+            <ErrorState message={error} />
           </div>
         )}
 
@@ -113,7 +126,7 @@ export function PortalLoginCard({ role, onLoginSuccess, onNavigate }: PortalLogi
           <div>
             <label
               htmlFor={`${role}-login-email`}
-              className="block text-sm font-medium text-[#171321] mb-1.5"
+              className="block text-sm font-medium text-[var(--text)] mb-1.5"
             >
               {role === 'faculty' ? 'Faculty Email' : 'Student Email'}
             </label>
@@ -124,26 +137,40 @@ export function PortalLoginCard({ role, onLoginSuccess, onNavigate }: PortalLogi
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder={role === 'faculty' ? 'faculty@saharinstitute.in' : 'student@saharinstitute.in'}
-              className="w-full rounded-lg border border-[#E8E3EF] px-3.5 py-2.5 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--sun-500)] focus:outline-none focus:ring-2 focus:ring-[var(--sun-500)]/25"
             />
           </div>
 
           <div>
             <label
               htmlFor={`${role}-login-password`}
-              className="block text-sm font-medium text-[#171321] mb-1.5"
+              className="block text-sm font-medium text-[var(--text)] mb-1.5"
             >
               Password
             </label>
-            <input
-              id={`${role}-login-password`}
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter your password"
-              className="w-full rounded-lg border border-[#E8E3EF] px-3.5 py-2.5 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
-            />
+            <div className="relative">
+              <input
+                id={`${role}-login-password`}
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] pl-3.5 pr-10 py-2.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--sun-500)] focus:outline-none focus:ring-2 focus:ring-[var(--sun-500)]/25"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </div>
 
           <AdminCaptcha
@@ -155,26 +182,16 @@ export function PortalLoginCard({ role, onLoginSuccess, onNavigate }: PortalLogi
             disabled={busy}
           />
 
-          <button
+          <Button
             type="submit"
+            variant="primary"
             disabled={busy || captchaLoading}
-            className="w-full py-2.5 px-4 rounded-lg bg-[#5420B8] text-white text-sm font-semibold hover:bg-[#6D28D9] disabled:opacity-60 transition-colors cursor-pointer"
+            className="w-full"
           >
             {busy ? 'Signing In...' : role === 'faculty' ? 'Sign In to Faculty Portal' : 'Sign In to Student Portal'}
-          </button>
+          </Button>
         </form>
-
-        <div className="mt-5 pt-4 border-t border-[#E8E3EF] flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between text-xs text-[#6B6675]">
-          <span>Accounts created by admin only.</span>
-          <button
-            type="button"
-            onClick={() => onNavigate(role === 'faculty' ? '/admin/login' : '/faculty/login')}
-            className="font-semibold text-[#5420B8] hover:underline whitespace-nowrap shrink-0 self-start sm:self-auto cursor-pointer"
-          >
-            {role === 'faculty' ? 'Admin Login' : 'Faculty Login'}
-          </button>
-        </div>
       </div>
-    </div>
+    </DawnLoginSplit>
   );
 }

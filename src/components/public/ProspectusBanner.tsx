@@ -1,5 +1,5 @@
 import React from 'react';
-import { Download, FileText } from 'lucide-react';
+import { Download } from 'lucide-react';
 import type { ProspectusRecord } from '../../lib/advancedTypes';
 import { formatFileSize } from '../../lib/advancedUtils';
 import { isSafeHref } from '../../lib/validation';
@@ -21,35 +21,32 @@ export const ProspectusBanner: React.FC<ProspectusBannerProps> = ({
 
   return (
     <div
-      className={`rounded-2xl border border-[#5420B8]/15 bg-gradient-to-r from-[#5420B8] to-[#7C3AED] text-white shadow-sm ${
-        compact ? 'p-5' : 'p-6 sm:p-8'
+      className={`rounded-xl bg-[#8E1F74] text-white ${
+        compact ? 'p-6' : 'p-7 sm:p-10'
       }`}
     >
       <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white backdrop-blur-xs">
-            <FileText className="h-6 w-6" />
-          </div>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-purple-100">
-              Official Brochure · {prospectus.academicYear || 'Latest Edition'}
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F8ECF4]">
+            Official Brochure · {prospectus.academicYear || 'Latest Edition'}
+          </p>
+          <h3 className="mt-1.5 font-editorial text-xl sm:text-2xl font-medium text-white">
+            {prospectus.title}
+          </h3>
+          {prospectus.description && (
+            <p className="mt-1.5 max-w-2xl text-sm text-[#FCF5F9]/90 leading-relaxed">
+              {prospectus.description}
             </p>
-            <h3 className="mt-1 font-['Plus_Jakarta_Sans'] text-lg font-bold sm:text-xl">
-              {prospectus.title}
-            </h3>
-            {prospectus.description && (
-              <p className="mt-1 max-w-2xl text-sm text-purple-100">{prospectus.description}</p>
-            )}
-            <p className="mt-1.5 text-xs text-purple-200">
-              PDF Document{sizeLabel ? ` · ${sizeLabel}` : ''}
-            </p>
-          </div>
+          )}
+          <p className="mt-2 text-xs text-[#FCF5F9]/80">
+            PDF Document{sizeLabel ? ` · ${sizeLabel}` : ''}
+          </p>
         </div>
         <a
           href={prospectus.fileUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#5420B8] shadow-xs transition hover:bg-[#F5F1FF]"
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-[#8E1F74] transition hover:bg-[#FCF5F9]"
         >
           <Download className="h-4 w-4" />
           <span>Download Prospectus</span>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ExternalLink, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { AlertTriangle, BookOpen, ExternalLink, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import {
   STUDY_MATERIAL_TYPES,
   STUDY_MATERIAL_TYPE_LABELS,
@@ -11,11 +11,25 @@ import type {
   StudyMaterialRecord,
   StudyMaterialType,
 } from '../../lib/portalTypes';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  SearchBar,
+  Skeleton,
+  Table,
+} from '../ui/DawnUI';
 
 interface AdminMaterialsManagerProps {
   token: string | null;
   onNotify: (msg: string) => void;
 }
+
+const fieldClass =
+  'w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--sun-500)] focus:outline-none focus:ring-2 focus:ring-[var(--sun-500)]/25';
 
 export function AdminMaterialsManager({ token, onNotify }: AdminMaterialsManagerProps) {
   const [data, setData] = useState<AdminMaterialsOverview | null>(null);
@@ -24,7 +38,6 @@ export function AdminMaterialsManager({ token, onNotify }: AdminMaterialsManager
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState('');
 
-  // Form
   const [title, setTitle] = useState('');
   const [materialType, setMaterialType] = useState<StudyMaterialType>('pdf_notes');
   const [batchId, setBatchId] = useState('');
@@ -34,7 +47,6 @@ export function AdminMaterialsManager({ token, onNotify }: AdminMaterialsManager
   const [description, setDescription] = useState('');
   const [isPublished, setIsPublished] = useState(true);
 
-  // Filters
   const [filterBatch, setFilterBatch] = useState('');
   const [filterType, setFilterType] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -145,51 +157,47 @@ export function AdminMaterialsManager({ token, onNotify }: AdminMaterialsManager
   return (
     <div className="space-y-6">
       {data?.migrationNote && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
-          <strong>Database notice:</strong> {data.migrationNote}
+        <div className="rounded-xl border border-[var(--warning)]/35 bg-[var(--warning)]/10 px-4 py-3 text-xs text-[var(--text)] flex items-start gap-2">
+          <AlertTriangle className="h-4 w-4 text-[var(--warning)] shrink-0 mt-0.5" aria-hidden="true" />
+          <div>
+            <strong>Database notice:</strong> {data.migrationNote}
+          </div>
         </div>
       )}
 
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-[#B42318]/30 bg-[#B42318]/5 px-4 py-3 text-sm text-[#B42318]"
-        >
-          {error}
-        </div>
-      )}
+      {error && <ErrorState message={error} onRetry={() => void loadOverview()} />}
 
-      {/* Admin Add Material */}
-      <section className="rounded-xl border border-[#E8E3EF] bg-white p-5 space-y-4">
+      <Card className="p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-base font-bold text-[#171321]">
+            <h2 className="font-display text-base font-bold text-[var(--text)]">
               Publish Institute Study Material Link
             </h2>
-            <p className="text-xs text-[#6B6675] mt-0.5">
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
               Publish validated Google Drive study notes, question banks, or recorded lectures directly to any batch.
             </p>
           </div>
-          <button
+          <Button
             type="button"
+            size="sm"
+            variant="outline"
             onClick={() => void loadOverview()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#171321] hover:border-[#5420B8]/40 cursor-pointer disabled:opacity-60"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>Refresh</span>
-          </button>
+          </Button>
         </div>
 
-        <form onSubmit={handleCreate} className="space-y-3 border-t border-[#E8E3EF] pt-4">
+        <form onSubmit={handleCreate} className="space-y-3 border-t border-[var(--border)] pt-4">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <label className="text-xs text-[#6B6675] space-y-1">
+            <label className="text-xs text-[var(--text-muted)] space-y-1">
               <span>Batch *</span>
               <select
                 required
                 value={batchId}
                 onChange={(e) => setBatchId(e.target.value)}
-                className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-xs text-[#171321]"
+                className={fieldClass}
               >
                 {(data?.batches || []).map((b) => (
                   <option key={b.id} value={b.id}>
@@ -199,13 +207,13 @@ export function AdminMaterialsManager({ token, onNotify }: AdminMaterialsManager
               </select>
             </label>
 
-            <label className="text-xs text-[#6B6675] space-y-1">
+            <label className="text-xs text-[var(--text-muted)] space-y-1">
               <span>Subject *</span>
               <select
                 required
                 value={subjectId}
                 onChange={(e) => setSubjectId(e.target.value)}
-                className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-xs text-[#171321]"
+                className={fieldClass}
               >
                 {(data?.subjects || []).map((s) => (
                   <option key={s.id} value={s.id}>
@@ -215,13 +223,13 @@ export function AdminMaterialsManager({ token, onNotify }: AdminMaterialsManager
               </select>
             </label>
 
-            <label className="text-xs text-[#6B6675] space-y-1">
+            <label className="text-xs text-[var(--text-muted)] space-y-1">
               <span>Category *</span>
               <select
                 required
                 value={materialType}
                 onChange={(e) => setMaterialType(e.target.value as StudyMaterialType)}
-                className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-xs text-[#171321]"
+                className={fieldClass}
               >
                 {STUDY_MATERIAL_TYPES.map((t) => (
                   <option key={t} value={t}>
@@ -231,12 +239,12 @@ export function AdminMaterialsManager({ token, onNotify }: AdminMaterialsManager
               </select>
             </label>
 
-            <label className="text-xs text-[#6B6675] space-y-1">
+            <label className="text-xs text-[var(--text-muted)] space-y-1">
               <span>Faculty Attribution (Optional)</span>
               <select
                 value={facultyId}
                 onChange={(e) => setFacultyId(e.target.value)}
-                className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-xs text-[#171321]"
+                className={fieldClass}
               >
                 <option value="">Administration</option>
                 {(data?.faculty || []).map((f) => (
@@ -249,7 +257,7 @@ export function AdminMaterialsManager({ token, onNotify }: AdminMaterialsManager
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <label className="text-xs text-[#6B6675] space-y-1">
+            <label className="text-xs text-[var(--text-muted)] space-y-1">
               <span>Title *</span>
               <input
                 required
@@ -258,11 +266,11 @@ export function AdminMaterialsManager({ token, onNotify }: AdminMaterialsManager
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. NEET Full Syllabus Mock Test Paper 03"
-                className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-xs text-[#171321]"
+                className={fieldClass}
               />
             </label>
 
-            <label className="text-xs text-[#6B6675] space-y-1">
+            <label className="text-xs text-[var(--text-muted)] space-y-1">
               <span>Google Drive / Docs HTTPS URL *</span>
               <input
                 required
@@ -271,17 +279,15 @@ export function AdminMaterialsManager({ token, onNotify }: AdminMaterialsManager
                 value={driveUrl}
                 onChange={(e) => setDriveUrl(e.target.value)}
                 placeholder="https://drive.google.com/file/d/..."
-                className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-xs font-mono text-[#171321]"
+                className={`${fieldClass} font-mono`}
               />
               {driveCheck && (
                 <p
                   className={`text-[11px] font-medium ${
-                    driveCheck.valid ? 'text-[#15803D]' : 'text-[#B42318]'
+                    driveCheck.valid ? 'text-[var(--success)]' : 'text-[var(--danger)]'
                   }`}
                 >
-                  {driveCheck.valid
-                    ? `Verified ${driveCheck.resourceKind} link`
-                    : driveCheck.error}
+                  {driveCheck.valid ? `Verified ${driveCheck.resourceKind} link` : driveCheck.error}
                 </p>
               )}
             </label>
@@ -294,40 +300,35 @@ export function AdminMaterialsManager({ token, onNotify }: AdminMaterialsManager
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Optional notes or instructions for students..."
             aria-label="Study material description"
-            className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-xs text-[#171321]"
+            className={fieldClass}
           />
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <label className="inline-flex items-center gap-2 text-xs text-[#171321] cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-xs text-[var(--text)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={isPublished}
                 onChange={(e) => setIsPublished(e.target.checked)}
-                className="rounded border-[#E8E3EF] text-[#5420B8]"
+                className="h-4 w-4 rounded accent-[var(--sun-500)]"
               />
               <span>Publish to batch immediately</span>
             </label>
 
-            <button
-              type="submit"
-              disabled={saving || !batchId || !subjectId}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#5420B8] text-white text-xs font-semibold hover:bg-[#6D28D9] cursor-pointer disabled:opacity-60"
-            >
+            <Button type="submit" size="sm" disabled={saving || !batchId || !subjectId} loading={saving}>
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{saving ? 'Saving...' : 'Add Material'}</span>
-            </button>
+            </Button>
           </div>
         </form>
-      </section>
+      </Card>
 
-      {/* Oversight Table */}
-      <section className="rounded-xl border border-[#E8E3EF] bg-white p-5 space-y-4">
+      <Card className="p-5 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <select
             aria-label="Filter materials by batch"
             value={filterBatch}
             onChange={(e) => setFilterBatch(e.target.value)}
-            className="rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-xs text-[#171321]"
+            className={fieldClass}
           >
             <option value="">All Batches</option>
             {(data?.batches || []).map((b) => (
@@ -341,7 +342,7 @@ export function AdminMaterialsManager({ token, onNotify }: AdminMaterialsManager
             aria-label="Filter materials by category"
             value={filterType}
             onChange={(e) => setFilterType(e.target.value)}
-            className="rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-xs text-[#171321]"
+            className={fieldClass}
           >
             <option value="">All Categories</option>
             {STUDY_MATERIAL_TYPES.map((t) => (
@@ -351,105 +352,98 @@ export function AdminMaterialsManager({ token, onNotify }: AdminMaterialsManager
             ))}
           </select>
 
-          <div className="relative lg:col-span-2">
-            <Search
-              className="h-3.5 w-3.5 text-[#6B6675] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search title, batch, subject, or faculty..."
-              aria-label="Search institute study materials"
-              className="w-full pl-8 pr-3 py-2 rounded-lg border border-[#E8E3EF] bg-white text-xs text-[#171321]"
-            />
-          </div>
+          <SearchBar
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search title, batch, subject, or faculty..."
+            ariaLabel="Search institute study materials"
+            className="lg:col-span-2"
+          />
         </div>
 
         {loading && !data ? (
-          <div className="space-y-2 border-t border-[#E8E3EF] pt-4">
+          <div className="space-y-2 border-t border-[var(--border)] pt-4">
             {[1, 2, 3].map((n) => (
-              <div key={n} className="h-10 rounded bg-[#EDE5FF]/40 animate-pulse" />
+              <Skeleton key={n} className="h-10 w-full" />
             ))}
           </div>
         ) : filteredMaterials.length === 0 ? (
-          <p className="py-8 text-center text-xs text-[#6B6675] border-t border-[#E8E3EF]">
-            No study materials match your filters yet.
-          </p>
+          <EmptyState
+            icon={<BookOpen className="h-5 w-5" aria-hidden="true" />}
+            title="No study materials match your filters"
+            description="Add a validated Google Drive resource above or adjust your batch and category filters."
+          />
         ) : (
-          <div className="overflow-x-auto border-t border-[#E8E3EF]">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-[#E8E3EF] text-xs text-[#6B6675]">
-                  <th className="py-3 pr-4 font-medium">Title &amp; Category</th>
-                  <th className="py-3 px-4 font-medium">Batch &amp; Subject</th>
-                  <th className="py-3 px-4 font-medium">Faculty</th>
-                  <th className="py-3 px-4 font-medium">Status</th>
-                  <th className="py-3 pl-4 font-medium text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E8E3EF]">
-                {filteredMaterials.map((m) => {
-                  const busy = busyId === m.id;
-                  return (
-                    <tr key={m.id}>
-                      <td className="py-3 pr-4">
-                        <p className="font-semibold text-[#171321]">{m.title}</p>
-                        <p className="text-xs text-[#5420B8] mt-0.5">
-                          {STUDY_MATERIAL_TYPE_LABELS[m.materialType]}
-                        </p>
-                      </td>
-                      <td className="py-3 px-4 text-xs text-[#171321] whitespace-nowrap">
-                        <p className="font-medium">{m.subjectName}</p>
-                        <p className="text-[#6B6675]">{m.batchName}</p>
-                      </td>
-                      <td className="py-3 px-4 text-xs text-[#6B6675] whitespace-nowrap">
-                        {m.facultyName}
-                      </td>
-                      <td className="py-3 px-4 text-xs whitespace-nowrap">
-                        <span className={m.isPublished ? 'text-[#15803D] font-semibold' : 'text-[#6B6675] font-medium'}>
-                          {m.isPublished ? 'Published' : 'Hidden'}
-                        </span>
-                      </td>
-                      <td className="py-3 pl-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-2">
-                          <a
-                            href={m.driveUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#5420B8] hover:bg-[#F7F3FF]"
-                          >
-                            <span>Open</span>
-                            <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                          </a>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void handleToggle(m)}
-                            className="px-2.5 py-1 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#171321] hover:border-[#5420B8]/40 cursor-pointer disabled:opacity-50"
-                          >
-                            {m.isPublished ? 'Unpublish' : 'Publish'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void handleDelete(m)}
-                            aria-label={`Delete ${m.title}`}
-                            className="p-1.5 rounded-lg border border-[#E8E3EF] text-[#B42318] hover:bg-[#B42318]/5 cursor-pointer disabled:opacity-50"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <Table className="rounded-none border-x-0 border-b-0">
+            <thead>
+              <tr className="border-b border-[var(--border)] bg-[var(--surface-raised)] text-xs text-[var(--text-muted)]">
+                <th className="py-3 px-4 font-medium">Title &amp; Category</th>
+                <th className="py-3 px-4 font-medium">Batch &amp; Subject</th>
+                <th className="py-3 px-4 font-medium">Faculty</th>
+                <th className="py-3 px-4 font-medium">Status</th>
+                <th className="py-3 px-4 font-medium text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border)]">
+              {filteredMaterials.map((m) => {
+                const busy = busyId === m.id;
+                return (
+                  <tr key={m.id} className="hover:bg-[var(--surface-raised)]/50">
+                    <td className="py-3 px-4">
+                      <p className="font-semibold text-[var(--text)]">{m.title}</p>
+                      <p className="text-xs text-[var(--accent-text)] mt-0.5">
+                        {STUDY_MATERIAL_TYPE_LABELS[m.materialType]}
+                      </p>
+                    </td>
+                    <td className="py-3 px-4 text-xs text-[var(--text)] whitespace-nowrap">
+                      <p className="font-medium">{m.subjectName}</p>
+                      <p className="text-[var(--text-muted)]">{m.batchName}</p>
+                    </td>
+                    <td className="py-3 px-4 text-xs text-[var(--text-muted)] whitespace-nowrap">
+                      {m.facultyName}
+                    </td>
+                    <td className="py-3 px-4 text-xs whitespace-nowrap">
+                      <Badge tone={m.isPublished ? 'success' : 'neutral'}>
+                        {m.isPublished ? 'Published' : 'Hidden'}
+                      </Badge>
+                    </td>
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-2">
+                        <a
+                          href={m.driveUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--surface-raised)]"
+                        >
+                          <span>Open</span>
+                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        </a>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => void handleToggle(m)}
+                        >
+                          {m.isPublished ? 'Unpublish' : 'Publish'}
+                        </Button>
+                        <IconButton
+                          disabled={busy}
+                          onClick={() => void handleDelete(m)}
+                          label={`Delete ${m.title}`}
+                          className="h-8 w-8 hover:text-[var(--danger)]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </IconButton>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </Table>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

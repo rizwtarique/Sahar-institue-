@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { MotionConfig, AnimatePresence, motion } from 'framer-motion';
 import { MessageCircle } from 'lucide-react';
+import { ThemeProvider } from './lib/theme';
 import { SiteHeader } from './components/layout/SiteHeader';
 import { SiteFooter } from './components/layout/SiteFooter';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
@@ -16,6 +17,7 @@ import {
   ContactPage,
   GalleryPage,
 } from './pages/SecondaryPages';
+import { PrivacyPolicyPage, TermsConditionsPage } from './pages/LegalPages';
 import { api } from './lib/api';
 import { INSTITUTE_CONFIG } from './lib/config';
 import { normalizePath } from './lib/routes';
@@ -235,16 +237,20 @@ export default function App() {
         return <GalleryPage onNavigate={navigate} />;
       case '/contact':
         return <ContactPage />;
+      case '/privacy-policy':
+        return <PrivacyPolicyPage onNavigate={navigate} />;
+      case '/terms-and-conditions':
+        return <TermsConditionsPage onNavigate={navigate} />;
       case '/admin':
       case '/admin/login':
       case '/admin/dashboard':
         return (
           <Suspense
             fallback={
-              <div className="min-h-[60vh] flex items-center justify-center bg-[#FAF8FE] px-4">
+              <div className="min-h-[60vh] flex items-center justify-center bg-[var(--bg)] px-4">
                 <div className="w-full max-w-md space-y-3" aria-label="Loading admin workspace">
-                  <div className="h-6 w-40 rounded bg-[#EDE5FF] animate-pulse" />
-                  <div className="h-32 rounded-xl bg-[#EDE5FF]/60 animate-pulse" />
+                  <div className="h-6 w-40 rounded bg-[var(--surface-raised)] animate-pulse" />
+                  <div className="h-32 rounded-xl bg-[var(--surface-raised)] animate-pulse" />
                 </div>
               </div>
             }
@@ -275,10 +281,10 @@ export default function App() {
         return (
           <Suspense
             fallback={
-              <div className="min-h-[60vh] flex items-center justify-center bg-[#FAF8FE] px-4">
+              <div className="min-h-[60vh] flex items-center justify-center bg-[var(--bg)] px-4">
                 <div className="w-full max-w-md space-y-3" aria-label="Loading faculty portal">
-                  <div className="h-6 w-40 rounded bg-[#EDE5FF] animate-pulse" />
-                  <div className="h-32 rounded-xl bg-[#EDE5FF]/60 animate-pulse" />
+                  <div className="h-6 w-40 rounded bg-[var(--surface-raised)] animate-pulse" />
+                  <div className="h-32 rounded-xl bg-[var(--surface-raised)] animate-pulse" />
                 </div>
               </div>
             }
@@ -307,10 +313,10 @@ export default function App() {
         return (
           <Suspense
             fallback={
-              <div className="min-h-[60vh] flex items-center justify-center bg-[#FAF8FE] px-4">
+              <div className="min-h-[60vh] flex items-center justify-center bg-[var(--bg)] px-4">
                 <div className="w-full max-w-md space-y-3" aria-label="Loading student portal">
-                  <div className="h-6 w-40 rounded bg-[#EDE5FF] animate-pulse" />
-                  <div className="h-32 rounded-xl bg-[#EDE5FF]/60 animate-pulse" />
+                  <div className="h-6 w-40 rounded bg-[var(--surface-raised)] animate-pulse" />
+                  <div className="h-32 rounded-xl bg-[var(--surface-raised)] animate-pulse" />
                 </div>
               </div>
             }
@@ -330,10 +336,10 @@ export default function App() {
             return (
               <Suspense
                 fallback={
-                  <div className="min-h-[60vh] flex items-center justify-center bg-[#FAF8FE] px-4">
+                  <div className="min-h-[60vh] flex items-center justify-center bg-[var(--bg)] px-4">
                     <div className="w-full max-w-md space-y-3" aria-label="Loading verification view">
-                      <div className="h-6 w-44 rounded bg-[#EDE5FF] animate-pulse" />
-                      <div className="h-32 rounded-xl bg-[#EDE5FF]/60 animate-pulse" />
+                      <div className="h-6 w-44 rounded bg-[var(--surface-raised)] animate-pulse" />
+                      <div className="h-32 rounded-xl bg-[var(--surface-raised)] animate-pulse" />
                     </div>
                   </div>
                 }
@@ -349,41 +355,43 @@ export default function App() {
   };
 
   return (
-    <MotionConfig reducedMotion="user">
-      <div className="min-h-screen flex flex-col bg-white text-[#171321]">
-        <SiteHeader currentPath={path} onNavigate={navigate} />
+    <ThemeProvider>
+      <MotionConfig reducedMotion="user">
+        <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--text)] transition-colors">
+          <SiteHeader currentPath={path} onNavigate={navigate} />
 
-        <div className="flex-1">
-          <ErrorBoundary onReset={() => navigate('/')}>
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={getRouteAnimationKey(path)}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.18, ease: EASE_SETTLE }}
-              >
-                {renderPage()}
-              </motion.div>
-            </AnimatePresence>
-          </ErrorBoundary>
+          <div className="flex-1">
+            <ErrorBoundary onReset={() => navigate('/')}>
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={getRouteAnimationKey(path)}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.18, ease: EASE_SETTLE }}
+                >
+                  {renderPage()}
+                </motion.div>
+              </AnimatePresence>
+            </ErrorBoundary>
+          </div>
+
+          {!isPortalWorkspace && <SiteFooter onNavigate={navigate} />}
+
+          {!isPortalWorkspace && waUrl && (
+            <a
+              href={waUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Chat with admissions on WhatsApp"
+              className="fixed bottom-5 right-5 z-30 inline-flex items-center gap-2 rounded-full bg-[#15803D] text-white px-4 py-3 text-sm font-semibold shadow-lg hover:opacity-95 transition-opacity no-print"
+            >
+              <MessageCircle className="h-5 w-5" aria-hidden="true" />
+              <span className="hidden sm:inline">WhatsApp</span>
+            </a>
+          )}
         </div>
-
-        {!isPortalWorkspace && <SiteFooter onNavigate={navigate} />}
-
-        {!isPortalWorkspace && waUrl && (
-          <a
-            href={waUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Chat with admissions on WhatsApp"
-            className="fixed bottom-5 right-5 z-30 inline-flex items-center gap-2 rounded-full bg-[#15803D] text-white px-4 py-3 text-sm font-semibold shadow-lg hover:opacity-95 transition-opacity"
-          >
-            <MessageCircle className="h-5 w-5" aria-hidden="true" />
-            <span className="hidden sm:inline">WhatsApp</span>
-          </a>
-        )}
-      </div>
-    </MotionConfig>
+      </MotionConfig>
+    </ThemeProvider>
   );
 }

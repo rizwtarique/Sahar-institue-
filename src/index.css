@@ -1,31 +1,128 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --brand-700: #8e1f74;
+  --brand-600: #b74f8e;
+  --brand-500: #c76aa3;
+  --brand-100: #f8ecf4;
+  --brand-50: #fcf5f9;
+  --dark-section: #1f1a17;
+  --on-brand: #ffffff;
+
+  --sun-500: #8e1f74;
+  --sun-300: #b74f8e;
+  --sun-600: #70165b;
+  --ink-950: #ffffff;
+  --flare-600: #b74f8e;
+  --flare-400: #c76aa3;
+
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-raised: #fcf5f9;
+  --surface-tint: #f8ecf4;
+  --border: #ebd7e4;
+  --text: #1f1a17;
+  --text-muted: #62535d;
+  --flare: #8e1f74;
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #c92a2a;
+  --accent-text: #8e1f74;
+
+  --grid-line: rgba(142, 31, 116, 0.045);
+  --rays-color: rgba(199, 106, 163, 0.14);
+  --sun-glow: rgba(199, 106, 163, 0.22);
+  --header-bg: rgba(255, 255, 255, 0.92);
+  --chart-grid: #ebd7e4;
+  --chart-axis: #62535d;
+}
+
+.dark {
+  --brand-700: #8e1f74;
+  --brand-600: #b74f8e;
+  --brand-500: #c76aa3;
+  --brand-100: #332726;
+  --brand-50: #29211f;
+  --dark-section: #1f1a17;
+  --on-brand: #ffffff;
+
+  --bg: #161210;
+  --surface: #1f1a17;
+  --surface-raised: #29211f;
+  --surface-tint: #332726;
+  --border: #3d2e33;
+  --text: #fcf5f9;
+  --text-muted: #ccb8c4;
+
+  --sun-500: #b74f8e;
+  --sun-300: #8e1f74;
+  --sun-600: #70165b;
+  --ink-950: #ffffff;
+  --flare-600: #b74f8e;
+  --flare-400: #c76aa3;
+
+  --flare: #e69ec9;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --danger: #f87171;
+  --accent-text: #e69ec9;
+
+  --grid-line: rgba(248, 236, 244, 0.045);
+  --rays-color: rgba(199, 106, 163, 0.14);
+  --sun-glow: rgba(199, 106, 163, 0.18);
+  --header-bg: rgba(31, 26, 23, 0.9);
+  --chart-grid: #3d2e33;
+  --chart-axis: #ccb8c4;
+}
 
 @theme {
-  --color-brand-700: #5420b8;
-  --color-brand-600: #6d28d9;
-  --color-brand-500: #7c3aed;
-  --color-brand-100: #ede5ff;
-  --color-brand-50: #f7f3ff;
-  --color-ink: #171321;
-  --color-ink-soft: #241c35;
-  --color-muted: #6b6675;
-  --color-border-subtle: #e8e3ef;
-  --color-surface: #ffffff;
-  --color-success: #15803d;
-  --color-danger: #b42318;
-  --color-warning: #b45309;
+  --color-sun-500: var(--sun-500);
+  --color-sun-300: var(--sun-300);
+  --color-sun-600: var(--sun-600);
+  --color-ink-950: var(--ink-950);
+  --color-flare-600: var(--flare-600);
+  --color-flare-400: var(--flare-400);
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+
+  /* Core Plum-Pink Palette Tokens */
+  --color-brand-700: var(--brand-700);
+  --color-brand-600: var(--brand-600);
+  --color-brand-500: var(--brand-500);
+  --color-brand-100: var(--brand-100);
+  --color-brand-50: var(--brand-50);
+  --color-dark-section: var(--dark-section);
+  --color-ink: var(--text);
+  --color-muted: var(--text-muted);
+  --color-border-subtle: var(--border);
 
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-editorial: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
     font-family: var(--font-sans);
-    color: var(--color-ink);
-    background-color: var(--color-surface);
+    color: var(--text);
+    background-color: var(--bg);
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    transition: background-color 220ms ease, color 220ms ease;
   }
 
   h1,
@@ -36,29 +133,31 @@
     font-family: var(--font-display);
   }
 
+  .font-editorial {
+    font-family: var(--font-editorial);
+    font-optical-sizing: auto;
+  }
+
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  /* Optical compensation for dark mode readability */
+  .dark body {
+    letter-spacing: 0.005em;
+  }
 }
 
-.hero-grid-surface {
-  background-image:
-    linear-gradient(to right, rgba(84, 32, 184, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(84, 32, 184, 0.055) 1px, transparent 1px);
-  background-size: 44px 44px;
-}
-
-.dark-grid-surface {
-  background-image:
-    linear-gradient(to right, rgba(237, 229, 255, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(237, 229, 255, 0.055) 1px, transparent 1px);
-  background-size: 48px 48px;
+.dawn-gradient {
+  background-color: #8e1f74;
+  background-image: linear-gradient(135deg, #8e1f74 0%, #b74f8e 100%);
 }
 
 .text-balance {
   text-wrap: balance;
 }
 
+/* Continuous Marquee Engine (Achievers & Notice Ticker) */
 @keyframes sahar-achievers-marquee {
   0% {
     transform: translate3d(0, 0, 0);
@@ -68,7 +167,8 @@
   }
 }
 
-.achievers-marquee-track {
+.achievers-marquee-track,
+.dawn-ticker-track {
   display: flex;
   width: max-content;
   will-change: transform;
@@ -79,7 +179,10 @@
 }
 
 .achievers-marquee-viewport:hover .achievers-marquee-track,
-.achievers-marquee-track[data-paused="true"] {
+.achievers-marquee-track[data-paused="true"],
+.dawn-ticker-viewport:hover .dawn-ticker-track,
+.dawn-ticker-viewport:focus-within .dawn-ticker-track,
+.dawn-ticker-track[data-paused="true"] {
   animation-play-state: paused;
 }
 
@@ -87,7 +190,8 @@
   html {
     scroll-behavior: auto;
   }
-  .achievers-marquee-track {
+  .achievers-marquee-track,
+  .dawn-ticker-track {
     animation: none !important;
     transform: none !important;
   }
@@ -100,3 +204,31 @@
   }
 }
 
+/* Clean Light Mode print rules for Official Report Cards, Receipts & Results */
+@media print {
+  html,
+  html.dark,
+  body {
+    background: #ffffff !important;
+    color: #1f1a17 !important;
+    color-scheme: light !important;
+    --bg: #ffffff !important;
+    --surface: #ffffff !important;
+    --surface-raised: #fcf5f9 !important;
+    --border: #ebd7e4 !important;
+    --text: #1f1a17 !important;
+    --text-muted: #62535d !important;
+  }
+
+  header,
+  footer,
+  aside,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+
+  * {
+    box-shadow: none !important;
+  }
+}

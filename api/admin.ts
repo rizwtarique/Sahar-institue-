@@ -9,6 +9,7 @@ import {
   isCsrfSafeForCookieMutation,
   isHttpsRequest,
   isSupabaseAuthConfigured,
+  resolveActorProfileId,
   revokeSession,
   safeEqualStrings,
   signAdminToken,
@@ -139,8 +140,9 @@ async function writeAuditLog(
 ) {
   if (!supabase) return;
   try {
+    const actorId = await resolveActorProfileId(supabase, session);
     await supabase.from('audit_logs').insert({
-      actor_id: session?.provider === 'supabase' ? session.sub : null,
+      actor_id: actorId,
       actor_role: 'admin',
       action,
       entity_type: entityType,

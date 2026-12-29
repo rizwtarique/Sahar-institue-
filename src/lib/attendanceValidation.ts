@@ -178,8 +178,8 @@ export function groupAttendanceByMonth<
 }
 
 export function getAttendanceStatusTextClass(status: AttendanceStatus): string {
-  if (status === 'present') return 'text-[#15803D] font-semibold';
-  if (status === 'late') return 'text-[#B45309] font-semibold';
-  if (status === 'excused') return 'text-[#5420B8] font-semibold';
-  return 'text-[#B42318] font-semibold';
+  if (status === 'present') return 'text-[var(--success)] font-semibold';
+  if (status === 'late') return 'text-[var(--warning)] font-semibold';
+  if (status === 'excused') return 'text-[var(--accent-text)] font-semibold';
+  return 'text-[var(--danger)] font-semibold';
 }

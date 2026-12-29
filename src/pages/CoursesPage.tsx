@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import { AdmissionEnquiryForm } from '../components/forms/AdmissionEnquiryForm';
 import { FilterTabs, RevealSection, SectionHeading } from '../components/ui/Primitives';
+import { DawnBackground } from '../components/ui/DawnUI';
 import type { Course, ProgramType } from '../lib/types';
 
 interface CoursesPageProps {
@@ -28,8 +29,8 @@ export function CoursesPage({ courses, initialProgram = 'ALL', onNavigate }: Cou
   };
 
   return (
-    <div className="bg-white">
-      <section className="bg-[#F7F3FF] hero-grid-surface border-b border-[#E8E3EF] py-14 lg:py-20">
+    <div className="bg-[var(--bg)] text-[var(--text)]">
+      <DawnBackground className="bg-[var(--surface-raised)] dawn-grid-surface border-b border-[var(--border)] py-14 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <SectionHeading
             as="h1"
@@ -56,22 +57,24 @@ export function CoursesPage({ courses, initialProgram = 'ALL', onNavigate }: Cou
             }
           />
         </div>
-      </section>
+      </DawnBackground>
 
       <section className="py-14 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
           {visibleCourses.length === 0 ? (
-            <div className="rounded-xl border border-[#E8E3EF] p-10 text-center text-sm text-[#6B6675]">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-10 text-center text-sm text-[var(--text-muted)]">
               No published programs found for this track yet. Submit an enquiry below for upcoming batch announcements.
             </div>
           ) : (
             visibleCourses.map((course, idx) => (
               <RevealSection key={course.id} delay={idx * 0.04}>
-                <article className="rounded-2xl border border-[#E8E3EF] bg-white p-6 sm:p-8 hover:border-[#C4B5FD] transition-colors">
+                <article className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8 hover:border-[var(--sun-500)] transition-colors">
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
                     <div className="lg:col-span-7">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B6675]">
-                        <span className="font-semibold text-[#5420B8]">{course.program}</span>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                        <span className="rounded bg-[var(--sun-500)] px-2 py-0.5 font-bold text-[var(--ink-950)]">
+                          {course.program}
+                        </span>
                         <span aria-hidden="true">·</span>
                         <span>{course.targetClass}</span>
                         <span aria-hidden="true">·</span>
@@ -80,47 +83,49 @@ export function CoursesPage({ courses, initialProgram = 'ALL', onNavigate }: Cou
                         <span>{course.weeklyHours}</span>
                       </div>
 
-                      <h2 className="mt-2 font-display text-2xl font-bold text-[#171321]">
+                      <h2 className="mt-2.5 font-display text-2xl font-bold text-[var(--text)]">
                         {course.name}
                       </h2>
-                      <p className="mt-3 text-sm sm:text-[15px] text-[#6B6675] leading-relaxed">
+                      <p className="mt-3 text-sm sm:text-[15px] text-[var(--text-muted)] leading-relaxed">
                         {course.description}
                       </p>
 
-                      <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-[#171321]">
+                      <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-[var(--text)]">
                         {course.subjects.map((sub) => (
-                          <span key={sub}>{sub}</span>
+                          <span key={sub} className="rounded-md border border-[var(--border)] bg-[var(--surface-raised)] px-2.5 py-1">
+                            {sub}
+                          </span>
                         ))}
                       </div>
 
-                      <ul className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm text-[#171321]">
+                      <ul className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm text-[var(--text)]">
                         {course.highlights.map((h) => (
                           <li key={h} className="flex items-start gap-2">
-                            <Check className="h-4 w-4 text-[#5420B8] shrink-0 mt-0.5" aria-hidden="true" />
+                            <Check className="h-4 w-4 text-[var(--accent-text)] dark:text-[var(--sun-500)] shrink-0 mt-0.5" aria-hidden="true" />
                             <span>{h}</span>
                           </li>
                         ))}
                       </ul>
                     </div>
 
-                    <div className="lg:col-span-5 flex flex-col justify-between lg:border-l lg:border-[#E8E3EF] lg:pl-8">
+                    <div className="lg:col-span-5 flex flex-col justify-between lg:border-l lg:border-[var(--border)] lg:pl-8">
                       <div>
-                        <h3 className="font-display text-sm font-bold text-[#171321] mb-3">
+                        <h3 className="font-display text-sm font-bold text-[var(--text)] mb-3">
                           Batch Schedule
                         </h3>
                         {course.batches.length > 0 ? (
-                          <div className="divide-y divide-[#E8E3EF] border-t border-b border-[#E8E3EF]">
+                          <div className="divide-y divide-[var(--border)] border-t border-b border-[var(--border)]">
                             {course.batches.map((b) => (
                               <div key={b.id} className="py-3 text-sm">
-                                <p className="font-medium text-[#171321]">{b.name}</p>
-                                <p className="text-xs text-[#6B6675] mt-0.5">
+                                <p className="font-medium text-[var(--text)]">{b.name}</p>
+                                <p className="text-xs text-[var(--text-muted)] mt-0.5">
                                   {b.schedule} · Start: <span className="font-mono tabular-nums">{b.startDate}</span>
                                 </p>
                               </div>
                             ))}
                           </div>
                         ) : (
-                          <p className="text-xs text-[#6B6675] py-3 border-t border-b border-[#E8E3EF]">
+                          <p className="text-xs text-[var(--text-muted)] py-3 border-t border-b border-[var(--border)]">
                             Batch dates are shared during counselling after registration.
                           </p>
                         )}
@@ -133,7 +138,7 @@ export function CoursesPage({ courses, initialProgram = 'ALL', onNavigate }: Cou
                             setEnquiryProgram(course.program);
                             document.getElementById('course-enquire')?.scrollIntoView({ behavior: 'smooth' });
                           }}
-                          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#5420B8] text-white text-sm font-semibold hover:bg-[#6D28D9] transition-colors cursor-pointer"
+                          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[var(--sun-500)] text-[var(--ink-950)] text-sm font-semibold hover:bg-[var(--sun-300)] transition-colors cursor-pointer"
                         >
                           <span>Enquire for {course.program}</span>
                           <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -148,7 +153,7 @@ export function CoursesPage({ courses, initialProgram = 'ALL', onNavigate }: Cou
         </div>
       </section>
 
-      <section id="course-enquire" className="py-14 lg:py-20 bg-[#F7F3FF] border-t border-[#E8E3EF]">
+      <section id="course-enquire" className="py-14 lg:py-20 bg-[var(--surface-raised)] border-t border-[var(--border)]">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
           <AdmissionEnquiryForm
             defaultProgram={enquiryProgram}

@@ -7,6 +7,7 @@ import {
   isSafeExternalImageUrlSyntax,
   MAX_IMAGE_UPLOAD_BYTES,
 } from '../../lib/validation';
+import { Button } from '../ui/DawnUI';
 import { OptimizedImage } from '../ui/OptimizedImage';
 import type { MediaUploadResult } from '../../lib/types';
 
@@ -150,8 +151,8 @@ export function MediaUploader({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label className="text-sm font-medium text-[#171321]">{label}</label>
-        <div className="inline-flex rounded-lg bg-[#F7F3FF] p-0.5 border border-[#E8E3EF]">
+        <label className="text-sm font-medium text-[var(--text)]">{label}</label>
+        <div className="inline-flex rounded-lg bg-[var(--surface-raised)] p-0.5 border border-[var(--border)]">
           <button
             type="button"
             onClick={() => {
@@ -159,7 +160,9 @@ export function MediaUploader({
               setError('');
             }}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
-              mode === 'upload' ? 'bg-[#5420B8] text-white' : 'text-[#6B6675] hover:text-[#171321]'
+              mode === 'upload'
+                ? 'bg-[var(--sun-500)] text-[var(--ink-950)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--text)]'
             }`}
           >
             <Upload className="h-3.5 w-3.5" aria-hidden="true" />
@@ -172,7 +175,9 @@ export function MediaUploader({
               setError('');
             }}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
-              mode === 'url' ? 'bg-[#5420B8] text-white' : 'text-[#6B6675] hover:text-[#171321]'
+              mode === 'url'
+                ? 'bg-[var(--sun-500)] text-[var(--ink-950)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--text)]'
             }`}
           >
             <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -182,8 +187,7 @@ export function MediaUploader({
       </div>
 
       <div className="flex flex-col sm:flex-row gap-4 items-start">
-        {/* Live Preview Thumbnail */}
-        <div className="relative h-28 w-28 shrink-0 rounded-xl overflow-hidden border border-[#E8E3EF] bg-[#F7F3FF]">
+        <div className="relative h-28 w-28 shrink-0 rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--surface-raised)]">
           <OptimizedImage
             src={value.photoUrl}
             thumbSrc={value.photoThumbUrl}
@@ -195,13 +199,12 @@ export function MediaUploader({
             fallbackLabel={fallbackLabel}
           />
           {uploading && (
-            <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
-              <Loader2 className="h-6 w-6 text-[#5420B8] animate-spin" aria-label="Optimizing image" />
+            <div className="absolute inset-0 bg-[var(--surface)]/85 flex items-center justify-center">
+              <Loader2 className="h-6 w-6 text-[var(--accent-text)] animate-spin" aria-label="Optimizing image" />
             </div>
           )}
         </div>
 
-        {/* Input Control */}
         <div className="flex-1 w-full space-y-2.5">
           {mode === 'upload' ? (
             <div
@@ -213,8 +216,8 @@ export function MediaUploader({
               onDrop={handleDrop}
               className={`rounded-xl border border-dashed p-4 text-center transition-colors ${
                 dragActive
-                  ? 'border-[#5420B8] bg-[#F7F3FF]'
-                  : 'border-[#C4B5FD] bg-[#FAF8FE] hover:bg-[#F7F3FF]/60'
+                  ? 'border-[var(--sun-500)] bg-[var(--sun-500)]/10'
+                  : 'border-[var(--border)] bg-[var(--surface-raised)] hover:border-[var(--sun-500)]/60'
               }`}
             >
               <input
@@ -226,17 +229,17 @@ export function MediaUploader({
                 id={`media-file-${folder}`}
                 disabled={uploading}
               />
-              <ImagePlus className="h-5 w-5 text-[#5420B8] mx-auto mb-1.5" aria-hidden="true" />
-              <p className="text-xs text-[#171321] font-medium">
+              <ImagePlus className="h-5 w-5 text-[var(--accent-text)] mx-auto mb-1.5" aria-hidden="true" />
+              <p className="text-xs text-[var(--text)] font-medium">
                 <label
                   htmlFor={`media-file-${folder}`}
-                  className="text-[#5420B8] hover:text-[#6D28D9] underline cursor-pointer"
+                  className="text-[var(--accent-text)] hover:underline cursor-pointer font-semibold"
                 >
                   Choose a photo
                 </label>{' '}
                 or drag &amp; drop here
               </p>
-              <p className="mt-1 text-[11px] text-[#6B6675]">
+              <p className="mt-1 text-[11px] text-[var(--text-muted)]">
                 PNG, JPEG, or WebP up to 5 MB · Automatically resized &amp; optimized to WebP
               </p>
             </div>
@@ -249,25 +252,26 @@ export function MediaUploader({
                   onChange={(e) => setExternalUrl(e.target.value)}
                   placeholder="https://i.ibb.co/... or https://i.imgur.com/..."
                   disabled={uploading}
-                  className="flex-1 rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                  className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--sun-500)] focus:outline-none focus:ring-2 focus:ring-[var(--sun-500)]/25"
                 />
-                <button
+                <Button
                   type="button"
+                  size="sm"
                   disabled={uploading || !externalUrl.trim()}
+                  loading={uploading}
                   onClick={handleImportUrl}
-                  className="px-3.5 py-2 rounded-lg bg-[#5420B8] text-white text-xs font-semibold hover:bg-[#6D28D9] disabled:opacity-60 whitespace-nowrap cursor-pointer"
                 >
                   {uploading ? 'Importing...' : 'Import & Optimize'}
-                </button>
+                </Button>
               </div>
-              <p className="text-[11px] text-[#6B6675]">
+              <p className="text-[11px] text-[var(--text-muted)]">
                 Direct HTTPS image URLs (Imgur, ImgBB, etc.) are securely downloaded, converted to WebP, and stored in our media storage.
               </p>
             </div>
           )}
 
           {stats && (
-            <p className="text-[11px] font-medium text-[#15803D]" role="status">
+            <p className="text-[11px] font-medium text-[var(--success)]" role="status">
               Optimized WebP ready: {formatByteSize(stats.originalBytes)} → {formatByteSize(stats.cardBytes)} card ·{' '}
               {formatByteSize(stats.thumbBytes)} thumb ({stats.storageBackend === 'supabase' ? 'Supabase Storage' : 'Local media'})
             </p>
@@ -278,7 +282,7 @@ export function MediaUploader({
               type="button"
               onClick={handleRemove}
               disabled={uploading}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B42318] hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--danger)] hover:underline cursor-pointer"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Remove current photo</span>
@@ -286,7 +290,7 @@ export function MediaUploader({
           )}
 
           {error && (
-            <p className="text-xs text-[#B42318]" role="alert">
+            <p className="text-xs text-[var(--danger)]" role="alert">
               {error}
             </p>
           )}

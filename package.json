@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/lib/validation.test.ts lib/mediaService.test.ts lib/security.test.ts src/lib/advancedUtils.test.ts lib/integrations.test.ts src/lib/portalValidation.test.ts lib/serverAuth.test.ts src/lib/academicValidation.test.ts src/lib/attendanceValidation.test.ts src/lib/materialsValidation.test.ts src/lib/assignmentsValidation.test.ts src/lib/examsValidation.test.ts src/lib/phase89Validation.test.ts lib/reportCardsService.test.ts"
+    "test": "tsx --test src/lib/validation.test.ts lib/mediaService.test.ts lib/security.test.ts src/lib/advancedUtils.test.ts lib/integrations.test.ts src/lib/portalValidation.test.ts lib/serverAuth.test.ts src/lib/academicValidation.test.ts src/lib/attendanceValidation.test.ts src/lib/materialsValidation.test.ts src/lib/assignmentsValidation.test.ts src/lib/examsValidation.test.ts src/lib/phase89Validation.test.ts lib/reportCardsService.test.ts lib/feesService.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

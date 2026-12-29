@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { AdminSessionPayload } from './serverAuth.js';
+import { resolveActorProfileId, type AdminSessionPayload } from './serverAuth.js';
 import {
   allocateInstallmentStatuses,
   computeFeeLedgerSummary,
@@ -311,7 +311,7 @@ export async function handleAdminFeesRoute(params: {
   res: ResLike;
 }): Promise<void> {
   const { method, subRoute, body, supabase, session, res } = params;
-  const actorId = session.provider === 'supabase' ? session.sub : null;
+  const actorId = await resolveActorProfileId(supabase, session);
 
   if (method === 'GET' && (subRoute === '' || subRoute === 'overview')) {
     const overview = await getAdminFeesOverview(supabase);
@@ -327,6 +327,11 @@ export async function handleAdminFeesRoute(params: {
     }
 
     const d = parsed.data;
+    console.info('[fees] Saving fee_structures row', {
+      sessionProvider: session.provider,
+      sessionSub: session.sub,
+      created_by: actorId,
+    });
     const { data, error } = await supabase
       .from('fee_structures')
       .insert({
@@ -405,6 +410,13 @@ export async function handleAdminFeesRoute(params: {
       .maybeSingle();
 
     let feeAccountId = existing ? String(existing.id) : '';
+    console.info('[fees] Saving student_fee_accounts row', {
+      operation: existing ? 'update' : 'insert',
+      studentId: d.studentId,
+      sessionProvider: session.provider,
+      sessionSub: session.sub,
+      updated_by: actorId,
+    });
     if (existing) {
       const { error: updErr } = await supabase
         .from('student_fee_accounts')
@@ -517,6 +529,13 @@ export async function handleAdminFeesRoute(params: {
       `SI-${d.entryType === 'refund' ? 'REF' : d.entryType === 'adjustment' ? 'ADJ' : 'RCP'}-${ym}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 
     const feeAccountId = String(accountRow.id);
+    console.info('[fees] Saving fee_payments row', {
+      studentId: d.studentId,
+      entryType: d.entryType,
+      sessionProvider: session.provider,
+      sessionSub: session.sub,
+      recorded_by: actorId,
+    });
     const { data: insertedPay, error: payErr } = await supabase
       .from('fee_payments')
       .insert({

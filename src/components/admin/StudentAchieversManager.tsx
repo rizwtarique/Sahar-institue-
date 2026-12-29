@@ -13,7 +13,6 @@ import {
   EyeOff,
   Pencil,
   Plus,
-  Search,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -22,6 +21,7 @@ import {
 import { api } from '../../lib/api';
 import { filterVerifiedAchievers, sortResultsList } from '../../lib/validation';
 import { FilterTabs } from '../ui/Primitives';
+import { Badge, Button, Card, EmptyState, ErrorState, IconButton, SearchBar } from '../ui/DawnUI';
 import { OptimizedImage } from '../ui/OptimizedImage';
 import { ConfirmDialog } from './ConfirmDialog';
 import { MediaUploader, type SelectedMediaValue } from './MediaUploader';
@@ -65,6 +65,9 @@ const EMPTY_MEDIA: SelectedMediaValue = {
   photoThumbUrl: null,
   photoBlurUrl: null,
 };
+
+const fieldClass =
+  'w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--sun-500)] focus:outline-none focus:ring-2 focus:ring-[var(--sun-500)]/25';
 
 function makeEmptyAchieverForm(nextOrder: number): AchieverFormState {
   return {
@@ -385,65 +388,55 @@ export function StudentAchieversManager({
 
   return (
     <div className="space-y-5">
-      {/* Overview Summary Banner */}
-      <div className="rounded-xl border border-[#E2D6FF] bg-[#F5F1FF] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <Card raised className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#5420B8]">
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--accent-text)]">
             Homepage Marquee &amp; Verified Results Directory
           </p>
-          <h2 className="mt-1 font-display text-lg font-bold text-[#171321]">
+          <h2 className="mt-1 font-display text-lg font-bold text-[var(--text)]">
             &ldquo;Our Stars, Our Pride&rdquo; Student Achievers Showcase
           </h2>
-          <p className="mt-1 text-xs text-[#6B6675] max-w-2xl leading-relaxed">
+          <p className="mt-1 text-xs text-[var(--text-muted)] max-w-2xl leading-relaxed">
             Published &amp; verified achievers appear automatically in the homepage rolling marquee and link directly to their individual success story on the Results page.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <div className="rounded-lg bg-white border border-[#E2D6FF] px-3.5 py-2 text-center">
-            <p className="text-[11px] text-[#6B6675]">Live in Marquee</p>
-            <p className="font-display text-lg font-extrabold text-[#5420B8] tabular-nums">
+          <div className="rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3.5 py-2 text-center">
+            <p className="text-[11px] text-[var(--text-muted)]">Live in Marquee</p>
+            <p className="font-display text-lg font-extrabold text-[var(--accent-text)] tabular-nums">
               {liveShowcaseCount}
             </p>
           </div>
-          <div className="rounded-lg bg-white border border-[#E2D6FF] px-3.5 py-2 text-center">
-            <p className="text-[11px] text-[#6B6675]">Drafts</p>
-            <p className="font-display text-lg font-extrabold text-[#171321] tabular-nums">
+          <div className="rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3.5 py-2 text-center">
+            <p className="text-[11px] text-[var(--text-muted)]">Drafts</p>
+            <p className="font-display text-lg font-extrabold text-[var(--text)] tabular-nums">
               {draftCount}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('/')}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2D6FF] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#5420B8] hover:bg-[#FAF8FE] cursor-pointer"
-          >
+          <Button type="button" variant="outline" size="sm" onClick={() => onNavigate('/')}>
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             <span>View Homepage</span>
-          </button>
+          </Button>
         </div>
-      </div>
+      </Card>
 
-      {/* Toolbar */}
       <div className="flex flex-col gap-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5 flex-1">
-            <div className="relative max-w-xs w-full">
-              <Search className="h-4 w-4 text-[#6B6675] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search achiever, rank, batch, story..."
-                aria-label="Search student achievers"
-                className="w-full rounded-lg border border-[#E8E3EF] bg-white pl-9 pr-3 py-2 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
-              />
-            </div>
+            <SearchBar
+              value={search}
+              onChange={setSearch}
+              placeholder="Search achiever, rank, batch, story..."
+              ariaLabel="Search student achievers"
+              className="max-w-xs w-full"
+            />
 
             <select
               aria-label="Filter achievers by year"
               value={yearFilter}
               onChange={(e) => setYearFilter(e.target.value)}
-              className="rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-sm text-[#171321]"
+              className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)]"
             >
               <option value="ALL">All Years</option>
               {availableYears.map((yr) => (
@@ -454,14 +447,10 @@ export function StudentAchieversManager({
             </select>
           </div>
 
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#5420B8] text-white text-sm font-semibold hover:bg-[#6D28D9] transition-colors shrink-0 cursor-pointer"
-          >
+          <Button type="button" onClick={openCreate}>
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>Add Student Achiever</span>
-          </button>
+          </Button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -489,19 +478,14 @@ export function StudentAchieversManager({
         </div>
       </div>
 
-      {/* Listing */}
       {filtered.length === 0 ? (
-        <div className="rounded-xl border border-[#E8E3EF] bg-white p-10 text-center">
-          <Sparkles className="h-7 w-7 text-[#5420B8] mx-auto mb-2" aria-hidden="true" />
-          <p className="font-display text-base font-bold text-[#171321]">
-            No verified student achievers match this filter
-          </p>
-          <p className="mt-1 text-sm text-[#6B6675] max-w-md mx-auto">
-            Add real verified student portraits, ranks, course batches, and preparation stories. Only confirmed &amp; published entries appear in the homepage showcase.
-          </p>
-        </div>
+        <EmptyState
+          icon={<Sparkles className="h-5 w-5" aria-hidden="true" />}
+          title="No verified student achievers match this filter"
+          description="Add real verified student portraits, ranks, course batches, and preparation stories. Only confirmed & published entries appear in the homepage showcase."
+        />
       ) : (
-        <div className="rounded-xl border border-[#E8E3EF] bg-white divide-y divide-[#E8E3EF]">
+        <Card className="divide-y divide-[var(--border)] overflow-hidden">
           {filtered.map((item) => {
             const globalIdx = sortedResults.findIndex((r) => r.id === item.id);
             const isBusy = busyId === item.id;
@@ -510,10 +494,10 @@ export function StudentAchieversManager({
             return (
               <div
                 key={item.id}
-                className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center gap-4 hover:bg-[#FAF8FE]/60 transition-colors"
+                className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center gap-4 hover:bg-[var(--surface-raised)]/50 transition-colors"
               >
                 <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                  <div className="h-16 w-16 rounded-xl overflow-hidden border border-[#E8E3EF] bg-[#F7F3FF] shrink-0">
+                  <div className="h-16 w-16 rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--surface-raised)] shrink-0">
                     <OptimizedImage
                       src={item.photoUrl}
                       thumbSrc={item.photoThumbUrl}
@@ -525,35 +509,31 @@ export function StudentAchieversManager({
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-display text-sm font-bold text-[#171321] truncate">
+                      <p className="font-display text-sm font-bold text-[var(--text)] truncate">
                         {item.studentDisplayName}
                       </p>
-                      <span className="text-[11px] font-semibold text-[#5420B8] bg-[#F5F1FF] px-2 py-0.5 rounded-md">
+                      <Badge tone="neutral">
                         {item.achievementBadge || `${item.program} ${item.examYear}`}
-                      </span>
-                      <span
-                        className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${
-                          item.isArchived
-                            ? 'bg-[#E8E3EF] text-[#6B6675]'
-                            : isLiveShowcase
-                              ? 'bg-[#15803D]/10 text-[#15803D]'
-                              : 'bg-[#F59E0B]/15 text-[#92400E]'
-                        }`}
+                      </Badge>
+                      <Badge
+                        tone={
+                          item.isArchived ? 'neutral' : isLiveShowcase ? 'success' : 'warning'
+                        }
                       >
                         {item.isArchived
                           ? 'Archived'
                           : isLiveShowcase
                             ? 'Live in Showcase'
                             : 'Draft'}
-                      </span>
+                      </Badge>
                     </div>
-                    <p className="text-xs font-semibold text-[#171321] mt-1 tabular-nums">
+                    <p className="text-xs font-semibold text-[var(--text)] mt-1 tabular-nums">
                       {item.rankOrScore}
                       {item.percentile ? ` · ${item.percentile}` : ''}
                       {item.course ? ` · ${item.course}` : ''}
                       {item.academicSession ? ` (${item.academicSession})` : ''}
                     </p>
-                    <p className="text-xs text-[#6B6675] truncate mt-0.5">
+                    <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">
                       {item.achievementTitle || item.achievement || 'No headline set'}
                       {item.successStory ? ' · Story ready' : ' · Story optional'}
                     </p>
@@ -561,44 +541,42 @@ export function StudentAchieversManager({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
+                  <IconButton
                     disabled={isBusy || globalIdx === 0}
                     onClick={() => void handleMoveOrder(item, -1)}
-                    aria-label={`Move ${item.studentDisplayName} up`}
-                    title="Move up"
-                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[#E8E3EF] bg-white text-[#6B6675] hover:text-[#171321] hover:bg-[#F7F3FF] disabled:opacity-40 cursor-pointer"
+                    label={`Move ${item.studentDisplayName} up`}
+                    className="h-8 w-8"
                   >
-                    <ArrowUp className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
+                    <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                  </IconButton>
+                  <IconButton
                     disabled={isBusy || globalIdx === sortedResults.length - 1}
                     onClick={() => void handleMoveOrder(item, 1)}
-                    aria-label={`Move ${item.studentDisplayName} down`}
-                    title="Move down"
-                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[#E8E3EF] bg-white text-[#6B6675] hover:text-[#171321] hover:bg-[#F7F3FF] disabled:opacity-40 cursor-pointer"
+                    label={`Move ${item.studentDisplayName} down`}
+                    className="h-8 w-8"
                   >
-                    <ArrowDown className="h-3.5 w-3.5" />
-                  </button>
+                    <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  </IconButton>
 
                   {isLiveShowcase && (
-                    <button
+                    <Button
                       type="button"
+                      size="sm"
+                      variant="secondary"
                       onClick={() => onNavigate(`/results?student=${encodeURIComponent(item.id)}`)}
-                      className="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border border-[#E2D6FF] bg-[#F5F1FF] text-xs font-semibold text-[#5420B8] hover:bg-[#EDE5FF] cursor-pointer"
                     >
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>View Story</span>
-                    </button>
+                    </Button>
                   )}
 
                   {!item.isArchived && (
-                    <button
+                    <Button
                       type="button"
+                      size="sm"
+                      variant="outline"
                       disabled={isBusy}
                       onClick={() => void handleTogglePublish(item)}
-                      className="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border border-[#E8E3EF] bg-white text-xs font-semibold text-[#5420B8] hover:bg-[#F7F3FF] disabled:opacity-50 cursor-pointer"
                     >
                       {item.isPublished ? (
                         <>
@@ -611,92 +589,85 @@ export function StudentAchieversManager({
                           <span>Publish</span>
                         </>
                       )}
-                    </button>
+                    </Button>
                   )}
 
-                  <button
+                  <Button
                     type="button"
+                    size="sm"
+                    variant="outline"
                     disabled={isBusy}
                     onClick={() => openEdit(item)}
-                    className="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border border-[#E8E3EF] bg-white text-xs font-semibold text-[#171321] hover:bg-[#F7F3FF] disabled:opacity-50 cursor-pointer"
                   >
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Edit</span>
-                  </button>
+                  </Button>
 
-                  <button
-                    type="button"
+                  <IconButton
                     disabled={isBusy}
                     onClick={() => void handleToggleArchive(item)}
-                    aria-label={item.isArchived ? `Restore ${item.studentDisplayName}` : `Archive ${item.studentDisplayName}`}
-                    title={item.isArchived ? 'Restore to draft' : 'Archive'}
-                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[#E8E3EF] bg-white text-[#6B6675] hover:text-[#5420B8] hover:bg-[#F7F3FF] disabled:opacity-50 cursor-pointer"
+                    label={item.isArchived ? `Restore ${item.studentDisplayName}` : `Archive ${item.studentDisplayName}`}
+                    className="h-8 w-8"
                   >
-                    {item.isArchived ? <ArchiveRestore className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
-                  </button>
+                    {item.isArchived ? <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" /> : <Archive className="h-3.5 w-3.5" aria-hidden="true" />}
+                  </IconButton>
 
-                  <button
-                    type="button"
+                  <IconButton
                     disabled={isBusy}
                     onClick={() => setDeleteTarget(item)}
-                    aria-label={`Delete ${item.studentDisplayName}`}
-                    title="Delete permanently"
-                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[#E8E3EF] bg-white text-[#6B6675] hover:text-[#B42318] hover:bg-[#B42318]/5 disabled:opacity-50 cursor-pointer"
+                    label={`Delete ${item.studentDisplayName}`}
+                    className="h-8 w-8 hover:text-[var(--danger)]"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </IconButton>
                 </div>
               </div>
             );
           })}
-        </div>
+        </Card>
       )}
 
-      {/* Add / Edit Editorial Modal with Live Card & Story Preview */}
       {modalOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="achiever-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-xs p-4 overflow-y-auto"
           onClick={() => {
             if (!saving) void closeModalWithoutSaving();
           }}
         >
           <div
-            className="w-full max-w-5xl rounded-2xl border border-[#E8E3EF] bg-white shadow-xl my-auto max-h-[92vh] flex flex-col overflow-hidden"
+            className="w-full max-w-5xl rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-2xl my-auto max-h-[92vh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="shrink-0 bg-white border-b border-[#E8E3EF] px-6 py-4 flex items-center justify-between gap-4">
+            <div className="shrink-0 bg-[var(--surface)] border-b border-[var(--border)] px-6 py-4 flex items-center justify-between gap-4">
               <div>
-                <h2 id="achiever-modal-title" className="font-display text-lg font-bold text-[#171321]">
+                <h2 id="achiever-modal-title" className="font-display text-lg font-bold text-[var(--text)]">
                   {editing ? `Edit Achiever — ${editing.studentDisplayName}` : 'Add Verified Student Achiever'}
                 </h2>
-                <p className="text-xs text-[#6B6675]">
+                <p className="text-xs text-[var(--text-muted)]">
                   Powers both the homepage continuous showcase and the individual Editorial Success Story on /results.
                 </p>
               </div>
-              <button
-                type="button"
+              <IconButton
                 disabled={saving}
-                aria-label="Close modal"
+                label="Close modal"
                 onClick={() => void closeModalWithoutSaving()}
-                className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[#E8E3EF] text-[#171321] hover:bg-[#F7F3FF] cursor-pointer"
               >
-                <X className="h-4 w-4" />
-              </button>
+                <X className="h-4 w-4" aria-hidden="true" />
+              </IconButton>
             </div>
 
             <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1">
               <div className="overflow-y-auto px-6 py-5 flex-1">
                 {formError && (
-                  <div role="alert" className="mb-4 rounded-lg border border-[#B42318]/30 bg-[#B42318]/5 px-3.5 py-2.5 text-sm text-[#B42318]">
-                    {formError}
+                  <div className="mb-4">
+                    <ErrorState message={formError} />
                   </div>
                 )}
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                  {/* Left Form Fields */}
                   <div className="lg:col-span-7 space-y-4">
                     <MediaUploader
                       token={token}
@@ -714,7 +685,7 @@ export function StudentAchieversManager({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       <div>
-                        <label htmlFor="ach-name" className="block text-sm font-medium text-[#171321] mb-1">
+                        <label htmlFor="ach-name" className="block text-sm font-medium text-[var(--text)] mb-1">
                           Student Name *
                         </label>
                         <input
@@ -723,11 +694,11 @@ export function StudentAchieversManager({
                           value={form.studentDisplayName}
                           onChange={(e) => setForm({ ...form, studentDisplayName: e.target.value })}
                           placeholder="Verified display name"
-                          className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                          className={fieldClass}
                         />
                       </div>
                       <div>
-                        <label htmlFor="ach-badge" className="block text-sm font-medium text-[#171321] mb-1">
+                        <label htmlFor="ach-badge" className="block text-sm font-medium text-[var(--text)] mb-1">
                           Achievement Badge
                         </label>
                         <input
@@ -735,25 +706,25 @@ export function StudentAchieversManager({
                           value={form.achievementBadge}
                           onChange={(e) => setForm({ ...form, achievementBadge: e.target.value })}
                           placeholder="e.g. NEET 2026 or Top 1% Club"
-                          className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                          className={fieldClass}
                         />
                       </div>
                       <div>
-                        <label htmlFor="ach-program" className="block text-sm font-medium text-[#171321] mb-1">
+                        <label htmlFor="ach-program" className="block text-sm font-medium text-[var(--text)] mb-1">
                           Exam Track *
                         </label>
                         <select
                           id="ach-program"
                           value={form.program}
                           onChange={(e) => setForm({ ...form, program: e.target.value as 'JEE' | 'NEET' })}
-                          className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                          className={fieldClass}
                         >
                           <option value="NEET">NEET</option>
                           <option value="JEE">JEE</option>
                         </select>
                       </div>
                       <div>
-                        <label htmlFor="ach-year" className="block text-sm font-medium text-[#171321] mb-1">
+                        <label htmlFor="ach-year" className="block text-sm font-medium text-[var(--text)] mb-1">
                           Exam Year *
                         </label>
                         <input
@@ -764,11 +735,11 @@ export function StudentAchieversManager({
                           max={2035}
                           value={form.examYear}
                           onChange={(e) => setForm({ ...form, examYear: Number(e.target.value) })}
-                          className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm tabular-nums focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                          className={`${fieldClass} tabular-nums`}
                         />
                       </div>
                       <div>
-                        <label htmlFor="ach-course" className="block text-sm font-medium text-[#171321] mb-1">
+                        <label htmlFor="ach-course" className="block text-sm font-medium text-[var(--text)] mb-1">
                           Course / Batch
                         </label>
                         <input
@@ -776,11 +747,11 @@ export function StudentAchieversManager({
                           value={form.course}
                           onChange={(e) => setForm({ ...form, course: e.target.value })}
                           placeholder="e.g. Two-Year NEET Classroom"
-                          className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                          className={fieldClass}
                         />
                       </div>
                       <div>
-                        <label htmlFor="ach-session" className="block text-sm font-medium text-[#171321] mb-1">
+                        <label htmlFor="ach-session" className="block text-sm font-medium text-[var(--text)] mb-1">
                           Academic Session
                         </label>
                         <input
@@ -788,11 +759,11 @@ export function StudentAchieversManager({
                           value={form.academicSession}
                           onChange={(e) => setForm({ ...form, academicSession: e.target.value })}
                           placeholder="e.g. 2024–2026"
-                          className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                          className={fieldClass}
                         />
                       </div>
                       <div>
-                        <label htmlFor="ach-score" className="block text-sm font-medium text-[#171321] mb-1">
+                        <label htmlFor="ach-score" className="block text-sm font-medium text-[var(--text)] mb-1">
                           Rank or Score *
                         </label>
                         <input
@@ -801,11 +772,11 @@ export function StudentAchieversManager({
                           value={form.rankOrScore}
                           onChange={(e) => setForm({ ...form, rankOrScore: e.target.value })}
                           placeholder="e.g. Score / 720 or AIR Rank"
-                          className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                          className={fieldClass}
                         />
                       </div>
                       <div>
-                        <label htmlFor="ach-pct" className="block text-sm font-medium text-[#171321] mb-1">
+                        <label htmlFor="ach-pct" className="block text-sm font-medium text-[var(--text)] mb-1">
                           Percentile / Merit Note
                         </label>
                         <input
@@ -813,14 +784,14 @@ export function StudentAchieversManager({
                           value={form.percentile}
                           onChange={(e) => setForm({ ...form, percentile: e.target.value })}
                           placeholder="e.g. 99.64 percentile"
-                          className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                          className={fieldClass}
                         />
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                       <div className="sm:col-span-2">
-                        <label htmlFor="ach-title" className="block text-sm font-medium text-[#171321] mb-1">
+                        <label htmlFor="ach-title" className="block text-sm font-medium text-[var(--text)] mb-1">
                           Achievement Headline
                         </label>
                         <input
@@ -828,11 +799,11 @@ export function StudentAchieversManager({
                           value={form.achievementTitle}
                           onChange={(e) => setForm({ ...form, achievementTitle: e.target.value })}
                           placeholder="Concise editorial headline for marquee & profile"
-                          className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                          className={fieldClass}
                         />
                       </div>
                       <div>
-                        <label htmlFor="ach-order" className="block text-sm font-medium text-[#171321] mb-1">
+                        <label htmlFor="ach-order" className="block text-sm font-medium text-[var(--text)] mb-1">
                           Display Order
                         </label>
                         <input
@@ -842,13 +813,13 @@ export function StudentAchieversManager({
                           max={9999}
                           value={form.displayOrder}
                           onChange={(e) => setForm({ ...form, displayOrder: Number(e.target.value) })}
-                          className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm tabular-nums focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                          className={`${fieldClass} tabular-nums`}
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label htmlFor="ach-summary" className="block text-sm font-medium text-[#171321] mb-1">
+                      <label htmlFor="ach-summary" className="block text-sm font-medium text-[var(--text)] mb-1">
                         Short Summary Note
                       </label>
                       <textarea
@@ -857,12 +828,12 @@ export function StudentAchieversManager({
                         value={form.achievement}
                         onChange={(e) => setForm({ ...form, achievement: e.target.value })}
                         placeholder="One-line outcome summary shown on cards if headline is omitted"
-                        className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                        className={fieldClass}
                       />
                     </div>
 
                     <div>
-                      <label htmlFor="ach-story" className="block text-sm font-medium text-[#171321] mb-1">
+                      <label htmlFor="ach-story" className="block text-sm font-medium text-[var(--text)] mb-1">
                         Detailed Success Story
                       </label>
                       <textarea
@@ -871,12 +842,12 @@ export function StudentAchieversManager({
                         value={form.successStory}
                         onChange={(e) => setForm({ ...form, successStory: e.target.value })}
                         placeholder="Student's authentic reflection, key turning points, and mentorship impact..."
-                        className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                        className={fieldClass}
                       />
                     </div>
 
                     <div>
-                      <label htmlFor="ach-journey" className="block text-sm font-medium text-[#171321] mb-1">
+                      <label htmlFor="ach-journey" className="block text-sm font-medium text-[var(--text)] mb-1">
                         Preparation Journey &amp; Strategy
                       </label>
                       <textarea
@@ -885,12 +856,12 @@ export function StudentAchieversManager({
                         value={form.preparationJourney}
                         onChange={(e) => setForm({ ...form, preparationJourney: e.target.value })}
                         placeholder="Daily study rhythm, mock-test corrections, NCERT discipline, and faculty guidance..."
-                        className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                        className={fieldClass}
                       />
                     </div>
 
-                    <div className="rounded-xl border border-[#E8E3EF] bg-[#FAF8FE] p-4 space-y-2.5">
-                      <label className="flex items-start gap-2.5 text-sm text-[#171321] cursor-pointer">
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 space-y-2.5">
+                      <label className="flex items-start gap-2.5 text-sm text-[var(--text)] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={form.permissionConfirmed}
@@ -901,19 +872,19 @@ export function StudentAchieversManager({
                               isPublished: e.target.checked ? prev.isPublished : false,
                             }))
                           }
-                          className="h-4 w-4 mt-0.5 accent-[#5420B8]"
+                          className="h-4 w-4 mt-0.5 accent-[var(--sun-500)]"
                         />
                         <span>
                           I confirm verified scorecard evidence and written student/guardian permission to display this portrait, rank, and story publicly.
                         </span>
                       </label>
-                      <label className="flex items-center gap-2.5 text-xs text-[#6B6675] cursor-pointer">
+                      <label className="flex items-center gap-2.5 text-xs text-[var(--text-muted)] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={form.isPublished}
                           disabled={!form.permissionConfirmed}
                           onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
-                          className="h-4 w-4 accent-[#5420B8] disabled:opacity-50"
+                          className="h-4 w-4 accent-[var(--sun-500)] disabled:opacity-50"
                         />
                         <span>Publish live in Homepage Achievers Marquee &amp; Results Showcase</span>
                       </label>
@@ -923,17 +894,17 @@ export function StudentAchieversManager({
                   {/* Right Live Editorial Preview */}
                   <div className="lg:col-span-5 space-y-3 lg:sticky lg:top-0">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-bold uppercase tracking-wider text-[#5420B8]">
+                      <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent-text)]">
                         Live Editorial Preview
                       </p>
-                      <div className="inline-flex rounded-lg bg-[#F7F3FF] p-0.5 border border-[#E8E3EF]">
+                      <div className="inline-flex rounded-lg bg-[var(--surface-raised)] p-0.5 border border-[var(--border)]">
                         <button
                           type="button"
                           onClick={() => setPreviewMode('card')}
                           className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                             previewMode === 'card'
-                              ? 'bg-[#5420B8] text-white'
-                              : 'text-[#6B6675] hover:text-[#171321]'
+                              ? 'bg-[var(--sun-500)] text-[var(--ink-950)]'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                           }`}
                         >
                           Card Preview
@@ -943,8 +914,8 @@ export function StudentAchieversManager({
                           onClick={() => setPreviewMode('story')}
                           className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                             previewMode === 'story'
-                              ? 'bg-[#5420B8] text-white'
-                              : 'text-[#6B6675] hover:text-[#171321]'
+                              ? 'bg-[var(--sun-500)] text-[var(--ink-950)]'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                           }`}
                         >
                           Story Preview
@@ -953,9 +924,9 @@ export function StudentAchieversManager({
                     </div>
 
                     {previewMode === 'card' ? (
-                      <div className="rounded-2xl border border-[#E8E3EF] bg-[#FAF8FE] p-4 flex justify-center">
-                        <div className="w-[292px] rounded-2xl bg-white border border-[#E8E3EF] shadow-sm overflow-hidden flex flex-col">
-                          <div className="relative h-48 w-full bg-[#EDE5FF] overflow-hidden border-b border-[#E8E3EF]">
+                      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 flex justify-center">
+                        <div className="w-[292px] rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-sm overflow-hidden flex flex-col">
+                          <div className="relative h-48 w-full bg-[var(--surface-raised)] overflow-hidden border-b border-[var(--border)]">
                             <OptimizedImage
                               src={form.media.photoUrl}
                               thumbSrc={form.media.photoThumbUrl}
@@ -970,21 +941,21 @@ export function StudentAchieversManager({
                             />
                             <div
                               aria-hidden="true"
-                              className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#171321]/70 to-transparent"
+                              className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#1F1A17]/85 to-transparent"
                             />
                             <div className="absolute top-3 left-3">
-                              <span className="inline-flex items-center gap-1 rounded-md bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#5420B8] border border-[#E2D6FF]">
+                              <span className="inline-flex items-center gap-1 rounded-md bg-[var(--sun-500)] px-2.5 py-1 text-[11px] font-bold text-white shadow-xs">
                                 <Award className="h-3 w-3" aria-hidden="true" />
                                 <span className="truncate max-w-[165px]">
                                   {form.achievementBadge.trim() || `${form.program} · ${form.examYear}`}
                                 </span>
                               </span>
                             </div>
-                            <div className="absolute bottom-2.5 left-3.5 right-3.5 flex items-end justify-between gap-2 text-white">
+                            <div className="absolute bottom-2.5 left-3.5 right-3.5 flex items-end justify-between gap-2 text-[#FCF5F9]">
                               <p className="font-display text-base font-bold truncate">
                                 {form.studentDisplayName.trim() || 'Student Name'}
                               </p>
-                              <span className="font-mono text-[11px] font-semibold text-[#EDE5FF] shrink-0 tabular-nums">
+                              <span className="font-mono text-[11px] font-semibold text-[#F8ECF4] shrink-0 tabular-nums">
                                 {form.examYear || 2026}
                               </span>
                             </div>
@@ -992,34 +963,34 @@ export function StudentAchieversManager({
 
                           <div className="p-4 space-y-2.5">
                             <div>
-                              <p className="text-[11px] font-semibold text-[#5420B8] truncate">
+                              <p className="text-[11px] font-semibold text-[var(--accent-text)] truncate">
                                 {form.course.trim() || form.streamNote.trim() || 'Classroom Program'}
                               </p>
-                              <p className="text-xs text-[#6B6675] truncate">
+                              <p className="text-xs text-[var(--text-muted)] truncate">
                                 {form.academicSession.trim() || `${form.program} ${form.examYear}`}
                               </p>
                             </div>
-                            <div className="rounded-xl bg-[#F5F1FF] border border-[#E2D6FF] px-3.5 py-2.5">
-                              <p className="font-display text-lg font-extrabold text-[#5420B8] tabular-nums">
+                            <div className="rounded-xl bg-[var(--surface-raised)] border border-[var(--border)] px-3.5 py-2.5">
+                              <p className="font-display text-lg font-extrabold text-[var(--accent-text)] tabular-nums">
                                 {form.rankOrScore.trim() || 'Verified Rank / Score'}
                               </p>
                               {form.percentile.trim() && (
-                                <p className="text-xs font-medium text-[#171321] tabular-nums">
+                                <p className="text-xs font-medium text-[var(--text)] tabular-nums">
                                   {form.percentile.trim()}
                                 </p>
                               )}
                             </div>
-                            <p className="text-xs text-[#6B6675] line-clamp-2 min-h-[2rem]">
+                            <p className="text-xs text-[var(--text-muted)] line-clamp-2 min-h-[2rem]">
                               {form.achievementTitle.trim() ||
                                 form.achievement.trim() ||
                                 'Concise headline appears here in the homepage rolling marquee.'}
                             </p>
-                            <div className="pt-2 border-t border-[#E8E3EF] flex items-center justify-between text-[11px] text-[#6B6675]">
+                            <div className="pt-2 border-t border-[var(--border)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
                               <span className="inline-flex items-center gap-1">
-                                <ShieldCheck className="h-3.5 w-3.5 text-[#5420B8]" aria-hidden="true" />
+                                <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
                                 <span>{form.permissionConfirmed ? 'Verified Profile' : 'Pending Consent'}</span>
                               </span>
-                              <span className="font-semibold text-[#5420B8] inline-flex items-center gap-1">
+                              <span className="font-semibold text-[var(--accent-text)] inline-flex items-center gap-1">
                                 <span>Read Story</span>
                                 <ArrowRight className="h-3 w-3" aria-hidden="true" />
                               </span>
@@ -1028,9 +999,9 @@ export function StudentAchieversManager({
                         </div>
                       </div>
                     ) : (
-                      <div className="rounded-2xl border border-[#E8E3EF] bg-white overflow-hidden shadow-xs">
-                        <div className="bg-[#F5F1FF] border-b border-[#E8E3EF] p-4 flex items-center gap-3.5">
-                          <div className="h-16 w-16 rounded-xl overflow-hidden border border-[#E2D6FF] bg-white shrink-0">
+                      <Card className="overflow-hidden">
+                        <div className="bg-[var(--surface-raised)] border-b border-[var(--border)] p-4 flex items-center gap-3.5">
+                          <div className="h-16 w-16 rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--surface)] shrink-0">
                             <OptimizedImage
                               src={form.media.photoUrl}
                               thumbSrc={form.media.photoThumbUrl}
@@ -1041,13 +1012,13 @@ export function StudentAchieversManager({
                             />
                           </div>
                           <div className="min-w-0">
-                            <p className="text-[11px] font-semibold text-[#5420B8] truncate">
+                            <p className="text-[11px] font-semibold text-[var(--accent-text)] truncate">
                               {form.achievementBadge.trim() || `${form.program} · ${form.examYear}`}
                             </p>
-                            <h3 className="font-display text-base font-bold text-[#171321] truncate">
+                            <h3 className="font-display text-base font-bold text-[var(--text)] truncate">
                               {form.studentDisplayName.trim() || 'Student Name'}
                             </h3>
-                            <p className="text-xs font-semibold text-[#5420B8] tabular-nums">
+                            <p className="text-xs font-semibold text-[var(--accent-text)] tabular-nums">
                               {form.rankOrScore.trim() || 'Rank / Score'}
                               {form.percentile.trim() ? ` · ${form.percentile.trim()}` : ''}
                             </p>
@@ -1055,13 +1026,13 @@ export function StudentAchieversManager({
                         </div>
 
                         <div className="p-4 space-y-3 text-xs">
-                          <div className="grid grid-cols-2 gap-2.5 text-[#6B6675] bg-[#FAF8FE] rounded-lg p-2.5 border border-[#E8E3EF]">
+                          <div className="grid grid-cols-2 gap-2.5 text-[var(--text-muted)] bg-[var(--surface-raised)] rounded-lg p-2.5 border border-[var(--border)]">
                             <div className="flex items-center gap-1.5 min-w-0">
-                              <BookOpen className="h-3.5 w-3.5 text-[#5420B8] shrink-0" aria-hidden="true" />
+                              <BookOpen className="h-3.5 w-3.5 text-[var(--accent-text)] shrink-0" aria-hidden="true" />
                               <span className="truncate">{form.course.trim() || 'Classroom Program'}</span>
                             </div>
                             <div className="flex items-center gap-1.5 min-w-0">
-                              <Calendar className="h-3.5 w-3.5 text-[#5420B8] shrink-0" aria-hidden="true" />
+                              <Calendar className="h-3.5 w-3.5 text-[var(--accent-text)] shrink-0" aria-hidden="true" />
                               <span className="truncate tabular-nums">
                                 {form.academicSession.trim() || `${form.program} ${form.examYear}`}
                               </span>
@@ -1069,10 +1040,10 @@ export function StudentAchieversManager({
                           </div>
 
                           <div>
-                            <p className="font-semibold text-[#171321]">
+                            <p className="font-semibold text-[var(--text)]">
                               {form.achievementTitle.trim() || 'Achievement Headline'}
                             </p>
-                            <p className="mt-1 text-[#6B6675] leading-relaxed whitespace-pre-line">
+                            <p className="mt-1 text-[var(--text-muted)] leading-relaxed whitespace-pre-line">
                               {form.successStory.trim() ||
                                 form.achievement.trim() ||
                                 'Detailed student success story appears here when a visitor clicks "View Success Story".'}
@@ -1080,38 +1051,34 @@ export function StudentAchieversManager({
                           </div>
 
                           {form.preparationJourney.trim() && (
-                            <div className="pt-2.5 border-t border-[#E8E3EF]">
-                              <p className="font-semibold text-[#5420B8] uppercase tracking-wider text-[10px]">
+                            <div className="pt-2.5 border-t border-[var(--border)]">
+                              <p className="font-semibold text-[var(--accent-text)] uppercase tracking-wider text-[10px]">
                                 Preparation Journey
                               </p>
-                              <p className="mt-1 text-[#6B6675] leading-relaxed whitespace-pre-line">
+                              <p className="mt-1 text-[var(--text-muted)] leading-relaxed whitespace-pre-line">
                                 {form.preparationJourney.trim()}
                               </p>
                             </div>
                           )}
                         </div>
-                      </div>
+                      </Card>
                     )}
                   </div>
                 </div>
               </div>
 
-              <div className="shrink-0 bg-white px-6 py-4 border-t border-[#E8E3EF] flex items-center justify-end gap-2.5">
-                <button
+              <div className="shrink-0 bg-[var(--surface)] px-6 py-4 border-t border-[var(--border)] flex items-center justify-end gap-2.5">
+                <Button
                   type="button"
+                  variant="outline"
                   disabled={saving}
                   onClick={() => void closeModalWithoutSaving()}
-                  className="px-4 py-2 rounded-lg border border-[#E8E3EF] bg-white text-sm font-medium text-[#171321] hover:bg-[#FAF8FE] cursor-pointer"
                 >
                   Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-5 py-2 rounded-lg bg-[#5420B8] text-white text-sm font-semibold hover:bg-[#6D28D9] disabled:opacity-60 cursor-pointer"
-                >
+                </Button>
+                <Button type="submit" disabled={saving} loading={saving}>
                   {saving ? 'Saving...' : editing ? 'Save Achiever' : 'Create Achiever'}
-                </button>
+                </Button>
               </div>
             </form>
           </div>

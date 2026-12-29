@@ -205,6 +205,8 @@ test('route table identifies valid routes and flags unknown or removed paths for
   assert.equal(isKnownRoute('/courses/neet'), true);
   assert.equal(isKnownRoute('/courses/foundation'), false);
   assert.equal(isKnownRoute('/contact'), true);
+  assert.equal(isKnownRoute('/privacy-policy'), true);
+  assert.equal(isKnownRoute('/terms-and-conditions'), true);
   assert.equal(isKnownRoute('/this-page-does-not-exist'), false);
 
   const notFound = getRouteMeta('/this-page-does-not-exist');
@@ -213,6 +215,12 @@ test('route table identifies valid routes and flags unknown or removed paths for
 
   const home = getRouteMeta('/');
   assert.equal(Boolean(home.noindex), false);
+
+  for (const legalPath of ['/contact', '/privacy-policy', '/terms-and-conditions']) {
+    const meta = getRouteMeta(legalPath);
+    assert.equal(Boolean(meta.noindex), false);
+    assert.equal(meta.title.includes('SAHAR INSTITUTE'), true);
+  }
 });
 
 test('default seed data has official faculty, JEE/NEET only courses, and no sample results or enquiries', () => {

@@ -359,6 +359,193 @@ export function isCsrfSafeForCookieMutation(
   return false;
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isMissingColumnError(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  return err.code === '42703' || err.code === 'PGRST204';
+}
+
+async function upsertProfileWithFallback(
+  supabase: SupabaseClient,
+  params: {
+    id: string;
+    fullName: string;
+    email: string | null;
+    role: PortalRole;
+    mustChangePassword?: boolean;
+  },
+): Promise<boolean> {
+  const fullPayload = {
+    id: params.id,
+    full_name: params.fullName,
+    email: params.email,
+    role: params.role,
+    is_active: true,
+    must_change_password: Boolean(params.mustChangePassword),
+  };
+
+  let { error } = await supabase.from('profiles').upsert(fullPayload, { onConflict: 'id' });
+  if (isMissingColumnError(error)) {
+    const retry = await supabase.from('profiles').upsert(
+      {
+        id: params.id,
+        full_name: params.fullName,
+        role: params.role,
+      },
+      { onConflict: 'id' },
+    );
+    error = retry.error;
+  }
+
+  if (error) return false;
+
+  if (params.role === 'admin') {
+    try {
+      await supabase
+        .from('admin_users')
+        .upsert({ profile_id: params.id, admin_role: 'super_admin' }, { onConflict: 'profile_id' });
+    } catch {
+      // Non-fatal if migration 0006 has not been applied yet
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Resolves a verified `public.profiles(id)` UUID for the active session so writes to
+ * foreign-key columns (`updated_by`, `created_by`, `recorded_by`, `actor_id`, etc.)
+ * always send a valid `profiles.id` row (or `null` for nullable FKs if no profile exists).
+ */
+export async function resolveActorProfileId(
+  supabase: SupabaseClient | null | undefined,
+  session: PortalSessionPayload | null | undefined,
+): Promise<string | null> {
+  if (!supabase || !session) return null;
+
+  const normalizedEmail = (session.email || '').trim().toLowerCase();
+
+  // 1. Direct lookup & auto-heal when authenticated via Supabase Auth UUID
+  if (session.provider === 'supabase' && UUID_REGEX.test(session.sub)) {
+    const { data: existing, error: lookupErr } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('id', session.sub)
+      .maybeSingle();
+
+    if (!lookupErr && existing?.id) {
+      return String(existing.id);
+    }
+
+    // Profile row missing for a valid Supabase Auth user — verify against auth.users before creating
+    if (typeof supabase.auth?.admin?.getUserById === 'function') {
+      try {
+        const { data: authData, error: authErr } = await supabase.auth.admin.getUserById(session.sub);
+        const authUser = authData?.user;
+        if (!authErr && authUser && authUser.id === session.sub) {
+          const metaRole =
+            typeof authUser.app_metadata?.role === 'string'
+              ? authUser.app_metadata.role.toLowerCase()
+              : '';
+          const roleAllowed =
+            session.role === 'student'
+              ? metaRole === '' || metaRole === 'student'
+              : metaRole === session.role;
+
+          if (roleAllowed) {
+            const authEmail = (authUser.email || normalizedEmail || '').trim().toLowerCase() || null;
+            const fullName =
+              session.fullName ||
+              (typeof authUser.user_metadata?.full_name === 'string' &&
+              authUser.user_metadata.full_name.trim()
+                ? authUser.user_metadata.full_name.trim()
+                : '') ||
+              (authEmail ? authEmail.split('@')[0] : 'Administrator');
+
+            const synced = await upsertProfileWithFallback(supabase, {
+              id: authUser.id,
+              fullName,
+              email: authEmail,
+              role: session.role,
+              mustChangePassword: Boolean(authUser.app_metadata?.must_change_password),
+            });
+            if (synced) return authUser.id;
+          }
+        }
+      } catch {
+        // Fall through to email lookup / null below
+      }
+    }
+  }
+
+  // 2. Email-matched lookup in public.profiles (handles passcode sessions or legacy profiles)
+  if (normalizedEmail) {
+    const byEmail = await supabase
+      .from('profiles')
+      .select('id, is_active')
+      .eq('role', session.role)
+      .ilike('email', normalizedEmail)
+      .limit(1)
+      .maybeSingle();
+
+    if (!byEmail.error && byEmail.data?.id && byEmail.data.is_active !== false) {
+      return String(byEmail.data.id);
+    }
+
+    // Fallback if migration 0006 columns (email/is_active) do not exist or legacy profile has email IS NULL
+    if (isMissingColumnError(byEmail.error) || (!byEmail.error && !byEmail.data)) {
+      let legacyCandidates = await supabase
+        .from('profiles')
+        .select('id, email, is_active')
+        .eq('role', session.role)
+        .limit(20);
+
+      if (isMissingColumnError(legacyCandidates.error)) {
+        legacyCandidates = (await supabase
+          .from('profiles')
+          .select('id')
+          .eq('role', session.role)
+          .limit(20)) as typeof legacyCandidates;
+      }
+
+      if (
+        !legacyCandidates.error &&
+        Array.isArray(legacyCandidates.data) &&
+        typeof supabase.auth?.admin?.getUserById === 'function'
+      ) {
+        for (const row of legacyCandidates.data as Array<{
+          id?: unknown;
+          email?: unknown;
+          is_active?: unknown;
+        }>) {
+          if (row.is_active === false) continue;
+          const candidateId = row?.id ? String(row.id) : '';
+          if (!UUID_REGEX.test(candidateId)) continue;
+          try {
+            const { data: authRes } = await supabase.auth.admin.getUserById(candidateId);
+            const authEmail = (authRes?.user?.email || '').trim().toLowerCase();
+            if (authEmail && authEmail === normalizedEmail) {
+              if (!row.email) {
+                try {
+                  await supabase.from('profiles').update({ email: authEmail }).eq('id', candidateId);
+                } catch {
+                  // Non-fatal
+                }
+              }
+              return candidateId;
+            }
+          } catch {
+            // Continue checking remaining role candidates
+          }
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
 export async function verifySupabasePortalCredentials(
   email: string,
   password: string,
@@ -453,15 +640,33 @@ export async function verifySupabasePortalCredentials(
       Boolean(profile?.must_change_password) ||
       Boolean(data.user.app_metadata?.must_change_password);
 
-    // Best-effort non-blocking update of last_login_at (ignored if 0006 not applied)
-    void Promise.resolve(
-      serviceClient
-        .from('profiles')
-        .update({ last_login_at: new Date().toISOString() })
-        .eq('id', data.user.id),
-    ).catch(() => {
-      // Non-fatal
-    });
+    const authoritativeEmail = (data.user.email || normalizedEmail).trim().toLowerCase();
+
+    // Auto-create missing public.profiles row (e.g., admin created in auth.users before triggers existed)
+    // so downstream FK columns referencing public.profiles(id) always have a valid row.
+    if (!profile) {
+      await upsertProfileWithFallback(serviceClient, {
+        id: data.user.id,
+        fullName,
+        email: authoritativeEmail,
+        role: resolvedRole,
+        mustChangePassword,
+      });
+    } else {
+      const profilePatch: Record<string, unknown> = { last_login_at: new Date().toISOString() };
+      if (!profile.email && authoritativeEmail) {
+        profilePatch.email = authoritativeEmail;
+      }
+      // Best-effort non-blocking update of last_login_at & missing email (ignored if 0006 not applied)
+      void Promise.resolve(
+        serviceClient
+          .from('profiles')
+          .update(profilePatch)
+          .eq('id', data.user.id),
+      ).catch(() => {
+        // Non-fatal
+      });
+    }
 
     return {
       ok: true,

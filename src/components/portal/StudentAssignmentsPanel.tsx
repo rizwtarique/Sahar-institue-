@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
+  CheckCircle2,
+  Clock,
   Download,
   ExternalLink,
   FileUp,
   RefreshCw,
-  Search,
   Send,
 } from 'lucide-react';
 import {
@@ -19,6 +20,16 @@ import type {
   StudentAssignmentItem,
   StudentAssignmentsResponse,
 } from '../../lib/portalTypes';
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  SearchBar,
+  Skeleton,
+  StatTile,
+  ToastBanner,
+} from '../ui/DawnUI';
 
 interface StudentAssignmentsPanelProps {
   token: string | null;
@@ -224,85 +235,56 @@ export function StudentAssignmentsPanel({
   return (
     <div className="space-y-6">
       {data?.migrationPending && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+        <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-4 py-3 text-xs text-[var(--text)]">
           <strong>Notice:</strong> Assignment tables await activation by an institute administrator (
           <span className="font-mono">supabase/migrations/0011_assignments_system.sql</span>).
         </div>
       )}
 
-      {errorMessage && (
-        <div
-          role="alert"
-          className="rounded-xl border border-[#B42318]/30 bg-[#B42318]/5 px-4 py-3 text-sm text-[#B42318]"
-        >
-          {errorMessage}
-        </div>
-      )}
-
+      {errorMessage && <ErrorState message={errorMessage} />}
       {statusMessage && (
-        <div
-          role="status"
-          className="rounded-xl border border-[#15803D]/30 bg-[#15803D]/5 px-4 py-3 text-sm text-[#15803D] font-medium"
-        >
-          {statusMessage}
-        </div>
+        <ToastBanner
+          message={statusMessage}
+          tone="success"
+          onDismiss={() => setStatusMessage('')}
+        />
       )}
 
       {/* 4-column KPI strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-[#E8E3EF] bg-white p-5">
-          <p className="text-xs text-[#6B6675]">Total Assignments</p>
-          <p className="mt-1 font-display text-2xl font-bold text-[#171321] tabular-nums">
-            {counts.total}
-          </p>
-        </div>
-        <div className="rounded-xl border border-[#E8E3EF] bg-white p-5">
-          <p className="text-xs text-[#6B6675]">Action Needed</p>
-          <p className="mt-1 font-display text-2xl font-bold text-[#B45309] tabular-nums">
-            {counts.pending}
-          </p>
-        </div>
-        <div className="rounded-xl border border-[#E8E3EF] bg-white p-5">
-          <p className="text-xs text-[#6B6675]">Awaiting Grading</p>
-          <p className="mt-1 font-display text-2xl font-bold text-[#5420B8] tabular-nums">
-            {counts.submitted}
-          </p>
-        </div>
-        <div className="rounded-xl border border-[#E8E3EF] bg-white p-5">
-          <p className="text-xs text-[#6B6675]">Evaluated</p>
-          <p className="mt-1 font-display text-2xl font-bold text-[#15803D] tabular-nums">
-            {counts.evaluated}
-          </p>
-        </div>
+        <StatTile label="Total Assignments" value={counts.total} />
+        <StatTile label="Action Needed" value={counts.pending} tone="warning" icon={<Clock className="h-4 w-4" />} />
+        <StatTile label="Awaiting Grading" value={counts.submitted} tone="sun" />
+        <StatTile label="Evaluated" value={counts.evaluated} tone="success" icon={<CheckCircle2 className="h-4 w-4" />} />
       </div>
 
       {/* Filters & Assignments List */}
-      <section className="rounded-xl border border-[#E8E3EF] bg-white p-5 space-y-4">
+      <Card className="p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-base font-bold text-[#171321]">
+            <h2 className="font-display text-base font-bold text-[var(--text)]">
               Batch Homework &amp; Submissions ({filteredAssignments.length})
             </h2>
-            <p className="text-xs text-[#6B6675] mt-0.5">
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
               Upload solved PDFs/images or attach a shared Google Drive homework link before each due date.
             </p>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => void loadAssignments()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#171321] hover:border-[#5420B8]/40 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>Refresh</span>
-          </button>
+          </Button>
         </div>
 
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-t border-[#E8E3EF] pt-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
           <div
             role="tablist"
             aria-label="Filter assignments by submission status"
-            className="flex flex-wrap items-center gap-1 p-1 bg-[#FAF8FE] border border-[#E8E3EF] rounded-lg"
+            className="flex flex-wrap items-center gap-1 p-1 bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl"
           >
             {(
               [
@@ -319,10 +301,10 @@ export function StudentAssignmentsPanel({
                 role="tab"
                 aria-selected={statusFilter === key}
                 onClick={() => setStatusFilter(key)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   statusFilter === key
-                    ? 'bg-white text-[#5420B8] border border-[#E8E3EF]'
-                    : 'text-[#6B6675] hover:text-[#171321]'
+                    ? 'bg-[var(--sun-500)] text-[var(--ink-950)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 {label}
@@ -335,7 +317,7 @@ export function StudentAssignmentsPanel({
               aria-label="Filter assignments by batch"
               value={batchFilter}
               onChange={(e) => setBatchFilter(e.target.value)}
-              className="rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-xs text-[#171321]"
+              className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)] focus:border-[var(--sun-500)] focus:outline-none"
             >
               <option value="">All Enrolled Batches</option>
               {(data?.batches || []).map((b) => (
@@ -345,40 +327,35 @@ export function StudentAssignmentsPanel({
               ))}
             </select>
 
-            <div className="relative">
-              <Search
-                className="h-3.5 w-3.5 text-[#6B6675] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search title or subject..."
-                aria-label="Search assignments"
-                className="pl-8 pr-3 py-2 rounded-lg border border-[#E8E3EF] bg-white text-xs text-[#171321] w-48"
-              />
-            </div>
+            <SearchBar
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search title or subject..."
+              ariaLabel="Search assignments"
+              className="w-52"
+            />
           </div>
         </div>
 
         {loading && !data ? (
-          <div className="space-y-3 border-t border-[#E8E3EF] pt-4" aria-label="Loading assignments">
+          <div className="space-y-3 border-t border-[var(--border)] pt-4" aria-label="Loading assignments">
             {[1, 2, 3].map((n) => (
-              <div key={n} className="h-24 rounded bg-[#EDE5FF]/40 animate-pulse" />
+              <Skeleton key={n} className="h-24 w-full" />
             ))}
           </div>
         ) : filteredAssignments.length === 0 ? (
-          <div className="py-10 text-center space-y-2 border-t border-[#E8E3EF]">
-            <p className="text-sm font-medium text-[#171321]">No Assignments Found</p>
-            <p className="text-xs text-[#6B6675] max-w-md mx-auto">
-              {(data?.assignments || []).length === 0
-                ? 'Your faculty have not published any homework assignments for your batches yet.'
-                : 'Clear one of the active filters above to see all published assignments.'}
-            </p>
+          <div className="border-t border-[var(--border)] pt-4">
+            <EmptyState
+              title="No Assignments Found"
+              description={
+                (data?.assignments || []).length === 0
+                  ? 'Your faculty have not published any homework assignments for your batches yet.'
+                  : 'Clear one of the active filters above to see all published assignments.'
+              }
+            />
           </div>
         ) : (
-          <div className="divide-y divide-[#E8E3EF] border-t border-[#E8E3EF]">
+          <div className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
             {filteredAssignments.map((item) => {
               const sub = item.mySubmission;
               const statusKey = sub?.status || 'pending';
@@ -391,19 +368,19 @@ export function StudentAssignmentsPanel({
                   <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                     <div className="min-w-0 space-y-1.5">
                       <div className="flex flex-wrap items-baseline gap-2.5">
-                        <h3 className="font-display text-sm font-bold text-[#171321]">
+                        <h3 className="font-display text-sm font-bold text-[var(--text)]">
                           {item.title}
                         </h3>
                         <span className={`text-xs ${getSubmissionStatusTextClass(statusKey)}`}>
                           {SUBMISSION_STATUS_LABELS[statusKey]}
                         </span>
                         {!sub && item.isOverdue && (
-                          <span className="text-xs font-semibold text-[#B42318]">Overdue</span>
+                          <span className="text-xs font-semibold text-[var(--danger)]">Overdue</span>
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B6675]">
-                        <span className="font-medium text-[#5420B8]">{item.subjectName}</span>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                        <span className="font-semibold text-[var(--accent-text)]">{item.subjectName}</span>
                         <span aria-hidden="true">·</span>
                         <span>{item.batchName}</span>
                         <span aria-hidden="true">·</span>
@@ -417,7 +394,7 @@ export function StudentAssignmentsPanel({
                       </div>
 
                       {item.description && (
-                        <p className="text-xs text-[#6B6675] leading-relaxed">{item.description}</p>
+                        <p className="text-xs text-[var(--text-muted)] leading-relaxed">{item.description}</p>
                       )}
                     </div>
 
@@ -427,7 +404,7 @@ export function StudentAssignmentsPanel({
                           href={item.referenceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#5420B8] hover:bg-[#F7F3FF] whitespace-nowrap"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-xs font-semibold text-[var(--text)] hover:border-[var(--sun-500)] whitespace-nowrap"
                         >
                           <span>Question Sheet</span>
                           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -435,11 +412,11 @@ export function StudentAssignmentsPanel({
                       )}
 
                       {canSubmit && (
-                        <button
-                          type="button"
+                        <Button
+                          variant={isOpen ? 'outline' : 'primary'}
+                          size="sm"
                           onClick={() => openEditor(item)}
                           aria-expanded={isOpen}
-                          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#5420B8] text-white text-xs font-semibold hover:bg-[#6D28D9] transition-colors whitespace-nowrap cursor-pointer"
                         >
                           <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>
@@ -449,18 +426,18 @@ export function StudentAssignmentsPanel({
                                 ? 'Update Submission'
                                 : 'Submit Homework'}
                           </span>
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </div>
 
                   {/* Existing submission summary + faculty feedback */}
                   {sub && (
-                    <div className="rounded-xl border border-[#E8E3EF] bg-[#FAF8FE] p-4 space-y-2 text-xs">
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 space-y-2 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="font-semibold text-[#171321]">
+                        <p className="font-semibold text-[var(--text)]">
                           Your Submission{' '}
-                          <span className="font-mono font-normal text-[#6B6675] tabular-nums ml-1">
+                          <span className="font-mono font-normal text-[var(--text-muted)] tabular-nums ml-1">
                             ({sub.submittedAt.slice(0, 16).replace('T', ' ')})
                           </span>
                         </p>
@@ -470,7 +447,7 @@ export function StudentAssignmentsPanel({
                               href={sub.submissionUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-[#5420B8] hover:underline"
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-text)] hover:underline"
                             >
                               <span>Open Drive Link</span>
                               <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -482,7 +459,7 @@ export function StudentAssignmentsPanel({
                                 href={signed.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 font-semibold text-[#15803D] hover:underline"
+                                className="inline-flex items-center gap-1 font-semibold text-[var(--success)] hover:underline"
                               >
                                 <Download className="h-3 w-3" aria-hidden="true" />
                                 <span>Download {signed.filename}</span>
@@ -492,7 +469,7 @@ export function StudentAssignmentsPanel({
                                 type="button"
                                 disabled={fetchingFileId === sub.id}
                                 onClick={() => void handleFetchFileLink(sub.id)}
-                                className="inline-flex items-center gap-1 font-semibold text-[#5420B8] hover:underline cursor-pointer disabled:opacity-60"
+                                className="inline-flex items-center gap-1 font-semibold text-[var(--accent-text)] hover:underline cursor-pointer disabled:opacity-60"
                               >
                                 <Download className="h-3 w-3" aria-hidden="true" />
                                 <span>
@@ -507,25 +484,25 @@ export function StudentAssignmentsPanel({
                       </div>
 
                       {sub.submissionNotes && (
-                        <p className="text-[#6B6675] leading-relaxed">{sub.submissionNotes}</p>
+                        <p className="text-[var(--text-muted)] leading-relaxed">{sub.submissionNotes}</p>
                       )}
 
                       {sub.evaluation && (
-                        <div className="pt-2 border-t border-[#E8E3EF] flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+                        <div className="pt-2 border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
                           <div>
-                            <span className="font-semibold text-[#171321]">
+                            <span className="font-semibold text-[var(--text)]">
                               Awarded Score:{' '}
-                              <span className="font-mono text-[#15803D] tabular-nums">
+                              <span className="font-mono text-[var(--success)] tabular-nums">
                                 {sub.evaluation.marks} / {sub.evaluation.maxMarks}
                               </span>
                             </span>
                             {sub.evaluation.feedback && (
-                              <p className="text-[#6B6675] mt-1">
+                              <p className="text-[var(--text-muted)] mt-1">
                                 Faculty Feedback: {sub.evaluation.feedback}
                               </p>
                             )}
                           </div>
-                          <span className="text-[11px] text-[#6B6675] shrink-0">
+                          <span className="text-[11px] text-[var(--text-muted)] shrink-0">
                             Reviewed by {sub.evaluation.evaluatorName}
                           </span>
                         </div>
@@ -537,25 +514,25 @@ export function StudentAssignmentsPanel({
                   {isOpen && canSubmit && (
                     <form
                       onSubmit={(e) => void handleSubmit(e, item.id)}
-                      className="rounded-xl border border-[#5420B8]/30 bg-white p-4 space-y-3"
+                      className="rounded-xl border border-[var(--sun-500)]/50 bg-[var(--surface)] p-4 space-y-3"
                     >
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <label className="text-xs text-[#6B6675] space-y-1">
+                        <label className="text-xs text-[var(--text-muted)] space-y-1">
                           <span>Upload PDF or Image (Max 2.5 MB)</span>
                           <input
                             type="file"
                             accept=".pdf,image/png,image/jpeg,image/webp"
                             onChange={handleFileSelect}
-                            className="block w-full text-xs text-[#171321] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[#E8E3EF] file:text-xs file:font-semibold file:bg-[#FAF8FE] file:text-[#5420B8] hover:file:bg-[#F7F3FF]"
+                            className="block w-full text-xs text-[var(--text)] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[var(--border)] file:text-xs file:font-semibold file:bg-[var(--surface-raised)] file:text-[var(--text)] hover:file:border-[var(--sun-500)]"
                           />
                           {fileName && (
-                            <p className="text-[11px] font-medium text-[#15803D]">
+                            <p className="text-[11px] font-medium text-[var(--success)]">
                               Attached: {fileName}
                             </p>
                           )}
                         </label>
 
-                        <label className="text-xs text-[#6B6675] space-y-1">
+                        <label className="text-xs text-[var(--text-muted)] space-y-1">
                           <span>Or Paste Google Drive Submission Link (HTTPS)</span>
                           <input
                             type="url"
@@ -563,12 +540,12 @@ export function StudentAssignmentsPanel({
                             value={submissionUrl}
                             onChange={(e) => setSubmissionUrl(e.target.value)}
                             placeholder="https://drive.google.com/file/d/..."
-                            className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-xs font-mono text-[#171321]"
+                            className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-mono text-[var(--text)] focus:border-[var(--sun-500)] focus:outline-none"
                           />
                           {driveCheck && (
                             <p
                               className={`text-[11px] font-medium ${
-                                driveCheck.valid ? 'text-[#15803D]' : 'text-[#B42318]'
+                                driveCheck.valid ? 'text-[var(--success)]' : 'text-[var(--danger)]'
                               }`}
                             >
                               {driveCheck.valid
@@ -579,7 +556,7 @@ export function StudentAssignmentsPanel({
                         </label>
                       </div>
 
-                      <label className="block text-xs text-[#6B6675] space-y-1">
+                      <label className="block text-xs text-[var(--text-muted)] space-y-1">
                         <span>Solution Notes / Remarks for Faculty</span>
                         <textarea
                           rows={2}
@@ -587,26 +564,27 @@ export function StudentAssignmentsPanel({
                           value={submissionNotes}
                           onChange={(e) => setSubmissionNotes(e.target.value)}
                           placeholder="Add notes, question numbers attempted, or brief working summary..."
-                          className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-xs text-[#171321]"
+                          className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)] focus:border-[var(--sun-500)] focus:outline-none"
                         />
                       </label>
 
                       <div className="flex flex-wrap items-center justify-end gap-2">
-                        <button
-                          type="button"
+                        <Button
+                          variant="outline"
+                          size="sm"
                           onClick={() => setActiveAssignmentId(null)}
-                          className="px-3.5 py-2 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#6B6675] hover:text-[#171321] cursor-pointer"
                         >
                           Cancel
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="submit"
+                          variant="primary"
+                          size="sm"
                           disabled={submitting}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#5420B8] text-white text-xs font-semibold hover:bg-[#6D28D9] transition-colors cursor-pointer disabled:opacity-60"
                         >
                           <Send className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>{submitting ? 'Submitting...' : 'Confirm Submission'}</span>
-                        </button>
+                        </Button>
                       </div>
                     </form>
                   )}
@@ -615,7 +593,7 @@ export function StudentAssignmentsPanel({
             })}
           </div>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

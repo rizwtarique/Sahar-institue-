@@ -44,51 +44,40 @@ export function HomeFaqSection() {
   );
 
   return (
-    <section id="faq" className="scroll-mt-16 py-16 lg:py-24 bg-white">
+    <section id="faq" className="scroll-mt-16 py-20 lg:py-28 bg-[var(--bg)]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
           {/* Left Topic Summary Rail */}
           <RevealSection className="lg:col-span-4 lg:sticky lg:top-24">
-            <p className="text-sm font-semibold text-[#5420B8] mb-2">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--accent-text)]">
               Frequently Asked Questions
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-[#171321] text-balance">
+            <h2 className="mt-2 font-editorial text-3xl sm:text-4xl font-semibold tracking-tight text-[var(--text)] text-balance">
               Clear answers for students and parents
             </h2>
-            <p className="mt-3 text-[15px] text-[#6B6675] leading-relaxed">
-              Practical details on classroom batch schedules, transparent fees, merit scholarship
-              testing, and verified student accommodation near our Batla House campus.
+            <p className="mt-3 text-[15px] text-[var(--text-muted)] leading-relaxed">
+              Practical details on batch timings, fee structure, merit scholarship testing, and verified student accommodation in Batla House.
             </p>
 
             <div
-              className="mt-7 divide-y divide-[#E8E3EF] border-t border-b border-[#E8E3EF]"
+              className="mt-8 divide-y divide-[var(--border)] border-t border-b border-[var(--border)]"
               aria-label="FAQ topic quick links"
             >
               {topicEntries.map((topic) => {
-                const count = filterInstituteFaqs(INSTITUTE_FAQS, topic.value).length;
                 const isSelected = activeCategory === topic.value;
                 return (
                   <button
                     key={topic.value}
                     type="button"
                     onClick={() => handleCategoryChange(topic.value)}
-                    className={`w-full py-3.5 px-3 flex items-start justify-between gap-4 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5420B8] ${
-                      isSelected ? 'bg-[#FAF8FE]' : 'hover:bg-[#FAF8FE]/70'
+                    className={`w-full py-3.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-700)] ${
+                      isSelected
+                        ? 'text-[var(--accent-text)]'
+                        : 'text-[var(--text)] hover:text-[var(--accent-text)]'
                     }`}
                   >
-                    <div>
-                      <p
-                        className={`font-display text-sm font-bold ${
-                          isSelected ? 'text-[#5420B8]' : 'text-[#171321]'
-                        }`}
-                      >
-                        {topic.label}
-                      </p>
-                      <p className="mt-0.5 text-xs text-[#6B6675]">{topic.summary}</p>
-                    </div>
-                    <span className="font-mono text-xs text-[#6B6675] tabular-nums shrink-0 pt-0.5">
-                      0{count}
-                    </span>
+                    <p className="text-sm font-semibold">{topic.label}</p>
+                    <p className="mt-0.5 text-xs text-[var(--text-muted)]">{topic.summary}</p>
                   </button>
                 );
               })}
@@ -97,7 +86,7 @@ export function HomeFaqSection() {
             <div className="mt-6">
               <a
                 href="#enquire"
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#5420B8] hover:text-[#6D28D9] transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-text)] hover:underline underline-offset-4 transition-colors whitespace-nowrap"
               >
                 <span>Need specific batch dates? Enquire below</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -118,26 +107,20 @@ export function HomeFaqSection() {
                 }))}
               />
 
-              <div className="flex items-center justify-between sm:justify-end gap-4 text-xs">
-                <span className="text-[#6B6675] font-mono tabular-nums whitespace-nowrap">
-                  {visibleFaqs.length} {visibleFaqs.length === 1 ? 'question' : 'questions'}
-                </span>
-                <button
-                  type="button"
-                  onClick={toggleExpandAll}
-                  className="font-semibold text-[#5420B8] hover:text-[#6D28D9] cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5420B8] rounded"
-                >
-                  {allVisibleExpanded ? 'Collapse all' : 'Expand all'}
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={toggleExpandAll}
+                className="text-xs font-semibold text-[var(--accent-text)] hover:underline cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
+              >
+                {allVisibleExpanded ? 'Collapse all' : 'Expand all'}
+              </button>
             </div>
 
-            <div className="divide-y divide-[#E8E3EF] border-t border-b border-[#E8E3EF]">
-              {visibleFaqs.map((faq, idx) => {
+            <div className="divide-y divide-[var(--border)] border-t border-b border-[var(--border)]">
+              {visibleFaqs.map((faq) => {
                 const isOpen = expandedIds.includes(faq.id);
                 const triggerId = `${faq.id}-trigger`;
                 const panelId = `${faq.id}-panel`;
-                const itemNumber = String(idx + 1).padStart(2, '0');
 
                 return (
                   <div key={faq.id}>
@@ -147,26 +130,19 @@ export function HomeFaqSection() {
                       aria-expanded={isOpen}
                       aria-controls={panelId}
                       onClick={() => toggleItem(faq.id)}
-                      className="w-full py-5 flex items-start justify-between gap-4 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5420B8] rounded"
+                      className="w-full py-5 sm:py-6 flex items-start justify-between gap-4 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-700)] rounded"
                     >
-                      <div className="flex items-start gap-4 min-w-0">
-                        <span className="font-mono text-xs font-medium text-[#5420B8] tabular-nums pt-1 shrink-0">
-                          {itemNumber}
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium text-[var(--accent-text)] mb-1">
+                          {faq.categoryLabel} · <span className="text-[var(--text-muted)]">{faq.audienceNote}</span>
+                        </p>
+                        <span className="block font-display text-base sm:text-lg font-semibold text-[var(--text)] leading-snug">
+                          {faq.question}
                         </span>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B6675] mb-1">
-                            <span className="font-medium text-[#5420B8]">{faq.categoryLabel}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{faq.audienceNote}</span>
-                          </div>
-                          <span className="block font-display text-base sm:text-[17px] font-semibold text-[#171321] leading-snug">
-                            {faq.question}
-                          </span>
-                        </div>
                       </div>
                       <ChevronDown
-                        className={`h-5 w-5 text-[#6B6675] shrink-0 mt-1 transition-transform duration-200 ${
-                          isOpen ? 'rotate-180 text-[#5420B8]' : ''
+                        className={`h-5 w-5 text-[var(--text-muted)] shrink-0 mt-1 transition-transform duration-200 ${
+                          isOpen ? 'rotate-180 text-[var(--accent-text)]' : ''
                         }`}
                         aria-hidden="true"
                       />
@@ -184,14 +160,13 @@ export function HomeFaqSection() {
                           transition={{ duration: 0.2, ease: EASE_SETTLE }}
                           className="overflow-hidden"
                         >
-                          <div className="pl-8 sm:pl-9 pb-6 space-y-3">
-                            <p className="text-sm sm:text-[15px] text-[#6B6675] leading-relaxed max-w-2xl">
+                          <div className="pb-6 space-y-2.5 max-w-2xl">
+                            <p className="text-sm sm:text-[15px] text-[var(--text-muted)] leading-relaxed">
                               {faq.answer}
                             </p>
-                            <div className="rounded-lg border border-[#E8E3EF] bg-[#FAF8FE] px-3.5 py-2.5 text-xs font-medium text-[#171321] max-w-2xl">
-                              <span className="text-[#5420B8] font-semibold">Key point: </span>
+                            <p className="text-xs font-semibold text-[var(--accent-text)]">
                               {faq.highlight}
-                            </div>
+                            </p>
                           </div>
                         </motion.div>
                       )}

@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { FilterTabs, RevealSection, SectionHeading } from '../components/ui/Primitives';
+import { DawnBackground } from '../components/ui/DawnUI';
 import { OptimizedImage } from '../components/ui/OptimizedImage';
 import {
   filterVerifiedAchievers,
@@ -50,7 +51,6 @@ export function ResultsPage({
     [locationSearch],
   );
 
-  // Locate selected student across all published results regardless of active filters
   const selectedStudent = useMemo(() => {
     if (!selectedStudentId) return null;
     return visibleResults.find((r) => r.id === selectedStudentId) || null;
@@ -58,7 +58,6 @@ export function ResultsPage({
 
   useEffect(() => {
     if (!selectedStudent) return;
-    // Reset filters if needed so the full directory below remains helpful
     setFilter('ALL');
     setYear('ALL');
     setPage(1);
@@ -105,8 +104,8 @@ export function ResultsPage({
       .join('') || 'SI';
 
   return (
-    <div className="bg-white">
-      <section className="bg-[#F7F3FF] hero-grid-surface border-b border-[#E8E3EF] py-14 lg:py-20">
+    <div className="bg-[var(--bg)] text-[var(--text)]">
+      <DawnBackground className="bg-[var(--surface-raised)] dawn-grid-surface border-b border-[var(--border)] py-14 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <SectionHeading
             as="h1"
@@ -137,7 +136,7 @@ export function ResultsPage({
                         setYear(e.target.value);
                         setPage(1);
                       }}
-                      className="rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-sm font-medium text-[#171321]"
+                      className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm font-medium text-[var(--text)]"
                     >
                       <option value="ALL">All Years</option>
                       {availableYears.map((yr) => (
@@ -152,25 +151,25 @@ export function ResultsPage({
             }
           />
         </div>
-      </section>
+      </DawnBackground>
 
       {/* EDITORIAL SELECTED STUDENT PROFILE (?student=ID) */}
       {selectedStudent && (
         <section
           ref={spotlightRef}
           aria-labelledby="selected-achiever-heading"
-          className="scroll-mt-20 py-10 lg:py-14 bg-[#FAF8FE] border-b border-[#E8E3EF]"
+          className="scroll-mt-20 py-10 lg:py-14 bg-[var(--surface-raised)] border-b border-[var(--border)]"
         >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#5420B8]">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--accent-text)]">
                 <Award className="h-4 w-4" aria-hidden="true" />
                 <span>Featured Student Success Profile</span>
               </span>
               <button
                 type="button"
                 onClick={() => onNavigate('/results')}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5420B8] hover:text-[#6D28D9] cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-text)] hover:underline cursor-pointer"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Explore all verified achievers</span>
@@ -178,17 +177,16 @@ export function ResultsPage({
             </div>
 
             <article
-              className={`rounded-2xl bg-white overflow-hidden transition-all duration-500 ${
+              className={`rounded-2xl bg-[var(--surface)] overflow-hidden transition-all duration-500 ${
                 highlightedId === selectedStudent.id
-                  ? 'border-2 border-[#5420B8] shadow-[0_16px_42px_-12px_rgba(84,32,184,0.28)]'
-                  : 'border border-[#E8E3EF] shadow-xs'
+                  ? 'border-2 border-[var(--sun-500)] shadow-[0_16px_42px_-12px_rgba(255,196,0,0.3)]'
+                  : 'border border-[var(--border)] shadow-xs'
               }`}
             >
               <div className="grid grid-cols-1 lg:grid-cols-12">
-                {/* Left Portrait Column */}
-                <div className="lg:col-span-5 bg-[#F5F1FF] border-b lg:border-b-0 lg:border-r border-[#E8E3EF] p-6 sm:p-8 flex flex-col justify-between">
+                <div className="lg:col-span-5 bg-[var(--surface-raised)] border-b lg:border-b-0 lg:border-r border-[var(--border)] p-6 sm:p-8 flex flex-col justify-between">
                   <div>
-                    <div className="aspect-[4/4.4] rounded-2xl overflow-hidden border border-[#E2D6FF] bg-white shadow-xs">
+                    <div className="aspect-[4/4.4] rounded-2xl overflow-hidden border border-[var(--border)] bg-[var(--surface)] shadow-xs">
                       <OptimizedImage
                         src={selectedStudent.photoUrl}
                         detailSrc={selectedStudent.photoDetailUrl}
@@ -206,135 +204,132 @@ export function ResultsPage({
 
                     <div className="mt-5 flex flex-wrap items-center gap-2">
                       {selectedStudent.achievementBadge && (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-[#5420B8] text-white px-3 py-1 text-xs font-semibold">
+                        <span className="inline-flex items-center gap-1 rounded-md bg-[var(--sun-500)] text-[var(--ink-950)] px-3 py-1 text-xs font-bold">
                           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>{selectedStudent.achievementBadge}</span>
                         </span>
                       )}
-                      <span className="inline-flex items-center gap-1.5 rounded-md bg-white border border-[#E2D6FF] px-3 py-1 text-xs font-semibold text-[#171321]">
-                        <ShieldCheck className="h-3.5 w-3.5 text-[#5420B8]" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1.5 rounded-md bg-[var(--surface)] border border-[var(--border)] px-3 py-1 text-xs font-semibold text-[var(--text)]">
+                        <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-text)] dark:text-[var(--sun-500)]" aria-hidden="true" />
                         <span>Verified Evidence &amp; Consent</span>
                       </span>
                     </div>
                   </div>
 
-                  <div className="mt-6 pt-5 border-t border-[#E2D6FF] grid grid-cols-2 gap-4 text-xs">
+                  <div className="mt-6 pt-5 border-t border-[var(--border)] grid grid-cols-2 gap-4 text-xs">
                     <div>
-                      <p className="text-[#6B6675] flex items-center gap-1">
-                        <BookOpen className="h-3.5 w-3.5 text-[#5420B8]" aria-hidden="true" />
+                      <p className="text-[var(--text-muted)] flex items-center gap-1">
+                        <BookOpen className="h-3.5 w-3.5 text-[var(--accent-text)] dark:text-[var(--sun-500)]" aria-hidden="true" />
                         <span>Program Track</span>
                       </p>
-                      <p className="mt-1 font-semibold text-[#171321]">
+                      <p className="mt-1 font-semibold text-[var(--text)]">
                         {selectedStudent.course || selectedStudent.streamNote || selectedStudent.program}
                       </p>
                     </div>
                     <div>
-                      <p className="text-[#6B6675] flex items-center gap-1">
-                        <Calendar className="h-3.5 w-3.5 text-[#5420B8]" aria-hidden="true" />
+                      <p className="text-[var(--text-muted)] flex items-center gap-1">
+                        <Calendar className="h-3.5 w-3.5 text-[var(--accent-text)] dark:text-[var(--sun-500)]" aria-hidden="true" />
                         <span>Academic Session</span>
                       </p>
-                      <p className="mt-1 font-semibold text-[#171321] tabular-nums">
+                      <p className="mt-1 font-semibold text-[var(--text)] tabular-nums">
                         {selectedStudent.academicSession || `${selectedStudent.program} ${selectedStudent.examYear}`}
                       </p>
                     </div>
                   </div>
                 </div>
 
-                {/* Right Editorial Story Column */}
                 <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#5420B8]">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--accent-text)]">
                       <span>{selectedStudent.program}</span>
                       <span aria-hidden="true">·</span>
                       <span className="font-mono tabular-nums">{selectedStudent.examYear}</span>
                       {selectedStudent.streamNote && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="text-[#6B6675]">{selectedStudent.streamNote}</span>
+                          <span className="text-[var(--text-muted)]">{selectedStudent.streamNote}</span>
                         </>
                       )}
                     </div>
 
                     <h2
                       id="selected-achiever-heading"
-                      className="mt-2 font-display text-2xl sm:text-3xl font-extrabold text-[#171321] tracking-tight"
+                      className="mt-2 font-display text-2xl sm:text-3xl font-extrabold text-[var(--text)] tracking-tight"
                     >
                       {selectedStudent.studentDisplayName}
                     </h2>
 
                     {selectedStudent.achievementTitle && (
-                      <p className="mt-1.5 font-display text-base sm:text-lg font-semibold text-[#5420B8]">
+                      <p className="mt-1.5 font-display text-base sm:text-lg font-semibold text-[var(--accent-text)]">
                         {selectedStudent.achievementTitle}
                       </p>
                     )}
 
-                    {/* Result Highlight Box */}
-                    <div className="mt-5 rounded-2xl bg-[#F5F1FF] border border-[#E2D6FF] p-5 flex flex-wrap items-center justify-between gap-4">
+                    {/* Result Highlight Card */}
+                    <div className="mt-5 rounded-2xl bg-[var(--brand-600)] border border-[var(--brand-700)]/40 p-5 flex flex-wrap items-center justify-between gap-4 text-white">
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-wider text-[#5420B8]">
+                        <p className="text-xs font-bold uppercase tracking-wider text-white/85">
                           Verified Result
                         </p>
-                        <p className="mt-1 font-display text-2xl sm:text-3xl font-extrabold text-[#171321] tabular-nums">
+                        <p className="mt-1 font-display text-2xl sm:text-3xl font-extrabold tabular-nums">
                           {selectedStudent.rankOrScore}
                         </p>
                       </div>
                       {selectedStudent.percentile && (
                         <div className="text-left sm:text-right">
-                          <p className="text-xs text-[#6B6675]">Score / Percentile</p>
-                          <p className="mt-0.5 font-display text-lg font-bold text-[#5420B8] tabular-nums">
+                          <p className="text-xs text-white/85">Score / Percentile</p>
+                          <p className="mt-0.5 font-display text-lg font-bold tabular-nums">
                             {selectedStudent.percentile}
                           </p>
                         </div>
                       )}
                     </div>
 
-                    {/* Success Story Narrative */}
                     {(selectedStudent.successStory || selectedStudent.achievement) ? (
                       <div className="mt-6">
-                        <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[#171321]">
+                        <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[var(--text)]">
                           Success Story
                         </h3>
-                        <p className="mt-2 text-sm sm:text-[15px] text-[#332E40] leading-relaxed whitespace-pre-line">
+                        <p className="mt-2 text-sm sm:text-[15px] text-[var(--text-muted)] leading-relaxed whitespace-pre-line">
                           {selectedStudent.successStory || selectedStudent.achievement}
                         </p>
                       </div>
                     ) : (
-                      <div className="mt-6 rounded-xl border border-[#E8E3EF] bg-[#FAF8FE] p-5">
-                        <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[#171321]">
+                      <div className="mt-6 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-5">
+                        <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[var(--text)]">
                           Verified Academic Record
                         </h3>
-                        <p className="mt-2 text-sm text-[#332E40] leading-relaxed">
+                        <p className="mt-2 text-sm text-[var(--text-muted)] leading-relaxed">
                           This {selectedStudent.program} {selectedStudent.examYear} achievement for{' '}
                           {selectedStudent.studentDisplayName} ({selectedStudent.course || selectedStudent.streamNote || 'Classroom Program'}) has been verified against supporting scorecard proof with student and guardian consent.
                         </p>
                       </div>
                     )}
 
-                    {/* Preparation Journey */}
                     {selectedStudent.preparationJourney && (
-                      <div className="mt-6 rounded-xl border border-[#E8E3EF] bg-[#FAF8FE] p-5">
-                        <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[#5420B8]">
+                      <div className="mt-6 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-5">
+                        <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[var(--accent-text)]">
                           Preparation Journey at SAHAR
                         </h3>
-                        <p className="mt-2 text-sm text-[#332E40] leading-relaxed whitespace-pre-line">
+                        <p className="mt-2 text-sm text-[var(--text-muted)] leading-relaxed whitespace-pre-line">
                           {selectedStudent.preparationJourney}
                         </p>
                       </div>
                     )}
                   </div>
 
-                  <div className="mt-8 pt-5 border-t border-[#E8E3EF] flex flex-wrap items-center justify-between gap-3">
+                  <div className="mt-8 pt-5 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
                     <button
                       type="button"
                       onClick={() => onNavigate('/results')}
-                      className="px-4 py-2 rounded-lg border border-[#E8E3EF] bg-white text-xs sm:text-sm font-semibold text-[#171321] hover:bg-[#FAF8FE] cursor-pointer"
+                      className="px-4 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-xs sm:text-sm font-semibold text-[var(--text)] hover:border-[var(--sun-500)] cursor-pointer"
                     >
                       View All Achievers
                     </button>
                     <button
                       type="button"
                       onClick={() => onNavigate('/admissions')}
-                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-[#5420B8] text-white text-xs sm:text-sm font-semibold hover:bg-[#6D28D9] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-[var(--sun-500)] text-[var(--ink-950)] text-xs sm:text-sm font-semibold hover:bg-[var(--sun-300)] transition-colors cursor-pointer"
                     >
                       <span>Join {selectedStudent.program} Classroom Track</span>
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -348,16 +343,16 @@ export function ResultsPage({
       )}
 
       {selectedStudentId && !selectedStudent && !loading && (
-        <section className="pt-8 bg-white">
+        <section className="pt-8 bg-[var(--bg)]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="rounded-xl border border-[#E8E3EF] bg-[#FAF8FE] px-5 py-4 flex flex-wrap items-center justify-between gap-3 text-sm">
-              <p className="text-[#6B6675]">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-5 py-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+              <p className="text-[var(--text-muted)]">
                 The requested student profile is currently unpublished or unavailable.
               </p>
               <button
                 type="button"
                 onClick={() => onNavigate('/results')}
-                className="font-semibold text-[#5420B8] hover:underline cursor-pointer"
+                className="font-semibold text-[var(--accent-text)] hover:underline cursor-pointer"
               >
                 Show all verified results
               </button>
@@ -376,14 +371,14 @@ export function ResultsPage({
                   return (
                     <RevealSection key={item.id} delay={idx * 0.04}>
                       <article
-                        className={`h-full rounded-2xl bg-white overflow-hidden flex flex-col transition-colors ${
+                        className={`h-full rounded-2xl bg-[var(--surface)] overflow-hidden flex flex-col transition-colors ${
                           isCurrent
-                            ? 'border-2 border-[#5420B8] shadow-sm'
-                            : 'border border-[#E8E3EF] hover:border-[#C4B5FD]'
+                            ? 'border-2 border-[var(--sun-500)] shadow-sm'
+                            : 'border border-[var(--border)] hover:border-[var(--sun-500)]'
                         }`}
                       >
                         <div className="p-6 flex items-start gap-4">
-                          <div className="h-16 w-16 rounded-xl overflow-hidden border border-[#E8E3EF] bg-[#F7F3FF] shrink-0">
+                          <div className="h-16 w-16 rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--surface-raised)] shrink-0">
                             <OptimizedImage
                               src={item.photoUrl}
                               thumbSrc={item.photoThumbUrl}
@@ -395,15 +390,15 @@ export function ResultsPage({
                             />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-2 text-xs text-[#6B6675]">
-                              <span className="font-semibold text-[#5420B8]">{item.program}</span>
+                            <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+                              <span className="font-semibold text-[var(--accent-text)]">{item.program}</span>
                               <span className="font-mono tabular-nums">{item.examYear}</span>
                             </div>
-                            <p className="mt-1.5 font-display text-xl font-bold text-[#171321] tabular-nums">
+                            <p className="mt-1.5 font-display text-xl font-bold text-[var(--text)] tabular-nums">
                               {item.rankOrScore}
                             </p>
                             {item.percentile && (
-                              <p className="text-xs font-semibold text-[#5420B8] mt-0.5 tabular-nums">
+                              <p className="text-xs font-semibold text-[var(--accent-text)] mt-0.5 tabular-nums">
                                 {item.percentile}
                               </p>
                             )}
@@ -411,29 +406,29 @@ export function ResultsPage({
                         </div>
 
                         <div className="px-6 pb-5 flex-1">
-                          <h2 className="font-display text-lg font-bold text-[#171321]">
+                          <h2 className="font-display text-lg font-bold text-[var(--text)]">
                             {item.studentDisplayName}
                           </h2>
                           {(item.achievementTitle || item.achievement) && (
-                            <p className="mt-1 text-sm text-[#6B6675] leading-relaxed line-clamp-3">
+                            <p className="mt-1 text-sm text-[var(--text-muted)] leading-relaxed line-clamp-3">
                               {item.achievementTitle || item.achievement}
                             </p>
                           )}
-                          <p className="mt-2 text-xs text-[#6B6675]">
+                          <p className="mt-2 text-xs text-[var(--text-muted)]">
                             {item.course || item.streamNote}
                             {item.academicSession ? ` · ${item.academicSession}` : ''}
                           </p>
                         </div>
 
-                        <div className="px-6 py-4 border-t border-[#E8E3EF] bg-[#FAF8FE]/60 flex items-center justify-between gap-2 text-xs text-[#171321]">
+                        <div className="px-6 py-4 border-t border-[var(--border)] bg-[var(--surface-raised)]/60 flex items-center justify-between gap-2 text-xs text-[var(--text)]">
                           <span className="inline-flex items-center gap-1.5">
-                            <ShieldCheck className="h-4 w-4 text-[#5420B8] shrink-0" aria-hidden="true" />
+                            <ShieldCheck className="h-4 w-4 text-[var(--accent-text)] dark:text-[var(--sun-500)] shrink-0" aria-hidden="true" />
                             <span>Evidence &amp; consent confirmed</span>
                           </span>
                           <button
                             type="button"
                             onClick={() => onNavigate(`/results?student=${encodeURIComponent(item.id)}`)}
-                            className="font-semibold text-[#5420B8] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                            className="font-semibold text-[var(--accent-text)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             Read Story →
                           </button>
@@ -450,19 +445,19 @@ export function ResultsPage({
                     type="button"
                     disabled={currentPage <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg border border-[#E8E3EF] bg-white text-sm font-medium text-[#171321] hover:bg-[#F7F3FF] disabled:opacity-40 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm font-medium text-[var(--text)] hover:border-[var(--sun-500)] disabled:opacity-40 cursor-pointer"
                   >
                     <ChevronLeft className="h-4 w-4" />
                     <span>Previous</span>
                   </button>
-                  <span className="text-sm text-[#6B6675] tabular-nums">
+                  <span className="text-sm text-[var(--text-muted)] tabular-nums">
                     Page {currentPage} of {totalPages}
                   </span>
                   <button
                     type="button"
                     disabled={currentPage >= totalPages}
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg border border-[#E8E3EF] bg-white text-sm font-medium text-[#171321] hover:bg-[#F7F3FF] disabled:opacity-40 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm font-medium text-[var(--text)] hover:border-[var(--sun-500)] disabled:opacity-40 cursor-pointer"
                   >
                     <span>Next</span>
                     <ChevronRight className="h-4 w-4" />
@@ -471,19 +466,19 @@ export function ResultsPage({
               )}
             </>
           ) : (
-            <div className="rounded-2xl border border-[#E8E3EF] bg-[#FAF8FE] p-8 sm:p-10 max-w-3xl">
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-raised)] p-8 sm:p-10 max-w-3xl">
               <div className="flex items-start gap-4">
-                <ShieldCheck className="h-6 w-6 text-[#5420B8] shrink-0 mt-1" aria-hidden="true" />
+                <ShieldCheck className="h-6 w-6 text-[var(--accent-text)] dark:text-[var(--sun-500)] shrink-0 mt-1" aria-hidden="true" />
                 <div>
-                  <h2 className="font-display text-2xl font-bold text-[#171321]">
+                  <h2 className="font-display text-2xl font-bold text-[var(--text)]">
                     Verified results are published after confirmation
                   </h2>
-                  <p className="mt-3 text-sm sm:text-base text-[#6B6675] leading-relaxed">
+                  <p className="mt-3 text-sm sm:text-base text-[var(--text-muted)] leading-relaxed">
                     No student results are currently listed publicly. Every rank, percentile, or
                     score card published on this page must pass two checks: verified supporting
                     evidence and written student/guardian permission.
                   </p>
-                  <p className="mt-3 text-sm text-[#6B6675]">
+                  <p className="mt-3 text-sm text-[var(--text-muted)]">
                     Parents and students are welcome to visit our Batla House campus to discuss
                     teaching methodology, periodic testing, and academic tracking in person.
                   </p>
@@ -492,17 +487,17 @@ export function ResultsPage({
             </div>
           )}
 
-          <div className="mt-12 rounded-2xl bg-[#171321] text-white p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+          <div className="mt-12 rounded-2xl bg-[#1F1A17] text-[#FCF5F9] border border-[var(--border)] p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
             <div>
               <h3 className="font-display text-xl font-bold">Ready to begin your preparation?</h3>
-              <p className="mt-1 text-sm text-[#D6D0E3]">
+              <p className="mt-1 text-sm text-[#CCB8C4]">
                 Book a campus counselling session at Batla House, Okhla to discuss the right track.
               </p>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('/admissions')}
-              className="px-6 py-3 rounded-lg bg-[#7C3AED] text-white text-sm font-semibold hover:bg-[#6D28D9] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-6 py-3 rounded-lg bg-[var(--brand-700)] text-white text-sm font-semibold hover:bg-[var(--brand-600)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Enquire Now
             </button>

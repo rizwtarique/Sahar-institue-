@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import QRCode from 'qrcode';
-import type { AdminSessionPayload } from './serverAuth.js';
+import { resolveActorProfileId, type AdminSessionPayload } from './serverAuth.js';
 import { computeDetailedAttendanceStats } from '../src/lib/attendanceValidation.js';
 import {
   adminFinalizeExamSchema,
@@ -888,7 +888,7 @@ export async function handleAdminReportCardsRoute(params: {
   res: ResLike;
 }): Promise<void> {
   const { method, subRoute, body, headers, supabase, session, res } = params;
-  const actorId = session.provider === 'supabase' ? session.sub : null;
+  const actorId = await resolveActorProfileId(supabase, session);
 
   if (method === 'GET' && (subRoute === '' || subRoute === 'overview')) {
     const overview = await getAdminReportCardsOverview(supabase);

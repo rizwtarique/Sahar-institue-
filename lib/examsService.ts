@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { AdminSessionPayload } from './serverAuth.js';
+import { resolveActorProfileId, type AdminSessionPayload } from './serverAuth.js';
 import {
   adminExamReviewSchema,
   computeAttemptExpiresAt,
@@ -2204,7 +2204,7 @@ export async function handleAdminExamsRoute(params: {
     return;
   }
 
-  const profileId = session.provider === 'supabase' ? session.sub : null;
+  const profileId = await resolveActorProfileId(supabase, session);
   const parts = subRoute.split('/').filter(Boolean);
   const head = parts[0] || '';
 

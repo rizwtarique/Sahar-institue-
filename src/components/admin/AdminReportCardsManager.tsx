@@ -1,15 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Award,
   CheckCircle2,
   Download,
   RefreshCw,
   RotateCcw,
-  Search,
   ShieldAlert,
 } from 'lucide-react';
 import { portalApi } from '../../lib/portalApi';
 import type { AdminReportCardsOverview, ReportCardRecord } from '../../lib/portalTypes';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  SearchBar,
+} from '../ui/DawnUI';
 
 interface AdminReportCardsManagerProps {
   token: string;
@@ -147,53 +155,44 @@ export function AdminReportCardsManager({ token, onNotify }: AdminReportCardsMan
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-lg font-bold text-[#171321]">
+          <h2 className="font-display text-lg font-bold text-[var(--text)]">
             Official Result Finalization &amp; QR PDF Report Cards
           </h2>
-          <p className="text-xs text-[#6B6675] mt-0.5">
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
             Admin-only result finalization, QR-verified PDF marksheet generation, versioned re-issuance, and revocation.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void loadOverview()}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#E8E3EF] bg-white text-xs font-semibold text-[#171321] hover:border-[#5420B8]/40 cursor-pointer"
-        >
+        <Button type="button" size="sm" variant="outline" onClick={() => void loadOverview()} disabled={loading}>
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
           <span>Refresh</span>
-        </button>
+        </Button>
       </div>
 
       {data?.migrationRequired && data.migrationNote && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
-          {data.migrationNote}
+        <div className="rounded-xl border border-[var(--warning)]/35 bg-[var(--warning)]/10 px-4 py-3 text-xs text-[var(--text)] flex items-start gap-2">
+          <AlertTriangle className="h-4 w-4 text-[var(--warning)] shrink-0 mt-0.5" aria-hidden="true" />
+          <span>{data.migrationNote}</span>
         </div>
       )}
 
-      {error && (
-        <div role="alert" className="rounded-xl border border-[#B42318]/30 bg-[#B42318]/5 px-4 py-3 text-sm text-[#B42318]">
-          {error}
-        </div>
-      )}
+      {error && <ErrorState message={error} onRetry={() => void loadOverview()} />}
 
-      {/* Step 1: Finalize Eligible Examinations & Issue QR PDFs */}
-      <section className="rounded-xl border border-[#E8E3EF] bg-white overflow-hidden">
-        <div className="p-5 border-b border-[#E8E3EF]">
-          <h3 className="font-display text-base font-bold text-[#171321]">
+      <Card className="overflow-hidden">
+        <div className="p-5 border-b border-[var(--border)]">
+          <h3 className="font-display text-base font-bold text-[var(--text)]">
             Examinations Ready for Finalization &amp; Report Card Issuance
           </h3>
-          <p className="text-xs text-[#6B6675] mt-0.5">
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
             Only finalized examinations can issue official QR report cards. Faculty remarks and signature fields are excluded by policy.
           </p>
         </div>
 
         {(data?.finalizedExams || []).length === 0 ? (
-          <p className="p-6 text-sm text-[#6B6675]">
+          <p className="p-6 text-sm text-[var(--text-muted)]">
             No examinations have been submitted or completed yet. Create and approve an examination under Examinations &amp; CBT first.
           </p>
         ) : (
-          <div className="divide-y divide-[#E8E3EF]">
+          <div className="divide-y divide-[var(--border)]">
             {(data?.finalizedExams || []).map((ex) => {
               const isFinalized = ex.approval?.status === 'finalized';
               const publishRanks = rankFlags[ex.id] !== false;
@@ -204,38 +203,34 @@ export function AdminReportCardsManager({ token, onNotify }: AdminReportCardsMan
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span
-                        className={`font-semibold ${
-                          isFinalized ? 'text-[#15803D]' : 'text-[#B45309]'
-                        }`}
-                      >
+                      <Badge tone={isFinalized ? 'success' : 'warning'}>
                         {isFinalized ? 'Finalized Official' : `Exam Status: ${ex.status.replace(/_/g, ' ')}`}
-                      </span>
-                      <span aria-hidden="true" className="text-[#6B6675]">·</span>
-                      <span className="text-[#6B6675]">{ex.batchName}</span>
-                      <span aria-hidden="true" className="text-[#6B6675]">·</span>
-                      <span className="font-mono text-[#6B6675] tabular-nums">{ex.examDate}</span>
+                      </Badge>
+                      <span className="text-[var(--text-muted)]">{ex.batchName}</span>
+                      <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
+                      <span className="font-mono text-[var(--text-muted)] tabular-nums">{ex.examDate}</span>
                     </div>
-                    <p className="font-display text-sm font-bold text-[#171321] mt-1">{ex.title}</p>
-                    <label className="mt-2 inline-flex items-center gap-2 text-xs text-[#171321] cursor-pointer">
+                    <p className="font-display text-sm font-bold text-[var(--text)] mt-1">{ex.title}</p>
+                    <label className="mt-2 inline-flex items-center gap-2 text-xs text-[var(--text)] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={publishRanks}
                         onChange={(e) => setRankFlags((prev) => ({ ...prev, [ex.id]: e.target.checked }))}
-                        className="rounded border-[#E8E3EF] text-[#5420B8] focus:ring-[#5420B8]"
+                        className="h-4 w-4 rounded accent-[var(--sun-500)]"
                       />
                       <span>Include Official Batch Rank on PDF Report Cards</span>
                     </label>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                    <button
+                    <Button
                       type="button"
+                      size="sm"
+                      variant="outline"
                       onClick={() => void handleFinalize(ex.id)}
                       disabled={busyId === `fin-${ex.id}`}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#E8E3EF] bg-white text-xs font-semibold text-[#171321] hover:border-[#5420B8]/50 cursor-pointer disabled:opacity-60"
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[#5420B8]" aria-hidden="true" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
                       <span>
                         {busyId === `fin-${ex.id}`
                           ? 'Finalizing...'
@@ -243,35 +238,34 @@ export function AdminReportCardsManager({ token, onNotify }: AdminReportCardsMan
                             ? 'Update Finalization'
                             : 'Finalize Result'}
                       </span>
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button
                       type="button"
+                      size="sm"
                       onClick={() => void handleIssue(ex.id)}
                       disabled={!isFinalized || busyId === `issue-${ex.id}`}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#5420B8] text-white text-xs font-semibold hover:bg-[#6D28D9] disabled:opacity-50 cursor-pointer"
                     >
                       <Award className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>
                         {busyId === `issue-${ex.id}` ? 'Generating PDFs...' : 'Issue QR PDF Report Cards'}
                       </span>
-                    </button>
+                    </Button>
                   </div>
                 </div>
               );
             })}
           </div>
         )}
-      </section>
+      </Card>
 
-      {/* Step 2: Issued Report Cards Registry */}
-      <section className="rounded-xl border border-[#E8E3EF] bg-white overflow-hidden">
-        <div className="p-5 border-b border-[#E8E3EF] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <Card className="overflow-hidden">
+        <div className="p-5 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="font-display text-base font-bold text-[#171321]">
+            <h3 className="font-display text-base font-bold text-[var(--text)]">
               Issued Report Cards ({filteredCards.length})
             </h3>
-            <p className="text-xs text-[#6B6675] mt-0.5">
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
               Download stored PDFs, re-issue corrected versions, or revoke compromised tokens.
             </p>
           </div>
@@ -280,125 +274,123 @@ export function AdminReportCardsManager({ token, onNotify }: AdminReportCardsMan
               aria-label="Filter report cards by status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'revoked')}
-              className="rounded-lg border border-[#E8E3EF] bg-white px-3 py-1.5 text-xs font-medium text-[#171321]"
+              className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--text)]"
             >
               <option value="all">All Statuses</option>
               <option value="active">Active Only</option>
               <option value="revoked">Revoked Only</option>
             </select>
-            <div className="relative">
-              <Search className="h-3.5 w-3.5 text-[#6B6675] absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search student or exam..."
-                aria-label="Search issued report cards"
-                className="pl-8 pr-3 py-1.5 rounded-lg border border-[#E8E3EF] text-xs text-[#171321] w-52"
-              />
-            </div>
+            <SearchBar
+              value={search}
+              onChange={setSearch}
+              placeholder="Search student or exam..."
+              ariaLabel="Search issued report cards"
+              className="w-56"
+            />
           </div>
         </div>
 
         {filteredCards.length === 0 ? (
-          <p className="p-6 text-sm text-[#6B6675]">No report cards match the selected filter yet.</p>
+          <div className="p-6">
+            <EmptyState
+              icon={<Award className="h-5 w-5" aria-hidden="true" />}
+              title="No report cards match this filter"
+              description="Finalize an examination above and click Issue QR PDF Report Cards to generate student report cards."
+            />
+          </div>
         ) : (
-          <div className="divide-y divide-[#E8E3EF]">
+          <div className="divide-y divide-[var(--border)]">
             {filteredCards.map((card) => (
               <div key={card.id} className="p-5 space-y-3">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span
-                        className={`font-semibold ${
-                          card.status === 'active' ? 'text-[#15803D]' : 'text-[#B42318]'
-                        }`}
-                      >
+                      <Badge tone={card.status === 'active' ? 'success' : 'danger'}>
                         {card.status === 'active' ? 'Active' : 'Revoked'}
-                      </span>
-                      <span aria-hidden="true" className="text-[#6B6675]">·</span>
-                      <span className="font-mono text-[#5420B8] font-semibold">v{card.version}</span>
-                      <span aria-hidden="true" className="text-[#6B6675]">·</span>
-                      <span className="font-mono text-[#6B6675]">{card.registrationNumber}</span>
-                      <span aria-hidden="true" className="text-[#6B6675]">·</span>
-                      <span className="text-[#6B6675]">{card.issuedAt.slice(0, 10)}</span>
+                      </Badge>
+                      <span className="font-mono text-[var(--accent-text)] font-semibold">v{card.version}</span>
+                      <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
+                      <span className="font-mono text-[var(--text-muted)]">{card.registrationNumber}</span>
+                      <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
+                      <span className="text-[var(--text-muted)]">{card.issuedAt.slice(0, 10)}</span>
                     </div>
-                    <p className="text-sm font-bold text-[#171321] mt-1">
+                    <p className="text-sm font-bold text-[var(--text)] mt-1">
                       {card.studentName} — {card.examinationTitle}
                     </p>
-                    <p className="text-xs text-[#6B6675] mt-0.5 tabular-nums">
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums">
                       Score: {card.snapshot.totalObtained}/{card.snapshot.totalMax} ({card.snapshot.percentage}%) ·
                       Attendance: {card.snapshot.attendancePercentage}%
                       {card.snapshot.officialRank !== null ? ` · Rank #${card.snapshot.officialRank}` : ''}
                     </p>
                     {card.status === 'revoked' && card.revokeReason && (
-                      <p className="text-xs text-[#B42318] mt-1">Reason: {card.revokeReason}</p>
+                      <p className="text-xs text-[var(--danger)] mt-1">Reason: {card.revokeReason}</p>
                     )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
+                    <Button
                       type="button"
+                      size="sm"
+                      variant="outline"
                       onClick={() => void handleDownload(card)}
                       disabled={busyId === `dl-${card.id}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E8E3EF] bg-white text-xs font-semibold text-[#171321] hover:border-[#5420B8]/40 cursor-pointer"
                     >
-                      <Download className="h-3.5 w-3.5 text-[#5420B8]" aria-hidden="true" />
+                      <Download className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
                       <span>{busyId === `dl-${card.id}` ? 'Loading...' : 'Download PDF'}</span>
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button
                       type="button"
+                      size="sm"
+                      variant="outline"
                       onClick={() => void handleIssue(card.examinationId, card.studentId)}
                       disabled={busyId === `reissue-${card.studentId}-${card.examinationId}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E8E3EF] bg-white text-xs font-semibold text-[#5420B8] hover:bg-[#F7F3FF] cursor-pointer"
                     >
                       <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Re-issue v{card.version + 1}</span>
-                    </button>
+                    </Button>
 
                     {card.status === 'active' && (
-                      <button
+                      <Button
                         type="button"
+                        size="sm"
+                        variant="outline"
                         onClick={() => {
                           setRevokeTargetId(card.id);
                           setRevokeReason('');
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#B42318]/30 bg-white text-xs font-semibold text-[#B42318] hover:bg-[#B42318]/5 cursor-pointer"
+                        className="border-[var(--danger)]/35 text-[var(--danger)] hover:bg-[var(--danger)]/10"
                       >
                         <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Revoke</span>
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
 
                 {revokeTargetId === card.id && (
-                  <div className="rounded-lg border border-[#B42318]/30 bg-[#B42318]/5 p-3 flex flex-col sm:flex-row sm:items-center gap-2">
+                  <div className="rounded-lg border border-[var(--danger)]/35 bg-[var(--danger)]/8 p-3 flex flex-col sm:flex-row sm:items-center gap-2">
                     <input
                       type="text"
                       value={revokeReason}
                       onChange={(e) => setRevokeReason(e.target.value)}
                       placeholder="Audit reason (e.g. Marksheet correction required)..."
                       aria-label="Revocation audit reason"
-                      className="flex-1 rounded-lg border border-[#E8E3EF] bg-white px-3 py-1.5 text-xs text-[#171321]"
+                      className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs text-[var(--text)]"
                     />
                     <div className="flex items-center gap-2 shrink-0">
-                      <button
+                      <Button
                         type="button"
+                        size="sm"
+                        variant="danger"
                         onClick={() => void handleRevoke(card.id)}
                         disabled={busyId === `revoke-${card.id}`}
-                        className="px-3 py-1.5 rounded-lg bg-[#B42318] text-white text-xs font-semibold cursor-pointer"
                       >
                         Confirm Revoke
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setRevokeTargetId(null)}
-                        className="px-3 py-1.5 rounded-lg border border-[#E8E3EF] bg-white text-xs font-medium text-[#6B6675] cursor-pointer"
-                      >
+                      </Button>
+                      <Button type="button" size="sm" variant="outline" onClick={() => setRevokeTargetId(null)}>
                         Cancel
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 )}
@@ -406,7 +398,7 @@ export function AdminReportCardsManager({ token, onNotify }: AdminReportCardsMan
             ))}
           </div>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

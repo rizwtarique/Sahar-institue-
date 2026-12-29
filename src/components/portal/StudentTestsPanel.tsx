@@ -16,6 +16,16 @@ import type {
   StudentResultsWorkspace,
   StudentTestsWorkspace,
 } from '../../lib/portalTypes';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Skeleton,
+  Table,
+  ToastBanner,
+} from '../ui/DawnUI';
 
 interface StudentTestsPanelProps {
   mode: 'tests' | 'results';
@@ -204,8 +214,8 @@ export function StudentTestsPanel({
     if (loading && !resultsData) {
       return (
         <div className="space-y-4" aria-label="Loading examination results">
-          <div className="h-24 rounded-xl bg-[#EDE5FF]/50 animate-pulse" />
-          <div className="h-48 rounded-xl bg-[#EDE5FF]/40 animate-pulse" />
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-48 w-full" />
         </div>
       );
     }
@@ -213,37 +223,30 @@ export function StudentTestsPanel({
     return (
       <div className="space-y-6">
         {resultsData?.migrationPending && (
-          <div className="rounded-xl border border-[#E8E3EF] bg-white px-4 py-3 text-xs text-[#6B6675]">
+          <Card className="px-4 py-3 text-xs text-[var(--text-muted)]">
             Examination results will appear once the examinations tables are activated by Admin.
-          </div>
+          </Card>
         )}
 
-        {errorMessage && (
-          <div
-            role="alert"
-            className="rounded-xl border border-[#B42318]/30 bg-[#B42318]/5 px-4 py-3 text-sm text-[#B42318]"
-          >
-            {errorMessage}
-          </div>
-        )}
+        {errorMessage && <ErrorState message={errorMessage} />}
 
         {reviewPayload ? (
-          <section className="rounded-xl border border-[#E8E3EF] bg-white p-6 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E8E3EF]">
+          <Card className="p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
               <div>
-                <h2 className="font-display text-base font-bold text-[#171321]">
+                <h2 className="font-display text-base font-bold text-[var(--text)]">
                   {reviewPayload.exam.title} — Score &amp; Answer Breakdown
                 </h2>
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#6B6675]">
-                  <span className="font-mono font-semibold text-[#5420B8] tabular-nums">
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                  <span className="font-mono font-semibold text-[var(--accent-text)] tabular-nums">
                     Score: {reviewPayload.attempt.autoScore} / {reviewPayload.exam.totalMarks}
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span className="font-mono tabular-nums">
+                  <span className="font-mono tabular-nums text-[var(--success)]">
                     Correct {reviewPayload.attempt.correctCount}
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span className="font-mono tabular-nums">
+                  <span className="font-mono tabular-nums text-[var(--danger)]">
                     Wrong {reviewPayload.attempt.wrongCount}
                   </span>
                   <span aria-hidden="true">·</span>
@@ -252,42 +255,38 @@ export function StudentTestsPanel({
                   </span>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setReviewPayload(null)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#171321] cursor-pointer"
-              >
+              <Button variant="outline" size="sm" onClick={() => setReviewPayload(null)}>
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Back to Results</span>
-              </button>
+              </Button>
             </div>
 
             {!reviewPayload.resultsReleased ? (
-              <p className="text-sm text-[#6B6675]">
+              <p className="text-sm text-[var(--text-muted)]">
                 Your test is submitted. Detailed answer keys will be visible once faculty/admin releases solutions.
               </p>
             ) : (
-              <div className="divide-y divide-[#E8E3EF]">
+              <div className="divide-y divide-[var(--border)]">
                 {reviewPayload.reviewItems.map((item) => (
                   <div key={item.questionId} className="py-4 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="font-mono font-semibold text-[#171321] tabular-nums">
+                      <span className="font-mono font-semibold text-[var(--text)] tabular-nums">
                         Q{item.questionOrder} · {item.subjectName}
                       </span>
                       <span
                         className={`font-mono font-semibold tabular-nums ${
                           item.isCorrect
-                            ? 'text-[#15803D]'
+                            ? 'text-[var(--success)]'
                             : item.selectedOptionIds.length === 0
-                              ? 'text-[#6B6675]'
-                              : 'text-[#B42318]'
+                              ? 'text-[var(--text-muted)]'
+                              : 'text-[var(--danger)]'
                         }`}
                       >
                         {item.marksAwarded > 0 ? `+${item.marksAwarded}` : item.marksAwarded} /{' '}
                         {item.maxMarks}
                       </span>
                     </div>
-                    <p className="text-sm text-[#171321] font-medium">{item.questionText}</p>
+                    <p className="text-sm text-[var(--text)] font-medium">{item.questionText}</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
                       {item.options.map((opt) => {
                         const isCorrect = item.correctOptionIds.includes(opt.id);
@@ -297,10 +296,10 @@ export function StudentTestsPanel({
                             key={opt.id}
                             className={`rounded-lg border px-3 py-1.5 ${
                               isCorrect
-                                ? 'border-[#15803D]/50 bg-[#15803D]/5 text-[#15803D] font-semibold'
+                                ? 'border-[var(--success)]/50 bg-[var(--success)]/10 text-[var(--success)] font-semibold'
                                 : isSelected
-                                  ? 'border-[#B42318]/40 bg-[#B42318]/5 text-[#B42318]'
-                                  : 'border-[#E8E3EF] text-[#6B6675]'
+                                  ? 'border-[var(--danger)]/40 bg-[var(--danger)]/10 text-[var(--danger)]'
+                                  : 'border-[var(--border)] text-[var(--text-muted)]'
                             }`}
                           >
                             <span className="font-mono mr-2">{opt.label}.</span>
@@ -311,115 +310,118 @@ export function StudentTestsPanel({
                       })}
                     </div>
                     {item.explanation && (
-                      <p className="text-xs text-[#6B6675]">Explanation: {item.explanation}</p>
+                      <p className="text-xs text-[var(--text-muted)]">Explanation: {item.explanation}</p>
                     )}
                   </div>
                 ))}
               </div>
             )}
-          </section>
+          </Card>
         ) : (
           <>
-            <section className="rounded-xl border border-[#E8E3EF] bg-white p-6 space-y-4">
+            <Card className="p-6 space-y-4">
               <div className="flex items-center justify-between gap-3">
-                <h2 className="font-display text-base font-bold text-[#171321]">
+                <h2 className="font-display text-base font-bold text-[var(--text)]">
                   Online CBT Attempt History
                 </h2>
-                <button
-                  type="button"
-                  onClick={() => void loadWorkspace()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#171321] cursor-pointer"
-                >
+                <Button variant="outline" size="sm" onClick={() => void loadWorkspace()}>
                   <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
                   <span>Refresh</span>
-                </button>
+                </Button>
               </div>
 
               {(resultsData?.cbtResults || []).length === 0 ? (
-                <p className="text-sm text-[#6B6675]">
+                <p className="text-sm text-[var(--text-muted)]">
                   No completed CBT tests recorded yet.
                 </p>
               ) : (
-                <div className="overflow-x-auto border-t border-[#E8E3EF]">
-                  <table className="w-full text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-[#E8E3EF] text-xs text-[#6B6675]">
-                        <th className="py-3 pr-4 font-medium">Test Title</th>
-                        <th className="py-3 px-4 font-medium">Batch</th>
-                        <th className="py-3 px-4 font-medium">Date</th>
-                        <th className="py-3 px-4 font-medium text-right">Score</th>
-                        <th className="py-3 pl-4 font-medium text-right">Review</th>
+                <Table>
+                  <thead>
+                    <tr className="border-b border-[var(--border)] bg-[var(--surface-raised)] text-xs text-[var(--text-muted)]">
+                      <th className="py-3 px-4 font-medium">Test Title</th>
+                      <th className="py-3 px-4 font-medium">Batch</th>
+                      <th className="py-3 px-4 font-medium">Date</th>
+                      <th className="py-3 px-4 font-medium text-right">Score</th>
+                      <th className="py-3 px-4 font-medium text-right">Review</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border)]">
+                    {(resultsData?.cbtResults || []).map((row) => (
+                      <tr key={row.examId} className="hover:bg-[var(--surface-raised)]/50 transition-colors">
+                        <td className="py-3 px-4 font-semibold text-[var(--text)]">{row.examTitle}</td>
+                        <td className="py-3 px-4 text-[var(--text-muted)]">{row.batchName}</td>
+                        <td className="py-3 px-4 font-mono text-xs text-[var(--text-muted)] tabular-nums">
+                          {row.examDate}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono font-semibold text-[var(--text)] tabular-nums">
+                          {row.attempt.autoScore} / {row.totalMarks}
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() => void handleOpenReview(row.examId)}
+                            className="text-xs font-semibold text-[var(--accent-text)] hover:underline cursor-pointer"
+                          >
+                            View Breakdown
+                          </button>
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E8E3EF]">
-                      {(resultsData?.cbtResults || []).map((row) => (
-                        <tr key={row.examId}>
-                          <td className="py-3 pr-4 font-semibold text-[#171321]">{row.examTitle}</td>
-                          <td className="py-3 px-4 text-[#6B6675]">{row.batchName}</td>
-                          <td className="py-3 px-4 font-mono text-xs text-[#6B6675] tabular-nums">
-                            {row.examDate}
-                          </td>
-                          <td className="py-3 px-4 text-right font-mono font-semibold text-[#171321] tabular-nums">
-                            {row.attempt.autoScore} / {row.totalMarks}
-                          </td>
-                          <td className="py-3 pl-4 text-right">
-                            <button
-                              type="button"
-                              onClick={() => void handleOpenReview(row.examId)}
-                              className="text-xs font-semibold text-[#5420B8] hover:underline cursor-pointer"
-                            >
-                              View Breakdown
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                </Table>
               )}
-            </section>
+            </Card>
 
-            <section className="rounded-xl border border-[#E8E3EF] bg-white p-6 space-y-4">
-              <h2 className="font-display text-base font-bold text-[#171321]">
+            <Card className="p-6 space-y-4">
+              <h2 className="font-display text-base font-bold text-[var(--text)]">
                 Subject-Wise Examination Marks
               </h2>
               {(resultsData?.subjectMarks || []).length === 0 ? (
-                <p className="text-sm text-[#6B6675]">
+                <p className="text-sm text-[var(--text-muted)]">
                   Approved offline exam marks and synced CBT subject scores will appear here.
                 </p>
               ) : (
-                <div className="overflow-x-auto border-t border-[#E8E3EF]">
-                  <table className="w-full text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-[#E8E3EF] text-xs text-[#6B6675]">
-                        <th className="py-3 pr-4 font-medium">Examination</th>
-                        <th className="py-3 px-4 font-medium">Subject</th>
-                        <th className="py-3 px-4 font-medium">Date</th>
-                        <th className="py-3 px-4 font-medium text-right">Marks</th>
-                        <th className="py-3 pl-4 font-medium">Approval Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E8E3EF]">
-                      {(resultsData?.subjectMarks || []).map((m, idx) => (
-                        <tr key={m.id || `${m.examinationId}-${m.subjectId}-${idx}`}>
-                          <td className="py-3 pr-4 font-semibold text-[#171321]">{m.examTitle}</td>
-                          <td className="py-3 px-4 text-[#171321]">{m.subjectName}</td>
-                          <td className="py-3 px-4 font-mono text-xs text-[#6B6675] tabular-nums">
-                            {m.examDate}
-                          </td>
-                          <td className="py-3 px-4 text-right font-mono font-semibold text-[#171321] tabular-nums">
-                            {m.obtainedMarks ?? '—'} / {m.maxMarks}
-                          </td>
-                          <td className="py-3 pl-4 text-xs font-semibold capitalize text-[#15803D]">
+                <Table>
+                  <thead>
+                    <tr className="border-b border-[var(--border)] bg-[var(--surface-raised)] text-xs text-[var(--text-muted)]">
+                      <th className="py-3 px-4 font-medium">Examination</th>
+                      <th className="py-3 px-4 font-medium">Subject</th>
+                      <th className="py-3 px-4 font-medium">Date</th>
+                      <th className="py-3 px-4 font-medium text-right">Marks</th>
+                      <th className="py-3 px-4 font-medium">Approval Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border)]">
+                    {(resultsData?.subjectMarks || []).map((m, idx) => (
+                      <tr key={m.id || `${m.examinationId}-${m.subjectId}-${idx}`} className="hover:bg-[var(--surface-raised)]/50 transition-colors">
+                        <td className="py-3 px-4 font-semibold text-[var(--text)]">{m.examTitle}</td>
+                        <td className="py-3 px-4 text-[var(--text)]">{m.subjectName}</td>
+                        <td className="py-3 px-4 font-mono text-xs text-[var(--text-muted)] tabular-nums">
+                          {m.examDate}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono font-semibold text-[var(--text)] tabular-nums">
+                          {m.obtainedMarks ?? '—'} / {m.maxMarks}
+                        </td>
+                        <td className="py-3 px-4">
+                          <Badge
+                            tone={m.status === 'approved' ? 'success' : 'warning'}
+                            icon={
+                              m.status === 'approved' ? (
+                                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                              ) : (
+                                <Clock className="h-3 w-3" aria-hidden="true" />
+                              )
+                            }
+                          >
                             {m.status === 'approved' ? 'Approved' : 'Pending Admin Review'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
               )}
-            </section>
+            </Card>
           </>
         )}
       </div>
@@ -455,22 +457,15 @@ export function StudentTestsPanel({
 
     return (
       <div className="space-y-5">
-        {errorMessage && (
-          <div
-            role="alert"
-            className="rounded-xl border border-[#B42318]/30 bg-[#B42318]/5 px-4 py-3 text-sm text-[#B42318]"
-          >
-            {errorMessage}
-          </div>
-        )}
+        {errorMessage && <ErrorState message={errorMessage} />}
 
         {/* CBT Header */}
-        <div className="rounded-xl border border-[#E8E3EF] bg-white p-5 flex flex-wrap items-center justify-between gap-4">
+        <Card className="p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
-            <h2 className="font-display text-base font-bold text-[#171321] truncate">
+            <h2 className="font-display text-base font-bold text-[var(--text)] truncate">
               {cbtSession.exam.title}
             </h2>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#6B6675]">
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
               <span>{cbtSession.exam.batchName}</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono tabular-nums">
@@ -492,61 +487,61 @@ export function StudentTestsPanel({
               aria-label="Time remaining"
               className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border font-mono text-sm font-bold tabular-nums ${
                 remainingSeconds <= 120
-                  ? 'border-[#B42318]/40 bg-[#B42318]/5 text-[#B42318]'
-                  : 'border-[#E8E3EF] bg-[#FAF8FE] text-[#171321]'
+                  ? 'border-[var(--danger)]/40 bg-[var(--danger)]/10 text-[var(--danger)]'
+                  : 'border-[var(--border)] bg-[var(--surface-raised)] text-[var(--text)]'
               }`}
             >
               <Clock className="h-4 w-4" aria-hidden="true" />
               <span>{formatCountdown(remainingSeconds)}</span>
             </div>
 
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="sm"
               onClick={() => setConfirmSubmitOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#5420B8] text-white text-xs font-semibold hover:bg-[#6D28D9] whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Submit Test</span>
-            </button>
+            </Button>
           </div>
-        </div>
+        </Card>
 
         {confirmSubmitOpen && (
-          <div className="rounded-xl border border-[#5420B8]/30 bg-white p-5 flex flex-wrap items-center justify-between gap-4">
-            <div className="text-xs text-[#171321]">
+          <Card className="border-[var(--sun-500)] p-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="text-xs text-[var(--text)]">
               <p className="font-semibold">Confirm Final CBT Submission</p>
-              <p className="text-[#6B6675] mt-0.5 font-mono tabular-nums">
+              <p className="text-[var(--text-muted)] mt-0.5 font-mono tabular-nums">
                 You have answered {answeredCount} of {questions.length} question(s). Once submitted, responses cannot be edited.
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => setConfirmSubmitOpen(false)}
-                className="px-3.5 py-2 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#171321] cursor-pointer"
               >
                 Resume Test
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
                 disabled={submittingTest}
                 onClick={() => void handleSubmitCbt(cbtSession.exam.id)}
-                className="px-4 py-2 rounded-lg bg-[#5420B8] text-white text-xs font-semibold hover:bg-[#6D28D9] disabled:opacity-60 cursor-pointer"
               >
                 {submittingTest ? 'Submitting...' : 'Confirm & Submit'}
-              </button>
+              </Button>
             </div>
-          </div>
+          </Card>
         )}
 
         {/* CBT Workspace Split: Question Card + Question Navigator */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-8 rounded-xl border border-[#E8E3EF] bg-white p-6 space-y-5">
+          <Card className="lg:col-span-8 p-6 space-y-5">
             {activeQ && (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E8E3EF] text-xs text-[#6B6675]">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border)] text-xs text-[var(--text-muted)]">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-[#171321] tabular-nums">
+                    <span className="font-mono font-bold text-[var(--text)] tabular-nums">
                       Question {currentIdx + 1} of {questions.length}
                     </span>
                     <span aria-hidden="true">·</span>
@@ -559,14 +554,14 @@ export function StudentTestsPanel({
                     </span>
                   </div>
                   <div className="font-mono tabular-nums">
-                    <span className="text-[#15803D]">+{activeQ.marks}</span>
+                    <span className="text-[var(--success)] font-semibold">+{activeQ.marks}</span>
                     {activeQ.negativeMarks > 0 && (
-                      <span className="ml-2 text-[#B42318]">-{activeQ.negativeMarks}</span>
+                      <span className="ml-2 text-[var(--danger)] font-semibold">-{activeQ.negativeMarks}</span>
                     )}
                   </div>
                 </div>
 
-                <p className="text-base text-[#171321] font-medium leading-relaxed">
+                <p className="text-base text-[var(--text)] font-medium leading-relaxed">
                   {activeQ.questionText}
                 </p>
 
@@ -578,8 +573,8 @@ export function StudentTestsPanel({
                         key={opt.id}
                         className={`flex items-start gap-3 rounded-xl border p-3.5 cursor-pointer transition-colors ${
                           checked
-                            ? 'border-[#5420B8] bg-[#F7F3FF]'
-                            : 'border-[#E8E3EF] hover:bg-[#FAF8FE]'
+                            ? 'border-[var(--sun-500)] bg-[var(--sun-500)]/10'
+                            : 'border-[var(--border)] hover:bg-[var(--surface-raised)]'
                         }`}
                       >
                         <input
@@ -587,18 +582,18 @@ export function StudentTestsPanel({
                           name={`q-${activeQ.id}`}
                           checked={checked}
                           onChange={() => handleToggleOption(opt.id)}
-                          className="mt-0.5 accent-[#5420B8]"
+                          className="mt-0.5 accent-[var(--sun-500)]"
                         />
-                        <span className="font-mono text-xs font-bold text-[#5420B8] mt-0.5">
+                        <span className="font-mono text-xs font-bold text-[var(--accent-text)] mt-0.5">
                           {opt.label}.
                         </span>
-                        <span className="text-sm text-[#171321]">{opt.text}</span>
+                        <span className="text-sm text-[var(--text)]">{opt.text}</span>
                       </label>
                     );
                   })}
                 </div>
 
-                <div className="pt-4 border-t border-[#E8E3EF] flex flex-wrap items-center justify-between gap-3">
+                <div className="pt-4 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
@@ -611,8 +606,8 @@ export function StudentTestsPanel({
                       }
                       className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold cursor-pointer ${
                         currentAns.isMarkedForReview
-                          ? 'border-[#B45309]/50 bg-[#B45309]/5 text-[#B45309]'
-                          : 'border-[#E8E3EF] text-[#171321]'
+                          ? 'border-[var(--warning)]/50 bg-[var(--warning)]/12 text-[var(--warning)]'
+                          : 'border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-raised)]'
                       }`}
                     >
                       <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
@@ -621,45 +616,45 @@ export function StudentTestsPanel({
                       </span>
                     </button>
 
-                    <button
-                      type="button"
+                    <Button
+                      variant="outline"
+                      size="sm"
                       disabled={currentAns.selectedOptionIds.length === 0}
                       onClick={() =>
                         void persistAnswer(activeQ.id, [], currentAns.isMarkedForReview)
                       }
-                      className="px-3 py-2 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#6B6675] hover:text-[#171321] disabled:opacity-50 cursor-pointer"
                     >
                       Clear Response
-                    </button>
+                    </Button>
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <button
-                      type="button"
+                    <Button
+                      variant="outline"
+                      size="sm"
                       disabled={currentIdx === 0}
                       onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#171321] disabled:opacity-40 cursor-pointer"
                     >
                       <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Previous</span>
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="sm"
                       disabled={currentIdx >= questions.length - 1}
                       onClick={() => setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))}
-                      className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg bg-[#5420B8] text-white text-xs font-semibold hover:bg-[#6D28D9] disabled:opacity-40 cursor-pointer"
                     >
                       <span>Save &amp; Next</span>
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </>
             )}
-          </div>
+          </Card>
 
-          <aside className="lg:col-span-4 rounded-xl border border-[#E8E3EF] bg-white p-5 space-y-4">
-            <h3 className="font-display text-sm font-bold text-[#171321]">Question Navigator</h3>
+          <Card className="lg:col-span-4 p-5 space-y-4">
+            <h3 className="font-display text-sm font-bold text-[var(--text)]">Question Navigator</h3>
             <div className="grid grid-cols-5 gap-2">
               {questions.map((q, idx) => {
                 const st = answerMap[q.id];
@@ -674,12 +669,12 @@ export function StudentTestsPanel({
                     onClick={() => setCurrentIdx(idx)}
                     className={`h-10 rounded-lg border font-mono text-xs font-semibold tabular-nums cursor-pointer transition-colors ${
                       isCurrent
-                        ? 'border-[#5420B8] ring-2 ring-[#5420B8]/25 bg-[#F7F3FF] text-[#5420B8]'
+                        ? 'border-[var(--sun-600)] bg-[var(--sun-500)] text-[var(--ink-950)] ring-2 ring-[var(--sun-500)]/30'
                         : isMarked
-                          ? 'border-[#B45309]/50 bg-[#B45309]/10 text-[#B45309]'
+                          ? 'border-[var(--warning)]/60 bg-[var(--warning)]/12 text-[var(--warning)]'
                           : isAnswered
-                            ? 'border-[#15803D]/50 bg-[#15803D]/10 text-[#15803D]'
-                            : 'border-[#E8E3EF] text-[#6B6675] hover:bg-[#FAF8FE]'
+                            ? 'border-[var(--success)]/50 bg-[var(--success)]/12 text-[var(--success)]'
+                            : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:bg-[var(--surface-raised)]'
                     }`}
                   >
                     {idx + 1}
@@ -687,12 +682,12 @@ export function StudentTestsPanel({
                 );
               })}
             </div>
-            <div className="pt-2 border-t border-[#E8E3EF] text-xs text-[#6B6675] space-y-1">
+            <div className="pt-2 border-t border-[var(--border)] text-xs text-[var(--text-muted)] space-y-1">
               <p>Answered: {answeredCount}</p>
               <p>Marked for review: {reviewCount}</p>
               <p>Remaining unanswered: {questions.length - answeredCount}</p>
             </div>
-          </aside>
+          </Card>
         </div>
       </div>
     );
@@ -702,8 +697,8 @@ export function StudentTestsPanel({
   if (loading && !testsData) {
     return (
       <div className="space-y-4" aria-label="Loading online tests">
-        <div className="h-24 rounded-xl bg-[#EDE5FF]/50 animate-pulse" />
-        <div className="h-48 rounded-xl bg-[#EDE5FF]/40 animate-pulse" />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-48 w-full" />
       </div>
     );
   }
@@ -711,62 +706,48 @@ export function StudentTestsPanel({
   return (
     <div className="space-y-6">
       {testsData?.migrationPending && (
-        <div className="rounded-xl border border-[#E8E3EF] bg-white px-4 py-3 text-xs text-[#6B6675]">
+        <Card className="px-4 py-3 text-xs text-[var(--text-muted)]">
           Online CBT and examination schedules will appear once activated by Admin.
-        </div>
+        </Card>
       )}
 
-      {errorMessage && (
-        <div
-          role="alert"
-          className="rounded-xl border border-[#B42318]/30 bg-[#B42318]/5 px-4 py-3 text-sm text-[#B42318]"
-        >
-          {errorMessage}
-        </div>
-      )}
-
+      {errorMessage && <ErrorState message={errorMessage} />}
       {statusMessage && (
-        <div
-          role="status"
-          className="rounded-xl border border-[#15803D]/30 bg-[#15803D]/5 px-4 py-3 text-sm text-[#15803D] flex items-center gap-2"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{statusMessage}</span>
-        </div>
+        <ToastBanner
+          message={statusMessage}
+          tone="success"
+          onDismiss={() => setStatusMessage('')}
+        />
       )}
 
       {reviewPayload && (
-        <section className="rounded-xl border border-[#E8E3EF] bg-white p-6 space-y-4">
+        <Card className="p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-base font-bold text-[#171321]">
+              <h2 className="font-display text-base font-bold text-[var(--text)]">
                 {reviewPayload.exam.title} — Submitted Result
               </h2>
-              <p className="mt-1 font-mono text-xs text-[#5420B8] font-semibold tabular-nums">
+              <p className="mt-1 font-mono text-xs text-[var(--accent-text)] font-semibold tabular-nums">
                 Score: {reviewPayload.attempt.autoScore} / {reviewPayload.exam.totalMarks} · Correct{' '}
                 {reviewPayload.attempt.correctCount} · Wrong {reviewPayload.attempt.wrongCount}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setReviewPayload(null)}
-              className="px-3 py-1.5 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#171321] cursor-pointer"
-            >
+            <Button variant="outline" size="sm" onClick={() => setReviewPayload(null)}>
               Close Summary
-            </button>
+            </Button>
           </div>
 
           {reviewPayload.resultsReleased && reviewPayload.reviewItems.length > 0 && (
-            <div className="divide-y divide-[#E8E3EF] border-t border-[#E8E3EF]">
+            <div className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
               {reviewPayload.reviewItems.map((item) => (
                 <div key={item.questionId} className="py-3 space-y-1 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-[#171321]">
+                    <span className="font-semibold text-[var(--text)]">
                       Q{item.questionOrder}. {item.questionText}
                     </span>
                     <span
                       className={`font-mono font-semibold tabular-nums ${
-                        item.isCorrect ? 'text-[#15803D]' : 'text-[#B42318]'
+                        item.isCorrect ? 'text-[var(--success)]' : 'text-[var(--danger)]'
                       }`}
                     >
                       {item.marksAwarded > 0 ? `+${item.marksAwarded}` : item.marksAwarded} /{' '}
@@ -774,20 +755,20 @@ export function StudentTestsPanel({
                     </span>
                   </div>
                   {item.explanation && (
-                    <p className="text-[#6B6675]">Solution: {item.explanation}</p>
+                    <p className="text-[var(--text-muted)]">Solution: {item.explanation}</p>
                   )}
                 </div>
               ))}
             </div>
           )}
-        </section>
+        </Card>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           role="tablist"
           aria-label="Filter examinations"
-          className="inline-flex items-center gap-1 p-1 bg-white border border-[#E8E3EF] rounded-lg"
+          className="inline-flex items-center gap-1 p-1 bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl"
         >
           {[
             { id: 'all' as const, label: 'All Exams' },
@@ -800,10 +781,10 @@ export function StudentTestsPanel({
               role="tab"
               aria-selected={typeFilter === opt.id}
               onClick={() => setTypeFilter(opt.id)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 typeFilter === opt.id
-                  ? 'bg-[#F7F3FF] text-[#5420B8]'
-                  : 'text-[#6B6675] hover:text-[#171321]'
+                  ? 'bg-[var(--sun-500)] text-[var(--ink-950)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text)]'
               }`}
             >
               {opt.label}
@@ -811,23 +792,20 @@ export function StudentTestsPanel({
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={() => void loadWorkspace()}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E8E3EF] bg-white text-xs font-semibold text-[#171321] cursor-pointer"
-        >
+        <Button variant="outline" size="sm" onClick={() => void loadWorkspace()}>
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
           <span>Refresh</span>
-        </button>
+        </Button>
       </div>
 
-      <section className="rounded-xl border border-[#E8E3EF] bg-white divide-y divide-[#E8E3EF]">
-        {filteredExams.length === 0 ? (
-          <div className="p-8 text-center text-sm text-[#6B6675]">
-            No published online CBT or offline examinations are scheduled for your batches yet.
-          </div>
-        ) : (
-          filteredExams.map((exam) => {
+      {filteredExams.length === 0 ? (
+        <EmptyState
+          title="No Published Examinations"
+          description="No published online CBT or offline examinations are scheduled for your batches yet."
+        />
+      ) : (
+        <Card className="divide-y divide-[var(--border)]">
+          {filteredExams.map((exam) => {
             const done =
               exam.myAttempt &&
               (exam.myAttempt.status === 'submitted' || exam.myAttempt.status === 'expired');
@@ -838,10 +816,10 @@ export function StudentTestsPanel({
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-baseline gap-2">
-                    <h3 className="font-display text-sm font-bold text-[#171321]">{exam.title}</h3>
-                    <span className="text-xs font-medium text-[#5420B8]">{exam.availabilityNote}</span>
+                    <h3 className="font-display text-sm font-bold text-[var(--text)]">{exam.title}</h3>
+                    <span className="text-xs font-semibold text-[var(--accent-text)]">{exam.availabilityNote}</span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B6675]">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
                     <span>{exam.examType === 'online' ? 'Online CBT' : 'Offline Exam'}</span>
                     <span aria-hidden="true">·</span>
                     <span>{exam.batchName}</span>
@@ -859,17 +837,17 @@ export function StudentTestsPanel({
                     )}
                   </div>
                   {exam.instructions && (
-                    <p className="text-xs text-[#6B6675] pt-0.5">{exam.instructions}</p>
+                    <p className="text-xs text-[var(--text-muted)] pt-0.5">{exam.instructions}</p>
                   )}
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
                   {exam.canStart && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="primary"
+                      size="sm"
                       disabled={startingExamId === exam.id}
                       onClick={() => void handleStartOrResume(exam.id)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#5420B8] text-white text-xs font-semibold hover:bg-[#6D28D9] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Play className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>
@@ -879,24 +857,24 @@ export function StudentTestsPanel({
                             ? 'Resume CBT'
                             : 'Start CBT'}
                       </span>
-                    </button>
+                    </Button>
                   )}
 
                   {done && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="outline"
+                      size="sm"
                       onClick={() => void handleOpenReview(exam.id)}
-                      className="px-3.5 py-2 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#5420B8] hover:bg-[#F7F3FF] whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       View Score ({exam.myAttempt?.autoScore} / {exam.totalMarks})
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
             );
-          })
-        )}
-      </section>
+          })}
+        </Card>
+      )}
     </div>
   );
 }

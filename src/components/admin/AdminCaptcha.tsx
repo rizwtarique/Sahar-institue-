@@ -22,16 +22,16 @@ export function AdminCaptcha({
       <div className="flex items-center justify-between mb-1.5">
         <label
           htmlFor="admin-captcha"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#171321]"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--text)]"
         >
-          <ShieldCheck className="h-4 w-4 text-[#5420B8]" aria-hidden="true" />
+          <ShieldCheck className="h-4 w-4 text-[var(--sun-600)] dark:text-[var(--sun-500)]" aria-hidden="true" />
           <span>Security Verification</span>
         </label>
         <button
           type="button"
           onClick={onRefresh}
           disabled={loading || disabled}
-          className="inline-flex items-center gap-1 text-xs font-medium text-[#5420B8] hover:text-[#6D28D9] disabled:opacity-50 cursor-pointer"
+          className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-text)] dark:text-[var(--sun-500)] hover:underline disabled:opacity-50 cursor-pointer"
           aria-label="Refresh security code"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
@@ -39,8 +39,8 @@ export function AdminCaptcha({
         </button>
       </div>
 
-      <div className="rounded-lg border border-[#E8E3EF] bg-[#FAF8FE] p-2.5 space-y-2.5">
-        <div className="flex items-center justify-center min-h-[56px] rounded-md bg-[#F7F3FF] overflow-hidden">
+      <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-2.5 space-y-2.5">
+        <div className="flex items-center justify-center min-h-[56px] rounded-lg bg-[#FCF5F9] border border-[var(--border)] overflow-hidden">
           {imageDataUrl && !loading ? (
             <img
               src={imageDataUrl}
@@ -51,7 +51,7 @@ export function AdminCaptcha({
               draggable={false}
             />
           ) : (
-            <span className="text-xs text-[#6B6675]">Loading code...</span>
+            <span className="text-xs text-[#62535D]">Loading code...</span>
           )}
         </div>
 
@@ -67,7 +67,7 @@ export function AdminCaptcha({
           onChange={(e) => onAnswerChange(e.target.value.toUpperCase())}
           placeholder="6-character code"
           disabled={disabled}
-          className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3.5 py-2 text-sm font-mono tracking-wider sm:tracking-widest uppercase focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+          className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-sm font-mono tracking-wider sm:tracking-widest uppercase text-[var(--text)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--sun-500)] focus:outline-none focus:ring-2 focus:ring-[var(--sun-500)]/25"
         />
       </div>
     </div>

@@ -41,6 +41,9 @@ function triggerExternalLink(href: string) {
   document.body.removeChild(anchor);
 }
 
+const FIELD_CLASS =
+  'w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]/70 focus:border-[var(--sun-500)] focus:outline-none focus:ring-2 focus:ring-[var(--sun-500)]/25';
+
 export function AdmissionEnquiryForm({
   defaultProgram = 'JEE',
   sourcePage = '/',
@@ -121,7 +124,6 @@ export function AdmissionEnquiryForm({
       return;
     }
 
-    // Silently ignore automated spam submissions filled into the honeypot field
     if (website.trim().length > 0) {
       return;
     }
@@ -168,7 +170,6 @@ export function AdmissionEnquiryForm({
       payload,
     });
 
-    // Open WhatsApp directly inside the synchronous user-gesture submit handler
     triggerExternalLink(waUrl);
 
     void persistEnquiryToDesk(payload);
@@ -229,19 +230,19 @@ export function AdmissionEnquiryForm({
       <div
         role="status"
         aria-live="polite"
-        className="rounded-xl border border-[#E8E3EF] bg-white p-6 sm:p-8"
+        className="rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] p-6 sm:p-8"
       >
         <div className="flex items-start gap-3">
-          <CheckCircle2 className="h-6 w-6 text-[#15803D] shrink-0 mt-0.5" aria-hidden="true" />
+          <CheckCircle2 className="h-6 w-6 text-[var(--success)] shrink-0 mt-0.5" aria-hidden="true" />
           <div className="min-w-0 flex-1">
-            <h3 className="font-display text-xl font-bold text-[#171321]">
+            <h3 className="font-display text-xl font-bold text-[var(--text)]">
               Enquiry ready on WhatsApp
             </h3>
-            <p className="mt-2 text-sm text-[#6B6675] leading-relaxed">
+            <p className="mt-2 text-sm text-[var(--text-muted)] leading-relaxed">
               Thank you,{' '}
-              <span className="font-semibold text-[#171321]">{submittedInfo.studentName}</span>.
+              <span className="font-semibold text-[var(--text)]">{submittedInfo.studentName}</span>.
               Your {submittedInfo.program} enquiry has been prepared for{' '}
-              <span className="font-mono text-xs text-[#171321] tabular-nums">
+              <span className="font-mono text-xs text-[var(--text)] tabular-nums">
                 {INSTITUTE_CONFIG.phone}
               </span>
               . Tap <strong>Open WhatsApp Now</strong> if it did not launch automatically, then
@@ -250,7 +251,7 @@ export function AdmissionEnquiryForm({
                 <>
                   {' '}
                   Reference:{' '}
-                  <span className="font-mono text-xs text-[#5420B8] tabular-nums">
+                  <span className="font-mono text-xs text-[var(--accent-text)] tabular-nums">
                     {submittedInfo.id}
                   </span>
                 </>
@@ -260,10 +261,10 @@ export function AdmissionEnquiryForm({
             {submittedInfo.saveState === 'error' && (
               <div
                 role="alert"
-                className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900"
+                className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-3.5 py-2.5 text-xs text-[var(--text)]"
               >
                 <span className="inline-flex items-center gap-1.5">
-                  <AlertCircle className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                  <AlertCircle className="h-4 w-4 shrink-0 text-[var(--warning)]" aria-hidden="true" />
                   <span>
                     WhatsApp message is ready, but saving a copy to our Admissions Desk failed (
                     {submittedInfo.saveError}). Please send on WhatsApp or retry saving.
@@ -277,7 +278,7 @@ export function AdmissionEnquiryForm({
                     );
                     void persistEnquiryToDesk(submittedInfo.payload);
                   }}
-                  className="inline-flex items-center gap-1 rounded-md border border-amber-400 bg-white px-2.5 py-1 font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-semibold text-[var(--text)] hover:border-[var(--sun-500)] cursor-pointer"
                 >
                   <RefreshCw className="h-3 w-3" aria-hidden="true" />
                   Retry Save
@@ -285,7 +286,7 @@ export function AdmissionEnquiryForm({
               </div>
             )}
 
-            <pre className="mt-4 whitespace-pre-wrap rounded-lg border border-[#E8E3EF] bg-[#FAF8FE] p-3.5 text-xs text-[#171321] font-sans leading-relaxed">
+            <pre className="mt-4 whitespace-pre-wrap rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-3.5 text-xs text-[var(--text)] font-sans leading-relaxed">
               {submittedInfo.message}
             </pre>
 
@@ -302,11 +303,11 @@ export function AdmissionEnquiryForm({
               <button
                 type="button"
                 onClick={() => handleCopyMessage(submittedInfo.message)}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border border-[#E8E3EF] text-sm font-medium text-[#171321] hover:bg-[#F7F3FF] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border border-[var(--border)] text-sm font-medium text-[var(--text)] hover:bg-[var(--surface-raised)] transition-colors cursor-pointer"
               >
                 {copied ? (
                   <>
-                    <Check className="h-4 w-4 text-[#15803D]" aria-hidden="true" />
+                    <Check className="h-4 w-4 text-[var(--success)]" aria-hidden="true" />
                     <span>Copied</span>
                   </>
                 ) : (
@@ -325,7 +326,7 @@ export function AdmissionEnquiryForm({
                   setPhone('');
                   setConsentToContact(false);
                 }}
-                className="px-4 py-2.5 rounded-lg text-sm font-medium text-[#6B6675] hover:text-[#171321] transition-colors cursor-pointer"
+                className="px-4 py-2.5 rounded-lg text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
               >
                 Submit another enquiry
               </button>
@@ -340,14 +341,14 @@ export function AdmissionEnquiryForm({
     <form
       onSubmit={handleSubmit}
       noValidate
-      className={`rounded-xl border border-[#E8E3EF] bg-white ${compact ? 'p-5 sm:p-6' : 'p-6 sm:p-8'}`}
+      className={`rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] ${compact ? 'p-5 sm:p-6' : 'p-6 sm:p-8'}`}
     >
       <div className="mb-5">
-        <h3 className="font-display text-xl font-bold text-[#171321]">{heading}</h3>
-        <p className="mt-1.5 text-sm text-[#6B6675] leading-relaxed">{subheading}</p>
+        <h3 className="font-display text-xl font-bold text-[var(--text)]">{heading}</h3>
+        <p className="mt-1.5 text-sm text-[var(--text-muted)] leading-relaxed">{subheading}</p>
       </div>
 
-      {/* Honeypot field for automated spam filtering */}
+      {/* Honeypot field */}
       <div className="hidden" aria-hidden="true">
         <label htmlFor="enquiry-website">Website</label>
         <input
@@ -362,15 +363,15 @@ export function AdmissionEnquiryForm({
       </div>
 
       {formError && (
-        <div role="alert" className="mb-4 rounded-lg border border-[#B42318]/30 bg-[#B42318]/5 px-3.5 py-2.5 text-sm text-[#B42318]">
+        <div role="alert" className="mb-4 rounded-lg border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-3.5 py-2.5 text-sm text-[var(--danger)]">
           {formError}
         </div>
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label htmlFor="enq-student-name" className="block text-sm font-medium text-[#171321] mb-1.5">
-            Student Name <span className="text-[#B42318]">*</span>
+          <label htmlFor="enq-student-name" className="block text-sm font-medium text-[var(--text)] mb-1.5">
+            Student Name <span className="text-[var(--danger)]">*</span>
           </label>
           <input
             id="enq-student-name"
@@ -379,15 +380,15 @@ export function AdmissionEnquiryForm({
             value={studentName}
             onChange={(e) => setStudentName(e.target.value)}
             placeholder="Full name"
-            className="w-full rounded-lg border border-[#E8E3EF] px-3.5 py-2.5 text-sm text-[#171321] placeholder:text-[#9690A2] focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+            className={FIELD_CLASS}
           />
           {fieldErrors.studentName && (
-            <p className="mt-1 text-xs text-[#B42318]">{fieldErrors.studentName}</p>
+            <p className="mt-1 text-xs text-[var(--danger)]">{fieldErrors.studentName}</p>
           )}
         </div>
 
         <div>
-          <label htmlFor="enq-parent-name" className="block text-sm font-medium text-[#171321] mb-1.5">
+          <label htmlFor="enq-parent-name" className="block text-sm font-medium text-[var(--text)] mb-1.5">
             Parent / Guardian Name
           </label>
           <input
@@ -396,13 +397,13 @@ export function AdmissionEnquiryForm({
             value={parentName}
             onChange={(e) => setParentName(e.target.value)}
             placeholder="Optional"
-            className="w-full rounded-lg border border-[#E8E3EF] px-3.5 py-2.5 text-sm text-[#171321] placeholder:text-[#9690A2] focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+            className={FIELD_CLASS}
           />
         </div>
 
         <div>
-          <label htmlFor="enq-phone" className="block text-sm font-medium text-[#171321] mb-1.5">
-            Mobile Number <span className="text-[#B42318]">*</span>
+          <label htmlFor="enq-phone" className="block text-sm font-medium text-[var(--text)] mb-1.5">
+            Mobile Number <span className="text-[var(--danger)]">*</span>
           </label>
           <input
             id="enq-phone"
@@ -411,22 +412,22 @@ export function AdmissionEnquiryForm({
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="10-digit Indian number"
-            className="w-full rounded-lg border border-[#E8E3EF] px-3.5 py-2.5 text-sm text-[#171321] placeholder:text-[#9690A2] tabular-nums focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+            className={`${FIELD_CLASS} tabular-nums`}
           />
           {fieldErrors.phone && (
-            <p className="mt-1 text-xs text-[#B42318]">{fieldErrors.phone}</p>
+            <p className="mt-1 text-xs text-[var(--danger)]">{fieldErrors.phone}</p>
           )}
         </div>
 
         <div>
-          <label htmlFor="enq-program" className="block text-sm font-medium text-[#171321] mb-1.5">
-            Interested Program <span className="text-[#B42318]">*</span>
+          <label htmlFor="enq-program" className="block text-sm font-medium text-[var(--text)] mb-1.5">
+            Interested Program <span className="text-[var(--danger)]">*</span>
           </label>
           <select
             id="enq-program"
             value={program}
             onChange={(e) => setProgram(e.target.value as ProgramType)}
-            className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3.5 py-2.5 text-sm text-[#171321] focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+            className={FIELD_CLASS}
           >
             <option value="JEE">IIT-JEE (Main &amp; Advanced)</option>
             <option value="NEET">NEET-UG (Medical)</option>
@@ -434,14 +435,14 @@ export function AdmissionEnquiryForm({
         </div>
 
         <div>
-          <label htmlFor="enq-class" className="block text-sm font-medium text-[#171321] mb-1.5">
-            Current Class <span className="text-[#B42318]">*</span>
+          <label htmlFor="enq-class" className="block text-sm font-medium text-[var(--text)] mb-1.5">
+            Current Class <span className="text-[var(--danger)]">*</span>
           </label>
           <select
             id="enq-class"
             value={currentClass}
             onChange={(e) => setCurrentClass(e.target.value)}
-            className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3.5 py-2.5 text-sm text-[#171321] focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+            className={FIELD_CLASS}
           >
             {CLASS_OPTIONS.map((cls) => (
               <option key={cls} value={cls}>
@@ -452,14 +453,14 @@ export function AdmissionEnquiryForm({
         </div>
 
         <div>
-          <label htmlFor="enq-callback" className="block text-sm font-medium text-[#171321] mb-1.5">
+          <label htmlFor="enq-callback" className="block text-sm font-medium text-[var(--text)] mb-1.5">
             Preferred Callback Time
           </label>
           <select
             id="enq-callback"
             value={preferredCallbackTime}
             onChange={(e) => setPreferredCallbackTime(e.target.value)}
-            className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3.5 py-2.5 text-sm text-[#171321] focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+            className={FIELD_CLASS}
           >
             {CALLBACK_OPTIONS.map((slot) => (
               <option key={slot} value={slot}>
@@ -471,19 +472,19 @@ export function AdmissionEnquiryForm({
       </div>
 
       <div className="mt-4">
-        <label className="flex items-start gap-2.5 text-xs text-[#6B6675] cursor-pointer">
+        <label className="flex items-start gap-2.5 text-xs text-[var(--text-muted)] cursor-pointer">
           <input
             type="checkbox"
             checked={consentToContact}
             onChange={(e) => setConsentToContact(e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-[#E8E3EF] text-[#5420B8] focus:ring-[#5420B8]"
+            className="mt-0.5 h-4 w-4 rounded border-[var(--border)] accent-[var(--sun-500)]"
           />
           <span>
             I consent to SAHAR INSTITUTE contacting me regarding admissions, batch schedules, and counselling via phone call or WhatsApp.
           </span>
         </label>
         {fieldErrors.consentToContact && (
-          <p className="mt-1 text-xs text-[#B42318]">{fieldErrors.consentToContact}</p>
+          <p className="mt-1 text-xs text-[var(--danger)]">{fieldErrors.consentToContact}</p>
         )}
       </div>
 
@@ -495,7 +496,7 @@ export function AdmissionEnquiryForm({
           <MessageCircle className="h-4 w-4" aria-hidden="true" />
           <span>Send Enquiry on WhatsApp</span>
         </button>
-        <span className="text-xs text-[#6B6675]">
+        <span className="text-xs text-[var(--text-muted)]">
           Opens WhatsApp ({INSTITUTE_CONFIG.phone}) with your details pre-filled.
         </span>
       </div>

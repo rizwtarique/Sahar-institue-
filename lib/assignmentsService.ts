@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { AdminSessionPayload } from './serverAuth.js';
+import { resolveActorProfileId, type AdminSessionPayload } from './serverAuth.js';
 import {
   assignmentCreateSchema,
   assignmentUpdateSchema,
@@ -1100,9 +1100,10 @@ export async function handleAdminAssignmentsRoute(params: {
 
   // POST /api/admin/assignments/evaluate
   if (method === 'POST' && head === 'evaluate') {
+    const actorId = await resolveActorProfileId(supabase, session);
     const evalRes = await evaluateSubmissionRecord({
       supabase,
-      profileId: session.provider === 'supabase' ? session.sub : null,
+      profileId: actorId,
       actorRole: 'admin',
       facultyId: null,
       assignedBatchIds: [],
@@ -1136,6 +1137,7 @@ export async function handleAdminAssignmentsRoute(params: {
       refUrl = check.normalizedUrl;
     }
 
+    const actorId = await resolveActorProfileId(supabase, session);
     const { data, error } = await supabase
       .from('assignments')
       .insert({
@@ -1144,7 +1146,7 @@ export async function handleAdminAssignmentsRoute(params: {
         batch_id: input.batchId,
         subject_id: input.subjectId,
         faculty_id: input.facultyId || null,
-        created_by: session.provider === 'supabase' ? session.sub : null,
+        created_by: actorId,
         due_date: normalizeDueDateIso(input.dueDate),
         max_marks: input.maxMarks,
         reference_url: refUrl,
@@ -1163,7 +1165,7 @@ export async function handleAdminAssignmentsRoute(params: {
     }
 
     await writeAssignmentAudit(supabase, {
-      actorId: session.provider === 'supabase' ? session.sub : null,
+      actorId,
       actorRole: 'admin',
       action: 'assignment.created',
       entityType: 'assignment',
@@ -1210,8 +1212,9 @@ export async function handleAdminAssignmentsRoute(params: {
       return;
     }
 
+    const actorId = await resolveActorProfileId(supabase, session);
     await writeAssignmentAudit(supabase, {
-      actorId: session.provider === 'supabase' ? session.sub : null,
+      actorId,
       actorRole: 'admin',
       action: 'assignment.updated',
       entityType: 'assignment',
@@ -1241,8 +1244,9 @@ export async function handleAdminAssignmentsRoute(params: {
       return;
     }
 
+    const actorId = await resolveActorProfileId(supabase, session);
     await writeAssignmentAudit(supabase, {
-      actorId: session.provider === 'supabase' ? session.sub : null,
+      actorId,
       actorRole: 'admin',
       action: 'assignment.deleted',
       entityType: 'assignment',

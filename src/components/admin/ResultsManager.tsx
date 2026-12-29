@@ -4,11 +4,12 @@ import {
   ArchiveRestore,
   ArrowDown,
   ArrowUp,
+  CheckCircle2,
+  Clock,
   Eye,
   EyeOff,
   Pencil,
   Plus,
-  Search,
   ShieldCheck,
   Trash2,
   X,
@@ -20,6 +21,7 @@ import { OptimizedImage } from '../ui/OptimizedImage';
 import { ConfirmDialog } from './ConfirmDialog';
 import { MediaUploader, type SelectedMediaValue } from './MediaUploader';
 import type { PublicResult } from '../../lib/types';
+import { Badge, Button, Card, EmptyState, ErrorState, SearchBar } from '../ui/DawnUI';
 
 interface ResultsManagerProps {
   token: string;
@@ -67,6 +69,9 @@ function makeEmptyResultForm(nextOrder: number): ResultFormState {
     media: { ...EMPTY_MEDIA },
   };
 }
+
+const INPUT_CLASS =
+  'w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] focus:border-[var(--sun-500)] focus:outline-none focus:ring-2 focus:ring-[var(--sun-500)]/20';
 
 export function ResultsManager({
   token,
@@ -326,23 +331,19 @@ export function ResultsManager({
       <div className="flex flex-col gap-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5 flex-1">
-            <div className="relative max-w-xs w-full">
-              <Search className="h-4 w-4 text-[#6B6675] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search student, rank, score..."
-                aria-label="Search results"
-                className="w-full rounded-lg border border-[#E8E3EF] bg-white pl-9 pr-3 py-2 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
-              />
-            </div>
+            <SearchBar
+              value={search}
+              onChange={setSearch}
+              placeholder="Search student, rank, score..."
+              ariaLabel="Search results"
+              className="max-w-xs w-full"
+            />
 
             <select
               aria-label="Filter results by year"
               value={yearFilter}
               onChange={(e) => setYearFilter(e.target.value)}
-              className="rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-sm text-[#171321]"
+              className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)]"
             >
               <option value="ALL">All Years</option>
               {availableYears.map((yr) => (
@@ -353,14 +354,10 @@ export function ResultsManager({
             </select>
           </div>
 
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#5420B8] text-white text-sm font-semibold hover:bg-[#6D28D9] transition-colors shrink-0 cursor-pointer"
-          >
+          <Button variant="primary" size="md" onClick={openCreate}>
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>Add Result</span>
-          </button>
+          </Button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -390,25 +387,23 @@ export function ResultsManager({
 
       {/* Listing */}
       {filtered.length === 0 ? (
-        <div className="rounded-xl border border-[#E8E3EF] bg-white p-10 text-center">
-          <ShieldCheck className="h-7 w-7 text-[#5420B8] mx-auto mb-2" aria-hidden="true" />
-          <p className="font-display text-base font-bold text-[#171321]">No student results yet</p>
-          <p className="mt-1 text-sm text-[#6B6675] max-w-md mx-auto">
-            Only verified results with confirmed student/guardian permission are published on the public Results page.
-          </p>
-        </div>
+        <EmptyState
+          icon={<ShieldCheck className="h-5 w-5" aria-hidden="true" />}
+          title="No student results yet"
+          description="Only verified results with confirmed student/guardian permission are published on the public Results page."
+        />
       ) : (
-        <div className="rounded-xl border border-[#E8E3EF] bg-white divide-y divide-[#E8E3EF]">
+        <Card className="divide-y divide-[var(--border)]">
           {filtered.map((item) => {
             const globalIdx = sortedResults.findIndex((r) => r.id === item.id);
             const isBusy = busyId === item.id;
             return (
               <div
                 key={item.id}
-                className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4 hover:bg-[#FAF8FE]/60 transition-colors"
+                className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4 hover:bg-[var(--surface-raised)]/60 transition-colors"
               >
                 <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                  <div className="h-14 w-14 rounded-xl overflow-hidden border border-[#E8E3EF] bg-[#F7F3FF] shrink-0">
+                  <div className="h-14 w-14 rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--surface-raised)] shrink-0">
                     <OptimizedImage
                       src={item.photoUrl}
                       thumbSrc={item.photoThumbUrl}
@@ -420,29 +415,32 @@ export function ResultsManager({
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-display text-sm font-bold text-[#171321] truncate">
+                      <p className="font-display text-sm font-bold text-[var(--text)] truncate">
                         {item.studentDisplayName}
                       </p>
-                      <span className="text-[11px] font-semibold text-[#5420B8] bg-[#F7F3FF] px-2 py-0.5 rounded-full">
+                      <Badge tone="neutral">
                         {item.program} {item.examYear}
-                      </span>
-                      <span
-                        className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                          item.isArchived
-                            ? 'bg-[#E8E3EF] text-[#6B6675]'
-                            : item.isPublished
-                              ? 'bg-[#15803D]/10 text-[#15803D]'
-                              : 'bg-[#F59E0B]/15 text-[#92400E]'
-                        }`}
+                      </Badge>
+                      <Badge
+                        tone={item.isArchived ? 'neutral' : item.isPublished ? 'success' : 'warning'}
+                        icon={
+                          item.isArchived ? (
+                            <Archive className="h-3 w-3" aria-hidden="true" />
+                          ) : item.isPublished ? (
+                            <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                          ) : (
+                            <Clock className="h-3 w-3" aria-hidden="true" />
+                          )
+                        }
                       >
                         {item.isArchived ? 'Archived' : item.isPublished ? 'Published' : 'Draft'}
-                      </span>
+                      </Badge>
                     </div>
-                    <p className="text-xs font-semibold text-[#171321] mt-0.5 tabular-nums">
+                    <p className="text-xs font-semibold text-[var(--text)] mt-0.5 tabular-nums">
                       {item.rankOrScore}
                       {item.percentile ? ` · ${item.percentile}` : ''}
                     </p>
-                    <p className="text-xs text-[#6B6675] truncate mt-0.5">
+                    <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">
                       {item.permissionConfirmed ? 'Permission confirmed' : 'Permission pending'}
                       {item.achievement ? ` · ${item.achievement}` : ''}
                     </p>
@@ -456,7 +454,7 @@ export function ResultsManager({
                     onClick={() => void handleMoveOrder(item, -1)}
                     aria-label={`Move ${item.studentDisplayName} up`}
                     title="Move up"
-                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[#E8E3EF] bg-white text-[#6B6675] hover:text-[#171321] hover:bg-[#F7F3FF] disabled:opacity-40 cursor-pointer"
+                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-raised)] disabled:opacity-40 cursor-pointer"
                   >
                     <ArrowUp className="h-3.5 w-3.5" />
                   </button>
@@ -466,17 +464,17 @@ export function ResultsManager({
                     onClick={() => void handleMoveOrder(item, 1)}
                     aria-label={`Move ${item.studentDisplayName} down`}
                     title="Move down"
-                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[#E8E3EF] bg-white text-[#6B6675] hover:text-[#171321] hover:bg-[#F7F3FF] disabled:opacity-40 cursor-pointer"
+                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-raised)] disabled:opacity-40 cursor-pointer"
                   >
                     <ArrowDown className="h-3.5 w-3.5" />
                   </button>
 
                   {!item.isArchived && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="outline"
+                      size="sm"
                       disabled={isBusy}
                       onClick={() => void handleTogglePublish(item)}
-                      className="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border border-[#E8E3EF] bg-white text-xs font-semibold text-[#5420B8] hover:bg-[#F7F3FF] disabled:opacity-50 cursor-pointer"
                     >
                       {item.isPublished ? (
                         <>
@@ -489,18 +487,18 @@ export function ResultsManager({
                           <span>Publish</span>
                         </>
                       )}
-                    </button>
+                    </Button>
                   )}
 
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
+                    size="sm"
                     disabled={isBusy}
                     onClick={() => openEdit(item)}
-                    className="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border border-[#E8E3EF] bg-white text-xs font-semibold text-[#171321] hover:bg-[#F7F3FF] disabled:opacity-50 cursor-pointer"
                   >
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Edit</span>
-                  </button>
+                  </Button>
 
                   <button
                     type="button"
@@ -508,7 +506,7 @@ export function ResultsManager({
                     onClick={() => void handleToggleArchive(item)}
                     aria-label={item.isArchived ? `Restore ${item.studentDisplayName}` : `Archive ${item.studentDisplayName}`}
                     title={item.isArchived ? 'Restore as draft' : 'Archive'}
-                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[#E8E3EF] bg-white text-[#6B6675] hover:text-[#5420B8] hover:bg-[#F7F3FF] disabled:opacity-50 cursor-pointer"
+                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-raised)] disabled:opacity-50 cursor-pointer"
                   >
                     {item.isArchived ? <ArchiveRestore className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
                   </button>
@@ -519,7 +517,7 @@ export function ResultsManager({
                     onClick={() => setDeleteTarget(item)}
                     aria-label={`Delete ${item.studentDisplayName}`}
                     title="Delete permanently"
-                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[#E8E3EF] bg-white text-[#6B6675] hover:text-[#B42318] hover:bg-[#B42318]/5 disabled:opacity-50 cursor-pointer"
+                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--danger)]/10 disabled:opacity-50 cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -527,7 +525,7 @@ export function ResultsManager({
               </div>
             );
           })}
-        </div>
+        </Card>
       )}
 
       {/* Add / Edit Modal */}
@@ -536,21 +534,21 @@ export function ResultsManager({
           role="dialog"
           aria-modal="true"
           aria-labelledby="result-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto"
           onClick={() => {
             if (!saving) void closeModalWithoutSaving();
           }}
         >
           <div
-            className="w-full max-w-2xl rounded-2xl border border-[#E8E3EF] bg-white shadow-xl my-auto max-h-[90vh] flex flex-col overflow-hidden"
+            className="w-full max-w-2xl rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-2xl my-auto max-h-[90vh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="shrink-0 bg-white border-b border-[#E8E3EF] px-6 py-4 flex items-center justify-between">
+            <div className="shrink-0 bg-[var(--surface)] border-b border-[var(--border)] px-6 py-4 flex items-center justify-between">
               <div>
-                <h2 id="result-modal-title" className="font-display text-lg font-bold text-[#171321]">
+                <h2 id="result-modal-title" className="font-display text-lg font-bold text-[var(--text)]">
                   {editing ? `Edit Result — ${editing.studentDisplayName}` : 'Add Student Result'}
                 </h2>
-                <p className="text-xs text-[#6B6675]">
+                <p className="text-xs text-[var(--text-muted)]">
                   Publish only verified results with student/guardian permission confirmed.
                 </p>
               </div>
@@ -559,7 +557,7 @@ export function ResultsManager({
                 disabled={saving}
                 aria-label="Close modal"
                 onClick={() => void closeModalWithoutSaving()}
-                className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[#E8E3EF] text-[#171321] hover:bg-[#F7F3FF] cursor-pointer"
+                className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-raised)] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -567,11 +565,7 @@ export function ResultsManager({
 
             <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1">
               <div className="overflow-y-auto px-6 py-5 space-y-4 flex-1">
-                {formError && (
-                  <div role="alert" className="rounded-lg border border-[#B42318]/30 bg-[#B42318]/5 px-3.5 py-2.5 text-sm text-[#B42318]">
-                    {formError}
-                  </div>
-                )}
+                {formError && <ErrorState message={formError} />}
 
                 <MediaUploader
                   token={token}
@@ -589,7 +583,7 @@ export function ResultsManager({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label htmlFor="res-name" className="block text-sm font-medium text-[#171321] mb-1">
+                    <label htmlFor="res-name" className="block text-sm font-medium text-[var(--text)] mb-1">
                       Student Name *
                     </label>
                     <input
@@ -598,25 +592,25 @@ export function ResultsManager({
                       value={form.studentDisplayName}
                       onChange={(e) => setForm({ ...form, studentDisplayName: e.target.value })}
                       placeholder="Verified display name"
-                      className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                      className={INPUT_CLASS}
                     />
                   </div>
                   <div>
-                    <label htmlFor="res-exam" className="block text-sm font-medium text-[#171321] mb-1">
+                    <label htmlFor="res-exam" className="block text-sm font-medium text-[var(--text)] mb-1">
                       Examination Type *
                     </label>
                     <select
                       id="res-exam"
                       value={form.program}
                       onChange={(e) => setForm({ ...form, program: e.target.value as 'JEE' | 'NEET' })}
-                      className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                      className={INPUT_CLASS}
                     >
                       <option value="JEE">JEE</option>
                       <option value="NEET">NEET</option>
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="res-score" className="block text-sm font-medium text-[#171321] mb-1">
+                    <label htmlFor="res-score" className="block text-sm font-medium text-[var(--text)] mb-1">
                       Rank or Score *
                     </label>
                     <input
@@ -625,11 +619,11 @@ export function ResultsManager({
                       value={form.rankOrScore}
                       onChange={(e) => setForm({ ...form, rankOrScore: e.target.value })}
                       placeholder="e.g. AIR or Score / 720"
-                      className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                      className={INPUT_CLASS}
                     />
                   </div>
                   <div>
-                    <label htmlFor="res-pct" className="block text-sm font-medium text-[#171321] mb-1">
+                    <label htmlFor="res-pct" className="block text-sm font-medium text-[var(--text)] mb-1">
                       Percentile (Optional)
                     </label>
                     <input
@@ -637,11 +631,11 @@ export function ResultsManager({
                       value={form.percentile}
                       onChange={(e) => setForm({ ...form, percentile: e.target.value })}
                       placeholder="e.g. 99.xx percentile"
-                      className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                      className={INPUT_CLASS}
                     />
                   </div>
                   <div>
-                    <label htmlFor="res-year" className="block text-sm font-medium text-[#171321] mb-1">
+                    <label htmlFor="res-year" className="block text-sm font-medium text-[var(--text)] mb-1">
                       Examination Year *
                     </label>
                     <input
@@ -652,11 +646,11 @@ export function ResultsManager({
                       max={2035}
                       value={form.examYear}
                       onChange={(e) => setForm({ ...form, examYear: Number(e.target.value) })}
-                      className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm tabular-nums focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                      className={`${INPUT_CLASS} tabular-nums`}
                     />
                   </div>
                   <div>
-                    <label htmlFor="res-order" className="block text-sm font-medium text-[#171321] mb-1">
+                    <label htmlFor="res-order" className="block text-sm font-medium text-[var(--text)] mb-1">
                       Display Order
                     </label>
                     <input
@@ -666,13 +660,13 @@ export function ResultsManager({
                       max={9999}
                       value={form.displayOrder}
                       onChange={(e) => setForm({ ...form, displayOrder: Number(e.target.value) })}
-                      className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm tabular-nums focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                      className={`${INPUT_CLASS} tabular-nums`}
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="res-stream" className="block text-sm font-medium text-[#171321] mb-1">
+                  <label htmlFor="res-stream" className="block text-sm font-medium text-[var(--text)] mb-1">
                     Batch / Stream Note
                   </label>
                   <input
@@ -680,12 +674,12 @@ export function ResultsManager({
                     value={form.streamNote}
                     onChange={(e) => setForm({ ...form, streamNote: e.target.value })}
                     placeholder="Classroom Program"
-                    className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                    className={INPUT_CLASS}
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="res-ach" className="block text-sm font-medium text-[#171321] mb-1">
+                  <label htmlFor="res-ach" className="block text-sm font-medium text-[var(--text)] mb-1">
                     Achievement Description (Optional)
                   </label>
                   <textarea
@@ -694,12 +688,12 @@ export function ResultsManager({
                     value={form.achievement}
                     onChange={(e) => setForm({ ...form, achievement: e.target.value })}
                     placeholder="Short verified outcome note"
-                    className="w-full rounded-lg border border-[#E8E3EF] px-3 py-2 text-sm focus:border-[#5420B8] focus:outline-none focus:ring-2 focus:ring-[#5420B8]/20"
+                    className={INPUT_CLASS}
                   />
                 </div>
 
-                <div className="rounded-xl border border-[#E8E3EF] bg-[#FAF8FE] p-4 space-y-2.5">
-                  <label className="flex items-start gap-2.5 text-sm text-[#171321] cursor-pointer">
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 space-y-2.5">
+                  <label className="flex items-start gap-2.5 text-sm text-[var(--text)] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={form.permissionConfirmed}
@@ -710,39 +704,35 @@ export function ResultsManager({
                           isPublished: e.target.checked ? prev.isPublished : false,
                         }))
                       }
-                      className="h-4 w-4 mt-0.5 accent-[#5420B8]"
+                      className="h-4 w-4 mt-0.5 accent-[var(--sun-500)]"
                     />
                     <span>I confirm supporting scorecard evidence and student/guardian permission to display this result and photo.</span>
                   </label>
-                  <label className="flex items-center gap-2.5 text-xs text-[#6B6675] cursor-pointer">
+                  <label className="flex items-center gap-2.5 text-xs text-[var(--text-muted)] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={form.isPublished}
                       disabled={!form.permissionConfirmed}
                       onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
-                      className="h-4 w-4 accent-[#5420B8] disabled:opacity-50"
+                      className="h-4 w-4 accent-[var(--sun-500)] disabled:opacity-50"
                     />
                     <span>Publish immediately on public Results page</span>
                   </label>
                 </div>
               </div>
 
-              <div className="shrink-0 bg-white px-6 py-4 border-t border-[#E8E3EF] flex items-center justify-end gap-2.5">
-                <button
-                  type="button"
+              <div className="shrink-0 bg-[var(--surface)] px-6 py-4 border-t border-[var(--border)] flex items-center justify-end gap-2.5">
+                <Button
+                  variant="outline"
+                  size="sm"
                   disabled={saving}
                   onClick={() => void closeModalWithoutSaving()}
-                  className="px-4 py-2 rounded-lg border border-[#E8E3EF] bg-white text-sm font-medium text-[#171321] hover:bg-[#FAF8FE] cursor-pointer"
                 >
                   Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-5 py-2 rounded-lg bg-[#5420B8] text-white text-sm font-semibold hover:bg-[#6D28D9] disabled:opacity-60 cursor-pointer"
-                >
+                </Button>
+                <Button type="submit" variant="primary" size="sm" disabled={saving}>
                   {saving ? 'Saving...' : editing ? 'Save Changes' : 'Save Result'}
-                </button>
+                </Button>
               </div>
             </form>
           </div>

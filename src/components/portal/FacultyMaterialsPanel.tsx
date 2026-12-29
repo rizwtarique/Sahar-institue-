@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ExternalLink, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { ExternalLink, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorState,
+  SearchBar,
+  Skeleton,
+  ToastBanner,
+} from '../ui/DawnUI';
 import {
   STUDY_MATERIAL_TYPES,
   STUDY_MATERIAL_TYPE_LABELS,
@@ -181,66 +190,58 @@ export function FacultyMaterialsPanel({ token, onAuthError }: FacultyMaterialsPa
   return (
     <div className="space-y-6">
       {data?.migrationPending && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+        <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-4 py-3 text-xs text-[var(--text)]">
           <strong>Database notice:</strong> Google Drive study materials require applying{' '}
           <span className="font-mono">supabase/migrations/0010_study_materials.sql</span>.
         </div>
       )}
 
-      {errorMessage && (
-        <div
-          role="alert"
-          className="rounded-xl border border-[#B42318]/30 bg-[#B42318]/5 px-4 py-3 text-sm text-[#B42318]"
-        >
-          {errorMessage}
-        </div>
-      )}
+      {errorMessage && <ErrorState message={errorMessage} />}
 
       {statusMessage && (
-        <div
-          role="status"
-          className="rounded-xl border border-[#15803D]/30 bg-[#15803D]/5 px-4 py-3 text-sm text-[#15803D] font-medium"
-        >
-          {statusMessage}
-        </div>
+        <ToastBanner
+          message={statusMessage}
+          tone="success"
+          onDismiss={() => setStatusMessage('')}
+        />
       )}
 
       {/* Publish Google Drive Study Material */}
-      <section className="rounded-xl border border-[#E8E3EF] bg-white p-5 sm:p-6 space-y-4">
+      <Card className="p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="font-display text-base font-bold text-[#171321]">
+            <h2 className="font-display text-base font-bold text-[var(--text)]">
               Publish Google Drive Study Material
             </h2>
-            <p className="text-xs text-[#6B6675] mt-0.5">
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
               Share notes, DPPs, question papers, or recorded lecture links exclusively with students in your assigned batches.
             </p>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => void loadMaterials()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#171321] hover:border-[#5420B8]/40 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>Refresh</span>
-          </button>
+          </Button>
         </div>
 
         {assignedBatches.length === 0 ? (
-          <div className="border-t border-[#E8E3EF] pt-4 text-xs text-[#6B6675]">
+          <div className="border-t border-[var(--border)] pt-4 text-xs text-[var(--text-muted)]">
             You do not have any assigned batches or subjects yet. Ask Admin to link your faculty profile to a batch before publishing study materials.
           </div>
         ) : (
-          <form onSubmit={handleCreate} className="space-y-4 border-t border-[#E8E3EF] pt-4">
+          <form onSubmit={handleCreate} className="space-y-4 border-t border-[var(--border)] pt-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <label className="text-xs text-[#6B6675] space-y-1">
+              <label className="text-xs text-[var(--text-muted)] space-y-1">
                 <span>Assigned Batch *</span>
                 <select
                   required
                   value={batchId}
                   onChange={(e) => handleBatchChange(e.target.value)}
-                  className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-xs font-medium text-[#171321]"
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-medium text-[var(--text)] focus:border-[var(--sun-500)] focus:outline-none"
                 >
                   {assignedBatches.map((b) => (
                     <option key={b.batchId} value={b.batchId}>
@@ -250,14 +251,14 @@ export function FacultyMaterialsPanel({ token, onAuthError }: FacultyMaterialsPa
                 </select>
               </label>
 
-              <label className="text-xs text-[#6B6675] space-y-1">
+              <label className="text-xs text-[var(--text-muted)] space-y-1">
                 <span>Assigned Subject *</span>
                 <select
                   required
                   value={subjectId}
                   onChange={(e) => setSubjectId(e.target.value)}
                   disabled={availableSubjects.length === 0}
-                  className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-xs font-medium text-[#171321]"
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-medium text-[var(--text)] focus:border-[var(--sun-500)] focus:outline-none"
                 >
                   {availableSubjects.length === 0 ? (
                     <option value="">No subject assigned in batch</option>
@@ -271,13 +272,13 @@ export function FacultyMaterialsPanel({ token, onAuthError }: FacultyMaterialsPa
                 </select>
               </label>
 
-              <label className="text-xs text-[#6B6675] space-y-1">
+              <label className="text-xs text-[var(--text-muted)] space-y-1">
                 <span>Category *</span>
                 <select
                   required
                   value={materialType}
                   onChange={(e) => setMaterialType(e.target.value as StudyMaterialType)}
-                  className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-xs font-medium text-[#171321]"
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-medium text-[var(--text)] focus:border-[var(--sun-500)] focus:outline-none"
                 >
                   {STUDY_MATERIAL_TYPES.map((t) => (
                     <option key={t} value={t}>
@@ -289,7 +290,7 @@ export function FacultyMaterialsPanel({ token, onAuthError }: FacultyMaterialsPa
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <label className="text-xs text-[#6B6675] space-y-1">
+              <label className="text-xs text-[var(--text-muted)] space-y-1">
                 <span>Material Title *</span>
                 <input
                   required
@@ -298,11 +299,11 @@ export function FacultyMaterialsPanel({ token, onAuthError }: FacultyMaterialsPa
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g. Electrostatics Lecture 04 Notes & DPP"
-                  className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-xs text-[#171321]"
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)] focus:border-[var(--sun-500)] focus:outline-none"
                 />
               </label>
 
-              <label className="text-xs text-[#6B6675] space-y-1">
+              <label className="text-xs text-[var(--text-muted)] space-y-1">
                 <span>Google Drive / Docs HTTPS URL *</span>
                 <input
                   required
@@ -311,12 +312,12 @@ export function FacultyMaterialsPanel({ token, onAuthError }: FacultyMaterialsPa
                   value={driveUrl}
                   onChange={(e) => setDriveUrl(e.target.value)}
                   placeholder="https://drive.google.com/file/d/..."
-                  className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-xs font-mono text-[#171321]"
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-mono text-[var(--text)] focus:border-[var(--sun-500)] focus:outline-none"
                 />
                 {driveCheck && (
                   <p
                     className={`text-[11px] font-medium ${
-                      driveCheck.valid ? 'text-[#15803D]' : 'text-[#B42318]'
+                      driveCheck.valid ? 'text-[var(--success)]' : 'text-[var(--danger)]'
                     }`}
                   >
                     {driveCheck.valid
@@ -327,7 +328,7 @@ export function FacultyMaterialsPanel({ token, onAuthError }: FacultyMaterialsPa
               </label>
             </div>
 
-            <label className="block text-xs text-[#6B6675] space-y-1">
+            <label className="block text-xs text-[var(--text-muted)] space-y-1">
               <span>Description &amp; Study Instructions</span>
               <textarea
                 rows={2}
@@ -335,46 +336,47 @@ export function FacultyMaterialsPanel({ token, onAuthError }: FacultyMaterialsPa
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Topics covered, solved example sections, or Drive folder access notes..."
-                className="w-full rounded-lg border border-[#E8E3EF] bg-white px-3 py-2 text-xs text-[#171321]"
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)] focus:border-[var(--sun-500)] focus:outline-none"
               />
             </label>
 
-            <div className="rounded-lg bg-[#FAF8FE] border border-[#E8E3EF] px-3.5 py-2.5 text-xs text-[#6B6675]">
-              Before publishing, set Google Drive link sharing to <strong className="text-[#171321]">Anyone with the link — Viewer</strong> or explicitly share with batch student emails so students do not encounter Drive access-denied errors.
+            <div className="rounded-lg bg-[var(--surface-raised)] border border-[var(--border)] px-3.5 py-2.5 text-xs text-[var(--text-muted)]">
+              Before publishing, set Google Drive link sharing to <strong className="text-[var(--text)]">Anyone with the link — Viewer</strong> or explicitly share with batch student emails so students do not encounter Drive access-denied errors.
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="inline-flex items-center gap-2 text-xs text-[#171321] cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs text-[var(--text)] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={isPublished}
                   onChange={(e) => setIsPublished(e.target.checked)}
-                  className="rounded border-[#E8E3EF] text-[#5420B8] focus:ring-[#5420B8]"
+                  className="rounded border-[var(--border)] accent-[var(--sun-500)]"
                 />
                 <span>Publish immediately to {selectedBatch?.batchName || 'selected batch'} students</span>
               </label>
 
-              <button
+              <Button
                 type="submit"
+                variant="primary"
+                size="sm"
                 disabled={saving || availableSubjects.length === 0}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#5420B8] text-white text-xs font-semibold hover:bg-[#6D28D9] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{saving ? 'Publishing...' : 'Publish Study Material'}</span>
-              </button>
+              </Button>
             </div>
           </form>
         )}
-      </section>
+      </Card>
 
       {/* Published Materials Ledger */}
-      <section className="rounded-xl border border-[#E8E3EF] bg-white p-5 sm:p-6 space-y-4">
+      <Card className="p-5 sm:p-6 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-base font-bold text-[#171321]">
+            <h2 className="font-display text-base font-bold text-[var(--text)]">
               Batch Study Materials ({filteredMaterials.length})
             </h2>
-            <p className="text-xs text-[#6B6675] mt-0.5">
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
               Toggle student visibility or verify uploaded Google Drive links.
             </p>
           </div>
@@ -384,7 +386,7 @@ export function FacultyMaterialsPanel({ token, onAuthError }: FacultyMaterialsPa
               aria-label="Filter materials by batch"
               value={filterBatch}
               onChange={(e) => setFilterBatch(e.target.value)}
-              className="rounded-lg border border-[#E8E3EF] bg-white px-3 py-1.5 text-xs text-[#171321]"
+              className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs text-[var(--text)]"
             >
               <option value="">All Batches</option>
               {assignedBatches.map((b) => (
@@ -398,7 +400,7 @@ export function FacultyMaterialsPanel({ token, onAuthError }: FacultyMaterialsPa
               aria-label="Filter materials by category"
               value={filterType}
               onChange={(e) => setFilterType(e.target.value)}
-              className="rounded-lg border border-[#E8E3EF] bg-white px-3 py-1.5 text-xs text-[#171321]"
+              className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs text-[var(--text)]"
             >
               <option value="">All Categories</option>
               {STUDY_MATERIAL_TYPES.map((t) => (
@@ -408,38 +410,31 @@ export function FacultyMaterialsPanel({ token, onAuthError }: FacultyMaterialsPa
               ))}
             </select>
 
-            <div className="relative">
-              <Search
-                className="h-3.5 w-3.5 text-[#6B6675] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search title or subject..."
-                aria-label="Search published materials"
-                className="pl-8 pr-3 py-1.5 rounded-lg border border-[#E8E3EF] bg-white text-xs text-[#171321] w-48"
-              />
-            </div>
+            <SearchBar
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search title or subject..."
+              ariaLabel="Search published materials"
+              className="w-48"
+            />
           </div>
         </div>
 
         {loading && !data ? (
-          <div className="space-y-2 border-t border-[#E8E3EF] pt-4" aria-label="Loading study materials">
+          <div className="space-y-2 border-t border-[var(--border)] pt-4" aria-label="Loading study materials">
             {[1, 2, 3].map((n) => (
-              <div key={n} className="h-14 rounded bg-[#EDE5FF]/40 animate-pulse" />
+              <Skeleton key={n} className="h-14" />
             ))}
           </div>
         ) : filteredMaterials.length === 0 ? (
-          <div className="py-10 text-center space-y-1.5 border-t border-[#E8E3EF]">
-            <p className="text-sm font-medium text-[#171321]">No Study Materials Published Yet</p>
-            <p className="text-xs text-[#6B6675]">
+          <div className="py-10 text-center space-y-1.5 border-t border-[var(--border)]">
+            <p className="text-sm font-medium text-[var(--text)]">No Study Materials Published Yet</p>
+            <p className="text-xs text-[var(--text-muted)]">
               Add a Google Drive link above to make lecture notes, DPPs, or recorded lectures available to your assigned batch.
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-[#E8E3EF] border-t border-[#E8E3EF]">
+          <div className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
             {filteredMaterials.map((item) => {
               const busy = busyId === item.id;
               return (
@@ -448,18 +443,14 @@ export function FacultyMaterialsPanel({ token, onAuthError }: FacultyMaterialsPa
                   className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
                 >
                   <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-baseline gap-2">
-                      <p className="text-sm font-semibold text-[#171321]">{item.title}</p>
-                      <span
-                        className={`text-xs font-semibold ${
-                          item.isPublished ? 'text-[#15803D]' : 'text-[#6B6675]'
-                        }`}
-                      >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-semibold text-[var(--text)]">{item.title}</p>
+                      <Badge tone={item.isPublished ? 'success' : 'neutral'}>
                         {item.isPublished ? 'Published' : 'Hidden'}
-                      </span>
+                      </Badge>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B6675]">
-                      <span className="font-medium text-[#5420B8]">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                      <span className="font-medium text-[var(--accent-text)]">
                         {STUDY_MATERIAL_TYPE_LABELS[item.materialType]}
                       </span>
                       <span aria-hidden="true">·</span>
@@ -470,7 +461,7 @@ export function FacultyMaterialsPanel({ token, onAuthError }: FacultyMaterialsPa
                       <span className="font-mono tabular-nums">{item.createdAt.slice(0, 10)}</span>
                     </div>
                     {item.description && (
-                      <p className="text-xs text-[#6B6675] leading-relaxed">{item.description}</p>
+                      <p className="text-xs text-[var(--text-muted)] leading-relaxed">{item.description}</p>
                     )}
                   </div>
 
@@ -479,27 +470,27 @@ export function FacultyMaterialsPanel({ token, onAuthError }: FacultyMaterialsPa
                       href={item.driveUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#5420B8] hover:bg-[#F7F3FF] transition-colors whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-xs font-semibold text-[var(--text)] hover:border-[var(--sun-500)] transition-colors whitespace-nowrap"
                     >
                       <span>Open Link</span>
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     </a>
 
-                    <button
-                      type="button"
+                    <Button
+                      variant="outline"
+                      size="sm"
                       disabled={busy}
                       onClick={() => void handleTogglePublish(item)}
-                      className="px-3 py-1.5 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#171321] hover:border-[#5420B8]/40 whitespace-nowrap cursor-pointer disabled:opacity-50"
                     >
                       {item.isPublished ? 'Hide' : 'Publish'}
-                    </button>
+                    </Button>
 
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => void handleDelete(item)}
                       aria-label={`Delete ${item.title}`}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E8E3EF] text-xs font-semibold text-[#B42318] hover:bg-[#B42318]/5 whitespace-nowrap cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-xs font-semibold text-[var(--danger)] hover:bg-[var(--danger)]/10 whitespace-nowrap cursor-pointer disabled:opacity-50"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Delete</span>
@@ -510,7 +501,7 @@ export function FacultyMaterialsPanel({ token, onAuthError }: FacultyMaterialsPa
             })}
           </div>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

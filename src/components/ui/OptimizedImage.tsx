@@ -55,7 +55,7 @@ export function OptimizedImage({
   if (!primarySrc || failed) {
     return (
       <div
-        className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#F7F3FF] via-[#EDE5FF] to-[#E2D6FF] text-[#5420B8] select-none px-3 text-center"
+        className="w-full h-full flex flex-col items-center justify-center bg-[var(--surface-raised)] text-[var(--text)] select-none px-3 text-center"
         role="img"
         aria-label={alt}
       >
@@ -64,14 +64,14 @@ export function OptimizedImage({
         ) : (
           <>
             {fallbackLabel.length <= 3 ? (
-              <span className="font-display text-4xl font-extrabold tracking-tight">
+              <span className="font-display text-4xl font-extrabold tracking-tight text-[var(--accent-text)] dark:text-[var(--sun-500)]">
                 {fallbackLabel}
               </span>
             ) : (
-              <GraduationCap className="h-9 w-9 opacity-70 mb-1" aria-hidden="true" />
+              <GraduationCap className="h-9 w-9 text-[var(--sun-600)] dark:text-[var(--sun-500)] mb-1" aria-hidden="true" />
             )}
             {fallbackSubtitle && (
-              <span className="mt-1.5 text-xs font-medium text-[#6B6675]">{fallbackSubtitle}</span>
+              <span className="mt-1.5 text-xs font-medium text-[var(--text-muted)]">{fallbackSubtitle}</span>
             )}
           </>
         )}
@@ -79,7 +79,6 @@ export function OptimizedImage({
     );
   }
 
-  // Build responsive WebP srcSet whenever distinct optimized variants exist
   const srcSetParts: string[] = [];
   if (thumbSrc && thumbSrc !== src) srcSetParts.push(`${thumbSrc} 160w`);
   if (src) srcSetParts.push(`${src} 640w`);
@@ -98,7 +97,7 @@ export function OptimizedImage({
 
   return (
     <div
-      className="relative w-full h-full overflow-hidden bg-[#F7F3FF]"
+      className="relative w-full h-full overflow-hidden bg-[var(--surface-raised)]"
       style={
         blurDataUrl && !loaded
           ? {

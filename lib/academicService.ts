@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { AdminSessionPayload } from './serverAuth.js';
+import { resolveActorProfileId, type AdminSessionPayload } from './serverAuth.js';
 import type { PortalResLike } from './portalService.js';
 import {
   academicSessionSchema,
@@ -41,8 +41,9 @@ async function writeAcademicAudit(
   summary: string,
 ): Promise<void> {
   try {
+    const actorId = await resolveActorProfileId(supabase, session);
     await supabase.from('audit_logs').insert({
-      actor_id: session.provider === 'supabase' ? session.sub : null,
+      actor_id: actorId,
       actor_role: 'admin',
       action,
       entity_type: entityType,
@@ -779,6 +780,7 @@ export async function handleAdminAcademicsRoute(params: {
         return;
       }
 
+      const actorId = method === 'POST' ? await resolveActorProfileId(supabase, session) : null;
       const dbPayload = {
         batch_id: parsed.data.batchId,
         subject_id: parsed.data.subjectId,
@@ -789,7 +791,7 @@ export async function handleAdminAcademicsRoute(params: {
         end_time: normalizeTimeHHMM(parsed.data.endTime),
         topic_note: parsed.data.topicNote || '',
         is_active: parsed.data.isActive,
-        ...(method === 'POST' && session.provider === 'supabase' ? { created_by: session.sub } : {}),
+        ...(method === 'POST' && actorId ? { created_by: actorId } : {}),
       };
 
       const op =
@@ -842,7 +844,8 @@ export async function handleAdminAcademicsRoute(params: {
         batch_id: parsed.data.batchId || null,
         priority: parsed.data.priority,
       };
-      if (session.provider === 'supabase') insertRow.created_by = session.sub;
+      const actorId = await resolveActorProfileId(supabase, session);
+      if (actorId) insertRow.created_by = actorId;
       const { data, error } = await supabase.from('notices').insert(insertRow).select('*').single();
       if (error) {
         res.status(500).json({
