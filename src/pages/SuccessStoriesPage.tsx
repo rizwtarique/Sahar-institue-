@@ -3,6 +3,7 @@ import { Award, CheckCircle2, Play, Search, X } from 'lucide-react';
 import type { ExamCategory, SuccessStory } from '../lib/advancedTypes';
 import { LazyVideoEmbed } from '../components/ui/LazyVideoEmbed';
 import { DawnBackground } from '../components/ui/DawnUI';
+import { EditorialKicker, MarkerHighlight } from '../components/ui/Primitives';
 
 interface SuccessStoriesPageProps {
   stories: SuccessStory[];
@@ -57,16 +58,11 @@ export const SuccessStoriesPage: React.FC<SuccessStoriesPageProps> = ({
 
   return (
     <div className="bg-[var(--bg)] text-[var(--text)]">
-      <DawnBackground className="border-b border-[var(--border)] bg-[var(--surface-raised)] dawn-grid-surface py-12 sm:py-16">
+      <DawnBackground className="border-b border-[var(--border)] bg-[var(--surface-raised)] py-12 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="inline-flex items-center gap-2.5 mb-2">
-            <span className="h-[2px] w-6 bg-[var(--sun-500)] inline-block shrink-0" aria-hidden="true" />
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
-              Verified Journeys
-            </p>
-          </div>
-          <h1 className="font-display text-3xl font-extrabold tracking-tight text-[var(--text)] sm:text-4xl">
-            Student Success Stories
+          <EditorialKicker className="mb-2.5">Verified Journeys</EditorialKicker>
+          <h1 className="font-display text-3xl font-extrabold tracking-[-0.02em] leading-[1.12] text-[var(--text)] sm:text-4xl text-balance">
+            Student <MarkerHighlight>Success Stories</MarkerHighlight>
           </h1>
           <p className="mt-3 max-w-2xl text-base text-[var(--text-muted)]">
             Every story published here is reviewed by SAHAR Institute and shared only with explicit
@@ -83,7 +79,7 @@ export const SuccessStoriesPage: React.FC<SuccessStoriesPageProps> = ({
                     setExamFilter(cat);
                     setPage(1);
                   }}
-                  className={`rounded-lg px-4 py-2 text-sm font-semibold transition cursor-pointer ${
+                  className={`btn-press min-h-[44px] sm:min-h-[38px] rounded-lg px-4 py-2 text-sm font-semibold cursor-pointer ${
                     examFilter === cat
                       ? 'bg-[var(--sun-500)] text-[var(--ink-950)]'
                       : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--sun-500)]'
@@ -151,14 +147,14 @@ export const SuccessStoriesPage: React.FC<SuccessStoriesPageProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('/results')}
-                className="rounded-lg bg-[var(--sun-500)] px-5 py-2.5 text-sm font-semibold text-[var(--ink-950)] hover:bg-[var(--sun-300)] cursor-pointer"
+                className="btn-press min-h-[44px] rounded-lg bg-[var(--sun-500)] px-5 py-2.5 text-sm font-semibold text-[var(--ink-950)] hover:bg-[var(--sun-300)] cursor-pointer"
               >
                 View Results
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('/admissions')}
-                className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-5 py-2.5 text-sm font-semibold text-[var(--text)] hover:border-[var(--sun-500)] cursor-pointer"
+                className="btn-press min-h-[44px] rounded-lg border border-[var(--border)] bg-[var(--surface)] px-5 py-2.5 text-sm font-semibold text-[var(--text)] hover:border-[var(--sun-500)] cursor-pointer"
               >
                 Book Counselling
               </button>
@@ -229,7 +225,7 @@ export const SuccessStoriesPage: React.FC<SuccessStoriesPageProps> = ({
                 {visible.map((story) => (
                   <article
                     key={story.id}
-                    className="flex flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs transition hover:border-[var(--sun-500)] hover:shadow-md"
+                    className="editorial-card-lift flex flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs hover:border-[var(--sun-500)]"
                   >
                     <div className="relative h-52 w-full bg-[var(--surface-raised)]">
                       {story.imageUrl ? (
@@ -346,7 +342,7 @@ export const SuccessStoriesPage: React.FC<SuccessStoriesPageProps> = ({
                 type="button"
                 aria-label="Close story dialog"
                 onClick={() => setSelected(null)}
-                className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-raised)] hover:text-[var(--text)] cursor-pointer"
+                className="btn-press h-11 w-11 sm:h-9 sm:w-9 inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-raised)] hover:text-[var(--text)] cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>

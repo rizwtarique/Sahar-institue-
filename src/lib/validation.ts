@@ -197,34 +197,29 @@ export const facultyUpdateSchema = z.object({
   videoPublished: z.boolean().optional(),
 });
 
-export const resultCreateSchema = z
-  .object({
-    studentDisplayName: z.string().trim().min(2, 'Enter the student name.').max(100),
-    program: z.enum(['JEE', 'NEET']),
-    examYear: z.number().int().min(2015).max(2035),
-    rankOrScore: z.string().trim().min(1, 'Enter the verified rank or score.').max(80),
-    percentile: z.string().trim().max(80).optional().default(''),
-    achievement: z.string().trim().max(400).optional().default(''),
-    streamNote: z.string().trim().max(100).optional().default('Classroom Program'),
-    course: z.string().trim().max(140).optional().default(''),
-    academicSession: z.string().trim().max(60).optional().default(''),
-    achievementTitle: z.string().trim().max(160).optional().default(''),
-    achievementBadge: z.string().trim().max(60).optional().default(''),
-    successStory: z.string().trim().max(2400).optional().default(''),
-    preparationJourney: z.string().trim().max(2400).optional().default(''),
-    photoUrl: optionalMediaUrl,
-    photoDetailUrl: optionalMediaUrl,
-    photoThumbUrl: optionalMediaUrl,
-    photoBlurUrl: optionalBlurUrl,
-    displayOrder: z.number().int().min(0).max(9999).optional().default(0),
-    permissionConfirmed: z.boolean(),
-    isPublished: z.boolean().default(false),
-    isArchived: z.boolean().optional().default(false),
-  })
-  .refine((data) => !data.isPublished || data.permissionConfirmed, {
-    message: 'Student/guardian permission must be confirmed before publishing.',
-    path: ['permissionConfirmed'],
-  });
+export const resultCreateSchema = z.object({
+  studentDisplayName: z.string().trim().min(2, 'Enter the student name.').max(100),
+  program: z.enum(['JEE', 'NEET']),
+  examYear: z.number().int().min(2015).max(2035),
+  rankOrScore: z.string().trim().min(1, 'Enter the rank or score.').max(80),
+  percentile: z.string().trim().max(80).optional().default(''),
+  achievement: z.string().trim().max(400).optional().default(''),
+  streamNote: z.string().trim().max(100).optional().default('Classroom Program'),
+  course: z.string().trim().max(140).optional().default(''),
+  academicSession: z.string().trim().max(60).optional().default(''),
+  achievementTitle: z.string().trim().max(160).optional().default(''),
+  achievementBadge: z.string().trim().max(60).optional().default(''),
+  successStory: z.string().trim().max(2400).optional().default(''),
+  preparationJourney: z.string().trim().max(2400).optional().default(''),
+  photoUrl: optionalMediaUrl,
+  photoDetailUrl: optionalMediaUrl,
+  photoThumbUrl: optionalMediaUrl,
+  photoBlurUrl: optionalBlurUrl,
+  displayOrder: z.number().int().min(0).max(9999).optional().default(0),
+  permissionConfirmed: z.boolean().optional().default(true),
+  isPublished: z.boolean().default(false),
+  isArchived: z.boolean().optional().default(false),
+});
 
 export const resultUpdateSchema = z.object({
   studentDisplayName: z.string().trim().min(2).max(100).optional(),
@@ -487,7 +482,6 @@ export function filterVerifiedAchievers<
   return items.filter(
     (item) =>
       Boolean(item.isPublished) &&
-      Boolean(item.permissionConfirmed) &&
       !Boolean(item.isArchived) &&
       !Boolean(item.isSample),
   );
@@ -510,5 +504,28 @@ export function parseSelectedStudentId(search: string): string {
   const params = new URLSearchParams(query);
   const raw = params.get('student');
   return raw ? raw.trim() : '';
+}
+
+export function isInstituteFounder(member: {
+  id?: string | null;
+  displayName?: string | null;
+  designation?: string | null;
+}): boolean {
+  if (member.id === 'fac-anees-ahmad') return true;
+  if (/\banees\s+ahmad\b/i.test(member.displayName || '')) return true;
+  return /\bfounder\b/i.test(member.designation || '');
+}
+
+export function getCleanFacultyDesignation(member: {
+  designation?: string | null;
+  experienceText?: string | null;
+}): string {
+  const raw = (member.designation || member.experienceText || '').trim();
+  if (!raw) return '';
+  const cleaned = raw
+    .replace(/^founder(?:\s+of\s+sahar(?:\s+institute)?)?\s*[·,|/-]\s*/i, '')
+    .replace(/^founder(?:\s+of\s+sahar(?:\s+institute)?)?$/i, '')
+    .trim();
+  return cleaned || (member.experienceText || '').trim();
 }
 

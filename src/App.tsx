@@ -55,7 +55,7 @@ function filterPublicContent(data: PublicSiteData): PublicSiteData {
     ),
     results: sortResultsList(
       (data.results || []).filter(
-        (r) => r.isPublished && r.permissionConfirmed && !r.isArchived && !r.isSample,
+        (r) => r.isPublished && !r.isArchived && !r.isSample,
       ),
     ),
     notices: (data.notices || []).filter((n) => n.isPublished && n.audience === 'all'),
@@ -384,7 +384,7 @@ export default function App() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Chat with admissions on WhatsApp"
-              className="fixed bottom-5 right-5 z-30 inline-flex items-center gap-2 rounded-full bg-[#15803D] text-white px-4 py-3 text-sm font-semibold shadow-lg hover:opacity-95 transition-opacity no-print"
+              className="btn-press safe-float-bottom fixed z-30 inline-flex items-center justify-center gap-2 min-h-[44px] min-w-[44px] rounded-full bg-[#15803D] text-white px-4 py-3 text-sm font-semibold shadow-lg hover:opacity-95 no-print"
             >
               <MessageCircle className="h-5 w-5" aria-hidden="true" />
               <span className="hidden sm:inline">WhatsApp</span>

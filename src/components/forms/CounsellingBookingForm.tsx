@@ -201,7 +201,7 @@ export const CounsellingBookingForm: React.FC = () => {
       <button
         type="submit"
         disabled={submitting}
-        className="mt-5 w-full rounded-xl bg-[var(--sun-500)] px-5 py-3 text-sm font-semibold text-[var(--ink-950)] transition hover:bg-[var(--sun-300)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+        className="btn-press mt-5 w-full min-h-[44px] rounded-xl bg-[var(--sun-500)] px-5 py-3 text-sm font-semibold text-[var(--ink-950)] hover:bg-[var(--sun-300)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
       >
         {submitting ? 'Booking slot…' : 'Confirm Counselling Request'}
       </button>

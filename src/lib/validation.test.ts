@@ -14,7 +14,9 @@ import {
   facultyCreateSchema,
   filterVerifiedAchievers,
   formatByteSize,
+  getCleanFacultyDesignation,
   isHoneypotTriggered,
+  isInstituteFounder,
   isSafeExternalImageUrlSyntax,
   isSafeHref,
   isUuid,
@@ -85,8 +87,8 @@ test('isHoneypotTriggered catches filled spam trap', () => {
   assert.equal(isHoneypotTriggered('https://spam.example'), true);
 });
 
-test('resultCreateSchema enforces student permission before publishing', () => {
-  const blocked = resultCreateSchema.safeParse({
+test('resultCreateSchema allows publishing directly without requiring permission verification', () => {
+  const allowedPublished = resultCreateSchema.safeParse({
     studentDisplayName: 'Sample Student',
     program: 'NEET',
     examYear: 2026,
@@ -95,7 +97,7 @@ test('resultCreateSchema enforces student permission before publishing', () => {
     permissionConfirmed: false,
     isPublished: true,
   });
-  assert.equal(blocked.success, false);
+  assert.equal(allowedPublished.success, true);
 
   const allowedDraft = resultCreateSchema.safeParse({
     studentDisplayName: 'Sample Student',
@@ -103,7 +105,6 @@ test('resultCreateSchema enforces student permission before publishing', () => {
     examYear: 2026,
     achievement: 'Top Score',
     rankOrScore: '645 / 720',
-    permissionConfirmed: false,
     isPublished: false,
   });
   assert.equal(allowedDraft.success, true);
@@ -355,7 +356,7 @@ test('Student Achievers showcase helpers filter verified records, calibrate marq
     { id: '4', isPublished: true, permissionConfirmed: true, isArchived: true, isSample: false },
     { id: '5', isPublished: true, permissionConfirmed: true, isArchived: false, isSample: true },
   ]);
-  assert.deepEqual(filtered.map((r) => r.id), ['1']);
+  assert.deepEqual(filtered.map((r) => r.id), ['1', '2']);
 
   assert.equal(computeMarqueeRepeatCount(0), 0);
   assert.equal(computeMarqueeRepeatCount(1, 6), 6);
@@ -400,6 +401,35 @@ test('Student Achievers showcase helpers filter verified records, calibrate marq
   );
 });
 
-
-
-
+test('faculty founder helper identifies Anees Ahmad and avoids duplicate Founder designation text', () => {
+  assert.equal(
+    isInstituteFounder({
+      id: 'fac-anees-ahmad',
+      displayName: 'Anees Ahmad',
+      designation: 'Senior Physics Faculty',
+    }),
+    true,
+  );
+  assert.equal(
+    isInstituteFounder({
+      id: 'fac-sanjay-sir',
+      displayName: 'Sanjay Sir',
+      designation: 'Senior Chemistry Faculty',
+    }),
+    false,
+  );
+  assert.equal(
+    getCleanFacultyDesignation({
+      designation: 'Founder of Sahar · Senior Physics Faculty',
+      experienceText: 'Magician of Physics',
+    }),
+    'Senior Physics Faculty',
+  );
+  assert.equal(
+    getCleanFacultyDesignation({
+      designation: 'Senior Physics Faculty',
+      experienceText: 'Magician of Physics',
+    }),
+    'Senior Physics Faculty',
+  );
+});

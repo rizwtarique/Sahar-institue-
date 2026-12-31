@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ExternalLink, MapPin, Star } from 'lucide-react';
+import { EditorialKicker } from '../ui/Primitives';
 import type { GoogleReviewsPayload } from '../../lib/advancedTypes';
 
 interface GoogleReviewsSectionProps {
@@ -20,12 +21,10 @@ export const GoogleReviewsSection: React.FC<GoogleReviewsSectionProps> = ({ data
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--accent-text)]">
-              Verified Parent &amp; Student Feedback
-            </p>
+            <EditorialKicker>Verified Parent &amp; Student Feedback</EditorialKicker>
             <h2
               id="google-reviews-heading"
-              className="mt-2 font-editorial text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--text)]"
+              className="mt-2.5 font-editorial text-2xl sm:text-3xl font-semibold tracking-[-0.02em] leading-[1.12] text-[var(--text)] text-balance"
             >
               Google Reviews
             </h2>
@@ -55,7 +54,7 @@ export const GoogleReviewsSection: React.FC<GoogleReviewsSectionProps> = ({ data
             href={data.reviewsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--accent-text)] hover:underline underline-offset-4 shrink-0"
+            className="ink-underline inline-flex items-center gap-2 min-h-[44px] sm:min-h-0 text-sm font-semibold text-[var(--accent-text)] shrink-0"
           >
             <MapPin className="h-4 w-4" aria-hidden="true" />
             <span>View on Google Maps</span>
@@ -172,10 +171,10 @@ export const GoogleReviewsSection: React.FC<GoogleReviewsSectionProps> = ({ data
               href={data.reviewsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-[var(--brand-700)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--brand-600)]"
+              className="btn-press inline-flex shrink-0 items-center gap-2 min-h-[44px] rounded-lg bg-[var(--brand-700)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--brand-600)]"
             >
               <span>Read Google Reviews</span>
-              <ExternalLink className="h-3.5 w-3.5" />
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
           </div>
         )}

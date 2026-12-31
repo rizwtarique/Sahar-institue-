@@ -1221,6 +1221,7 @@ export function AdminDashboardPage({
             results={data.results || []}
             onRefresh={() => loadOverview(activeToken)}
             onPublicRefresh={onPublicDataRefresh}
+            onNavigate={onNavigate}
             onNotify={notify}
           />
         )}

@@ -491,7 +491,7 @@ export function AdmissionEnquiryForm({
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <button
           type="submit"
-          className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-[#15803D] text-white text-sm font-semibold hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-2"
+          className="btn-press inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-2.5 rounded-lg bg-[#15803D] text-white text-sm font-semibold hover:opacity-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-2"
         >
           <MessageCircle className="h-4 w-4" aria-hidden="true" />
           <span>Send Enquiry on WhatsApp</span>

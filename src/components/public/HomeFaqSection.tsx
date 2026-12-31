@@ -7,7 +7,7 @@ import {
   filterInstituteFaqs,
   type FaqCategory,
 } from '../../lib/seedData';
-import { EASE_SETTLE, FilterTabs, RevealSection } from '../ui/Primitives';
+import { EASE_SETTLE, EditorialKicker, FilterTabs, RevealSection } from '../ui/Primitives';
 
 export function HomeFaqSection() {
   const [activeCategory, setActiveCategory] = useState<'all' | FaqCategory>('all');
@@ -49,10 +49,8 @@ export function HomeFaqSection() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
           {/* Left Topic Summary Rail */}
           <RevealSection className="lg:col-span-4 lg:sticky lg:top-24">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--accent-text)]">
-              Frequently Asked Questions
-            </p>
-            <h2 className="mt-2 font-editorial text-3xl sm:text-4xl font-semibold tracking-tight text-[var(--text)] text-balance">
+            <EditorialKicker>Frequently Asked Questions</EditorialKicker>
+            <h2 className="mt-2.5 font-editorial text-3xl sm:text-4xl font-semibold tracking-[-0.02em] leading-[1.12] text-[var(--text)] text-balance">
               Clear answers for students and parents
             </h2>
             <p className="mt-3 text-[15px] text-[var(--text-muted)] leading-relaxed">
@@ -70,7 +68,7 @@ export function HomeFaqSection() {
                     key={topic.value}
                     type="button"
                     onClick={() => handleCategoryChange(topic.value)}
-                    className={`w-full py-3.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-700)] ${
+                    className={`w-full min-h-[44px] py-3.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-700)] ${
                       isSelected
                         ? 'text-[var(--accent-text)]'
                         : 'text-[var(--text)] hover:text-[var(--accent-text)]'
@@ -86,7 +84,7 @@ export function HomeFaqSection() {
             <div className="mt-6">
               <a
                 href="#enquire"
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-text)] hover:underline underline-offset-4 transition-colors whitespace-nowrap"
+                className="ink-underline inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 text-sm font-semibold text-[var(--accent-text)] transition-colors whitespace-nowrap"
               >
                 <span>Need specific batch dates? Enquire below</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -110,7 +108,7 @@ export function HomeFaqSection() {
               <button
                 type="button"
                 onClick={toggleExpandAll}
-                className="text-xs font-semibold text-[var(--accent-text)] hover:underline cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
+                className="ink-underline min-h-[44px] sm:min-h-0 text-xs font-semibold text-[var(--accent-text)] cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
               >
                 {allVisibleExpanded ? 'Collapse all' : 'Expand all'}
               </button>

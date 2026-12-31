@@ -12,17 +12,29 @@ import {
 } from 'lucide-react';
 import campusClassroomImg from '../assets/images/campus_classroom_1798127243380.jpg';
 import { AdmissionEnquiryForm } from '../components/forms/AdmissionEnquiryForm';
-import { FilterTabs, RevealSection, SafeImage } from '../components/ui/Primitives';
+import {
+  EditorialKicker,
+  FilterTabs,
+  MagneticWrapper,
+  MarkerHighlight,
+  RevealSection,
+  SafeImage,
+} from '../components/ui/Primitives';
 import { Modal } from '../components/ui/DawnUI';
 import { OptimizedImage } from '../components/ui/OptimizedImage';
 import { ProspectusBanner } from '../components/public/ProspectusBanner';
 import { GoogleReviewsSection } from '../components/public/GoogleReviewsSection';
 import { HeroDualPosters } from '../components/public/HeroDualPosters';
 import { HomeFaqSection } from '../components/public/HomeFaqSection';
+import { InstituteStaffSection } from '../components/public/InstituteStaffSection';
 import { StudentAchieversShowcase } from '../components/public/StudentAchieversShowcase';
 import { INSTITUTE_CONFIG } from '../lib/config';
 import { ACADEMIC_DEPARTMENTS } from '../lib/seedData';
-import { buildWhatsAppUrl } from '../lib/validation';
+import {
+  buildWhatsAppUrl,
+  getCleanFacultyDesignation,
+  isInstituteFounder,
+} from '../lib/validation';
 import type { FacultyMember, Notice, ProgramType, PublicResult } from '../lib/types';
 import type { GoogleReviewsPayload, ProspectusRecord } from '../lib/advancedTypes';
 
@@ -130,17 +142,25 @@ export function HomePage({
 
   return (
     <div className="bg-[var(--bg)] text-[var(--text)]">
-      {/* 1. FULL-BLEED DUAL HERO POSTERS (JEE & NEET) */}
+      {/* 1. FULL-BLEED HERO POSTER SLIDER (JEE & NEET) */}
       <HeroDualPosters onEnquire={handleHeroEnquire} onNavigate={onNavigate} />
 
-      {/* 2. QUIET CAMPUS NOTICE RIBBON */}
+      {/* 2. SAHAR ACHIEVERS MARQUEE SHOWCASE (Directly below Hero · Soft Plum Tint #FCF5F9) */}
+      <StudentAchieversShowcase
+        results={results}
+        loading={resultsLoading}
+        error={resultsError}
+        onNavigate={onNavigate}
+      />
+
+      {/* 3. QUIET CAMPUS NOTICE RIBBON */}
       {notices.length > 0 && (
         <section
           aria-label="Campus notice board"
-          className="border-b border-[var(--border)] bg-[var(--surface-raised)]"
+          className="border-y border-[var(--border)] bg-[var(--surface)]"
         >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-11 flex items-center gap-4">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-text)] shrink-0">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--accent-text)] shrink-0">
               Notices
             </span>
 
@@ -167,7 +187,7 @@ export function HomePage({
               type="button"
               onClick={() => setTickerPaused((prev) => !prev)}
               aria-label={tickerPaused ? 'Resume notices ticker' : 'Pause notices ticker'}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] shrink-0 cursor-pointer transition-colors"
+              className="btn-press inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 px-2 sm:px-0 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] shrink-0 cursor-pointer"
             >
               {tickerPaused ? (
                 <>
@@ -185,17 +205,16 @@ export function HomePage({
         </section>
       )}
 
-      {/* 3. ACADEMIC PROGRAMS (White Canvas — Clean Hairline Editorial Index) */}
+      {/* 4. ACADEMIC PROGRAMS (White Canvas — Clean Hairline Editorial Index) */}
       <section className="py-20 lg:py-28 bg-[var(--bg)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <RevealSection>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-end mb-14">
               <div className="lg:col-span-7">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--accent-text)]">
-                  Academic Programs
-                </p>
-                <h2 className="mt-2 font-editorial text-3xl sm:text-4xl lg:text-[2.65rem] font-semibold tracking-tight text-[var(--text)] leading-[1.12] text-balance">
-                  Structured offline batches for Classes 11, 12 &amp; Droppers
+                <EditorialKicker>Academic Programs</EditorialKicker>
+                <h2 className="mt-2.5 font-editorial text-3xl sm:text-4xl lg:text-[2.65rem] font-semibold tracking-[-0.02em] text-[var(--text)] leading-[1.12] text-balance">
+                  Structured offline batches for{' '}
+                  <MarkerHighlight>Classes 11, 12 &amp; Droppers</MarkerHighlight>
                 </h2>
               </div>
               <div className="lg:col-span-5 lg:pb-1 flex flex-col items-start lg:items-end justify-between gap-4">
@@ -205,7 +224,7 @@ export function HomePage({
                 <button
                   type="button"
                   onClick={() => onNavigate('/courses')}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-text)] hover:underline underline-offset-4 cursor-pointer whitespace-nowrap"
+                  className="ink-underline inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 text-sm font-semibold text-[var(--accent-text)] cursor-pointer whitespace-nowrap"
                 >
                   <span>View all programs</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -216,17 +235,17 @@ export function HomePage({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 lg:gap-x-16 border-b border-[var(--border)]">
             {PROGRAM_INDEX.map((item, idx) => (
-              <RevealSection key={item.title} delay={idx * 0.04}>
+              <RevealSection key={item.title} delay={idx * 0.05}>
                 <button
                   type="button"
                   onClick={() => onNavigate(item.path)}
                   className="group w-full h-full text-left border-t border-[var(--border)] py-8 sm:py-9 flex flex-col justify-between cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-700)]"
                 >
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--accent-text)]">
+                    <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.18em] text-[var(--accent-text)]">
                       {item.eyebrow}
                     </p>
-                    <h3 className="mt-2 font-editorial text-xl sm:text-2xl font-medium text-[var(--text)] group-hover:text-[var(--accent-text)] transition-colors">
+                    <h3 className="mt-2 font-editorial text-xl sm:text-2xl font-medium tracking-[-0.015em] text-[var(--text)] group-hover:text-[var(--accent-text)] transition-colors">
                       {item.title}
                     </h3>
                     <p className="mt-2.5 text-sm sm:text-[15px] text-[var(--text-muted)] leading-relaxed max-w-lg">
@@ -237,7 +256,7 @@ export function HomePage({
                   <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text)] group-hover:text-[var(--accent-text)] transition-colors">
                     <span>{item.cta}</span>
                     <ArrowRight
-                      className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                      className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
                       aria-hidden="true"
                     />
                   </span>
@@ -248,27 +267,17 @@ export function HomePage({
         </div>
       </section>
 
-      {/* 4. STUDENT ACHIEVERS MARQUEE SHOWCASE (Soft Plum Tint #FCF5F9) */}
-      <StudentAchieversShowcase
-        results={results}
-        loading={resultsLoading}
-        error={resultsError}
-        onNavigate={onNavigate}
-      />
-
       {/* 5. TEACHING SYSTEM & BATLA HOUSE CAMPUS (Deep Charcoal Anchor #1F1A17) */}
-      <section className="py-20 lg:py-28 bg-[#1F1A17] text-[#FCF5F9]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="grain-surface overflow-hidden py-20 lg:py-28 bg-[#1F1A17] text-[#FCF5F9]">
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
             <RevealSection className="lg:col-span-5 space-y-6">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#E69EC9]">
-                  Batla House Campus
-                </p>
-                <h2 className="mt-2 font-editorial text-3xl sm:text-4xl font-semibold tracking-tight text-white leading-[1.12] text-balance">
+                <EditorialKicker dark>Batla House Campus</EditorialKicker>
+                <h2 className="mt-2.5 font-editorial text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-white leading-[1.12] text-balance">
                   Built for distraction-free offline learning
                 </h2>
-                <p className="mt-4 text-[15px] text-[#D6C4CE] leading-relaxed">
+                <p className="mt-4 text-[15px] text-[#F8ECF4] leading-relaxed">
                   Online recordings rarely hold a student consistent for eighteen months. Our classroom system brings peers, teachers, and weekly evaluation into one steady rhythm.
                 </p>
               </div>
@@ -286,7 +295,7 @@ export function HomePage({
                 <button
                   type="button"
                   onClick={() => onNavigate('/gallery')}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-white hover:text-[#E69EC9] transition-colors cursor-pointer"
+                  className="ink-underline min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 text-sm font-semibold text-white hover:text-[#E69EC9] transition-colors cursor-pointer"
                 >
                   <span>View campus gallery</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -294,25 +303,25 @@ export function HomePage({
                 <button
                   type="button"
                   onClick={() => onNavigate('/about')}
-                  className="text-sm font-medium text-[#D6C4CE] hover:text-white underline underline-offset-4 transition-colors cursor-pointer"
+                  className="ink-underline min-h-[44px] sm:min-h-0 text-sm font-medium text-[#F8ECF4] hover:text-white transition-colors cursor-pointer"
                 >
                   About Sahar Institute
                 </button>
               </div>
             </RevealSection>
 
-            <div className="lg:col-span-7 divide-y divide-white/12 border-t border-b border-white/12">
+            <div className="lg:col-span-7 divide-y divide-white/15 border-t border-b border-white/15">
               {TEACHING_PRINCIPLES.map((step, i) => (
-                <RevealSection key={step.num} delay={i * 0.05}>
+                <RevealSection key={step.num} delay={i * 0.06}>
                   <div className="py-7 flex items-start gap-6">
                     <span className="font-editorial text-lg font-semibold text-[#E69EC9] tabular-nums pt-0.5 shrink-0">
                       {step.num}
                     </span>
                     <div>
-                      <h3 className="font-display text-lg sm:text-xl font-bold text-white">
+                      <h3 className="font-display text-lg sm:text-xl font-bold tracking-[-0.015em] text-white">
                         {step.title}
                       </h3>
-                      <p className="mt-2 text-sm sm:text-[15px] text-[#D6C4CE] leading-relaxed max-w-xl">
+                      <p className="mt-2 text-sm sm:text-[15px] text-[#F8ECF4] leading-relaxed max-w-xl">
                         {step.body}
                       </p>
                     </div>
@@ -330,10 +339,8 @@ export function HomePage({
           <RevealSection>
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14">
               <div className="max-w-2xl">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--accent-text)]">
-                  Our Faculty
-                </p>
-                <h2 className="mt-2 font-editorial text-3xl sm:text-4xl font-semibold tracking-tight text-[var(--text)] text-balance">
+                <EditorialKicker>Our Faculty</EditorialKicker>
+                <h2 className="mt-2.5 font-editorial text-3xl sm:text-4xl font-semibold tracking-[-0.02em] leading-[1.12] text-[var(--text)] text-balance">
                   Subject specialists who stay accessible
                 </h2>
                 <p className="mt-3 text-[15px] text-[var(--text-muted)] leading-relaxed">
@@ -345,7 +352,7 @@ export function HomePage({
               <button
                 type="button"
                 onClick={() => onNavigate('/faculty')}
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-text)] hover:underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
+                className="ink-underline min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-text)] cursor-pointer whitespace-nowrap shrink-0"
               >
                 <span>Full faculty directory</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -356,7 +363,7 @@ export function HomePage({
           {faculty.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
               {faculty.slice(0, 4).map((member, idx) => (
-                <RevealSection key={member.id} delay={idx * 0.05}>
+                <RevealSection key={member.id} delay={idx * 0.06}>
                   <button
                     type="button"
                     onClick={() => onNavigate('/faculty')}
@@ -372,20 +379,25 @@ export function HomePage({
                         variant="card"
                         loading="lazy"
                         sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 280px"
-                        className="w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-500"
+                        className="w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
                         fallbackLabel={member.initials}
                         fallbackSubtitle={`${member.subject} Department`}
                       />
                     </div>
                     <div className="mt-4">
-                      <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--accent-text)]">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-text)]">
                         {member.subject}
                       </p>
                       <h3 className="mt-1 font-editorial text-xl font-medium text-[var(--text)] leading-snug group-hover:text-[var(--accent-text)] transition-colors">
                         {member.displayName}
                       </h3>
+                      {isInstituteFounder(member) && (
+                        <p className="mt-0.5 text-xs font-semibold text-[var(--accent-text)]">
+                          Founder of Sahar Institute
+                        </p>
+                      )}
                       <p className="mt-1 text-sm text-[var(--text-muted)]">
-                        {member.designation || member.experienceText}
+                        {getCleanFacultyDesignation(member)}
                         {member.qualification ? ` · ${member.qualification}` : ''}
                       </p>
                     </div>
@@ -396,12 +408,12 @@ export function HomePage({
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
               {ACADEMIC_DEPARTMENTS.map((dept, idx) => (
-                <RevealSection key={dept.subject} delay={idx * 0.04}>
+                <RevealSection key={dept.subject} delay={idx * 0.05}>
                   <div className="border-t border-[var(--border)] pt-6">
-                    <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--accent-text)]">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-text)]">
                       {dept.tracks}
                     </p>
-                    <h3 className="mt-2 font-editorial text-2xl font-medium text-[var(--text)]">
+                    <h3 className="mt-2 font-editorial text-2xl font-medium tracking-[-0.015em] text-[var(--text)]">
                       {dept.subject}
                     </h3>
                     <p className="mt-2.5 text-sm text-[var(--text-muted)] leading-relaxed">
@@ -412,6 +424,10 @@ export function HomePage({
               ))}
             </div>
           )}
+
+          <div className="mt-16 pt-14 border-t border-[var(--border)]">
+            <InstituteStaffSection onNavigate={onNavigate} compact />
+          </div>
         </div>
       </section>
 
@@ -421,14 +437,12 @@ export function HomePage({
           <RevealSection>
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
               <div className="max-w-2xl">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--accent-text)]">
-                  Results &amp; Recognition
-                </p>
-                <h2 className="mt-2 font-editorial text-3xl sm:text-4xl font-semibold tracking-tight text-[var(--text)] text-balance">
-                  Verified, consent-first publishing
+                <EditorialKicker>Results &amp; Recognition</EditorialKicker>
+                <h2 className="mt-2.5 font-editorial text-3xl sm:text-4xl font-semibold tracking-[-0.02em] leading-[1.12] text-[var(--text)] text-balance">
+                  Student outcomes &amp; success stories
                 </h2>
                 <p className="mt-2.5 text-[15px] text-[var(--text-muted)] leading-relaxed">
-                  Only student outcomes backed by scorecard evidence and family consent appear publicly.
+                  Explore JEE and NEET ranks, exam years, and personal preparation stories from our Batla House classrooms.
                 </p>
               </div>
               {results.length > 0 && (
@@ -476,7 +490,7 @@ export function HomePage({
                         />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--accent-text)]">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-text)]">
                           {item.program} · {item.examYear}
                         </p>
                         <p className="mt-0.5 font-editorial text-xl font-semibold text-[var(--text)] tabular-nums truncate">
@@ -505,14 +519,14 @@ export function HomePage({
           ) : (
             <div className="border-t border-b border-[var(--border)] py-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
               <p className="text-sm sm:text-[15px] text-[var(--text-muted)] leading-relaxed max-w-2xl">
-                We do not display unverified claims or stock testimonials. Student ranks and scores are published here only after supporting exam evidence and written consent are confirmed.
+                Student ranks, exam years, and detailed preparation stories from our JEE and NEET classroom batches will appear here once published.
               </p>
               <button
                 type="button"
                 onClick={() => onNavigate('/results')}
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-text)] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+                className="ink-underline min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-text)] whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <span>Read Verification Policy</span>
+                <span>View All Results</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
@@ -528,10 +542,8 @@ export function HomePage({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
             <RevealSection className="lg:col-span-5">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--accent-text)]">
-                Admissions Open
-              </p>
-              <h2 className="mt-2 font-editorial text-3xl sm:text-4xl font-semibold text-[var(--text)] tracking-tight text-balance leading-[1.12]">
+              <EditorialKicker>Admissions Open</EditorialKicker>
+              <h2 className="mt-2.5 font-editorial text-3xl sm:text-4xl font-semibold text-[var(--text)] tracking-[-0.02em] text-balance leading-[1.12]">
                 Start with a clear counselling call
               </h2>
               <p className="mt-4 text-[15px] text-[var(--text-muted)] leading-relaxed">
@@ -553,14 +565,14 @@ export function HomePage({
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
                     <a
                       href={`tel:${INSTITUTE_CONFIG.officePhone.replace(/[^0-9+]/g, '')}`}
-                      className="font-medium text-[var(--text)] hover:underline"
+                      className="ink-underline font-medium text-[var(--text)]"
                     >
                       Office: {INSTITUTE_CONFIG.officePhone}
                     </a>
                     <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
                     <a
                       href={`tel:${INSTITUTE_CONFIG.phone.replace(/\s+/g, '')}`}
-                      className="font-medium text-[var(--text)] hover:underline"
+                      className="ink-underline font-medium text-[var(--text)]"
                     >
                       {INSTITUTE_CONFIG.phone}
                     </a>
@@ -570,7 +582,7 @@ export function HomePage({
                   <Mail className="h-4 w-4 text-[var(--accent-text)] shrink-0" aria-hidden="true" />
                   <a
                     href={`mailto:${INSTITUTE_CONFIG.email}`}
-                    className="font-medium text-[var(--text)] hover:underline break-all"
+                    className="ink-underline font-medium text-[var(--text)] break-all"
                   >
                     {INSTITUTE_CONFIG.email}
                   </a>
@@ -581,28 +593,30 @@ export function HomePage({
                     href={INSTITUTE_CONFIG.youtubeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-medium text-[var(--text)] hover:underline"
+                    className="ink-underline font-medium text-[var(--text)]"
                   >
                     Watch on YouTube (@SaharInstitute)
                   </a>
                 </div>
                 <div className="flex flex-wrap items-center gap-4 pt-3">
                   {waUrl && (
-                    <a
-                      href={waUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--brand-700)] text-white text-sm font-semibold hover:bg-[var(--brand-600)] transition-colors"
-                    >
-                      <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                      <span>Message on WhatsApp</span>
-                    </a>
+                    <MagneticWrapper strength={4}>
+                      <a
+                        href={waUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-press inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-lg bg-[var(--brand-700)] text-white text-sm font-semibold hover:bg-[var(--brand-600)]"
+                      >
+                        <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                        <span>Message on WhatsApp</span>
+                      </a>
+                    </MagneticWrapper>
                   )}
                   <a
                     href={INSTITUTE_CONFIG.mapsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-text)] hover:underline"
+                    className="ink-underline min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-text)]"
                   >
                     <span>Google Maps</span>
                     <ExternalLink className="h-4 w-4" aria-hidden="true" />

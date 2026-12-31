@@ -133,7 +133,7 @@ export function StudentAchieversManager({
   );
 
   const draftCount = useMemo(
-    () => sortedResults.filter((r) => !r.isArchived && (!r.isPublished || !r.permissionConfirmed)).length,
+    () => sortedResults.filter((r) => !r.isArchived && !r.isPublished).length,
     [sortedResults],
   );
 
@@ -237,11 +237,7 @@ export function StudentAchieversManager({
       return;
     }
     if (!form.rankOrScore.trim()) {
-      setFormError('Enter the verified rank or score (for example, 658 / 720 or AIR 412).');
-      return;
-    }
-    if (form.isPublished && !form.permissionConfirmed) {
-      setFormError('Confirm verified scorecard evidence and student/guardian consent before publishing to the homepage showcase.');
+      setFormError('Enter the rank or score (for example, 658 / 720 or AIR 412).');
       return;
     }
 
@@ -262,7 +258,7 @@ export function StudentAchieversManager({
         successStory: form.successStory.trim(),
         preparationJourney: form.preparationJourney.trim(),
         displayOrder: Number.isFinite(form.displayOrder) ? form.displayOrder : 0,
-        permissionConfirmed: form.permissionConfirmed,
+        permissionConfirmed: true,
         isPublished: form.isPublished,
         photoUrl: form.media.photoUrl,
         photoDetailUrl: form.media.photoDetailUrl,
@@ -298,10 +294,6 @@ export function StudentAchieversManager({
   };
 
   const handleTogglePublish = async (item: PublicResult) => {
-    if (!item.isPublished && !item.permissionConfirmed) {
-      onNotify('Open Edit and confirm student/guardian consent before publishing to the showcase.');
-      return;
-    }
     setBusyId(item.id);
     try {
       await api.updateResult(token, item.id, {
@@ -391,13 +383,13 @@ export function StudentAchieversManager({
       <Card raised className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--accent-text)]">
-            Homepage Marquee &amp; Verified Results Directory
+            Homepage Showcase &amp; Results Directory
           </p>
           <h2 className="mt-1 font-display text-lg font-bold text-[var(--text)]">
             &ldquo;Our Stars, Our Pride&rdquo; Student Achievers Showcase
           </h2>
           <p className="mt-1 text-xs text-[var(--text-muted)] max-w-2xl leading-relaxed">
-            Published &amp; verified achievers appear automatically in the homepage rolling marquee and link directly to their individual success story on the Results page.
+            Published achievers appear automatically in the homepage showcase and link directly to their individual success story on the Results page.
           </p>
         </div>
 
@@ -481,8 +473,8 @@ export function StudentAchieversManager({
       {filtered.length === 0 ? (
         <EmptyState
           icon={<Sparkles className="h-5 w-5" aria-hidden="true" />}
-          title="No verified student achievers match this filter"
-          description="Add real verified student portraits, ranks, course batches, and preparation stories. Only confirmed & published entries appear in the homepage showcase."
+          title="No student achievers match this filter"
+          description="Add student portraits, ranks, exam years, course batches, and preparation stories to feature them in the homepage showcase."
         />
       ) : (
         <Card className="divide-y divide-[var(--border)] overflow-hidden">
@@ -490,7 +482,7 @@ export function StudentAchieversManager({
             const globalIdx = sortedResults.findIndex((r) => r.id === item.id);
             const isBusy = busyId === item.id;
             const isLiveShowcase =
-              item.isPublished && item.permissionConfirmed && !item.isArchived && !item.isSample;
+              item.isPublished && !item.isArchived && !item.isSample;
             return (
               <div
                 key={item.id}
@@ -644,7 +636,7 @@ export function StudentAchieversManager({
             <div className="shrink-0 bg-[var(--surface)] border-b border-[var(--border)] px-6 py-4 flex items-center justify-between gap-4">
               <div>
                 <h2 id="achiever-modal-title" className="font-display text-lg font-bold text-[var(--text)]">
-                  {editing ? `Edit Achiever — ${editing.studentDisplayName}` : 'Add Verified Student Achiever'}
+                  {editing ? `Edit Achiever — ${editing.studentDisplayName}` : 'Add Student Achiever'}
                 </h2>
                 <p className="text-xs text-[var(--text-muted)]">
                   Powers both the homepage continuous showcase and the individual Editorial Success Story on /results.
@@ -860,33 +852,15 @@ export function StudentAchieversManager({
                       />
                     </div>
 
-                    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 space-y-2.5">
-                      <label className="flex items-start gap-2.5 text-sm text-[var(--text)] cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={form.permissionConfirmed}
-                          onChange={(e) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              permissionConfirmed: e.target.checked,
-                              isPublished: e.target.checked ? prev.isPublished : false,
-                            }))
-                          }
-                          className="h-4 w-4 mt-0.5 accent-[var(--sun-500)]"
-                        />
-                        <span>
-                          I confirm verified scorecard evidence and written student/guardian permission to display this portrait, rank, and story publicly.
-                        </span>
-                      </label>
-                      <label className="flex items-center gap-2.5 text-xs text-[var(--text-muted)] cursor-pointer">
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4">
+                      <label className="flex items-center gap-2.5 text-sm font-medium text-[var(--text)] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={form.isPublished}
-                          disabled={!form.permissionConfirmed}
                           onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
-                          className="h-4 w-4 accent-[var(--sun-500)] disabled:opacity-50"
+                          className="h-4 w-4 accent-[var(--sun-500)]"
                         />
-                        <span>Publish live in Homepage Achievers Marquee &amp; Results Showcase</span>
+                        <span>Publish live in Homepage Achievers Showcase &amp; Results Page</span>
                       </label>
                     </div>
                   </div>
@@ -971,25 +945,25 @@ export function StudentAchieversManager({
                               </p>
                             </div>
                             <div className="rounded-xl bg-[var(--surface-raised)] border border-[var(--border)] px-3.5 py-2.5">
-                              <p className="font-display text-lg font-extrabold text-[var(--accent-text)] tabular-nums">
-                                {form.rankOrScore.trim() || 'Verified Rank / Score'}
-                              </p>
-                              {form.percentile.trim() && (
-                                <p className="text-xs font-medium text-[var(--text)] tabular-nums">
-                                  {form.percentile.trim()}
+                                <p className="font-display text-lg font-extrabold text-[var(--accent-text)] tabular-nums">
+                                  {form.rankOrScore.trim() || 'Student Rank / Score'}
                                 </p>
-                              )}
-                            </div>
-                            <p className="text-xs text-[var(--text-muted)] line-clamp-2 min-h-[2rem]">
-                              {form.achievementTitle.trim() ||
-                                form.achievement.trim() ||
-                                'Concise headline appears here in the homepage rolling marquee.'}
-                            </p>
-                            <div className="pt-2 border-t border-[var(--border)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-                              <span className="inline-flex items-center gap-1">
-                                <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
-                                <span>{form.permissionConfirmed ? 'Verified Profile' : 'Pending Consent'}</span>
-                              </span>
+                                {form.percentile.trim() && (
+                                  <p className="text-xs font-medium text-[var(--text)] tabular-nums">
+                                    {form.percentile.trim()}
+                                  </p>
+                                )}
+                              </div>
+                              <p className="text-xs text-[var(--text-muted)] line-clamp-2 min-h-[2rem]">
+                                {form.achievementTitle.trim() ||
+                                  form.achievement.trim() ||
+                                  'Concise headline appears here in the homepage showcase.'}
+                              </p>
+                              <div className="pt-2 border-t border-[var(--border)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                                <span className="inline-flex items-center gap-1">
+                                  <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
+                                  <span>{form.isPublished ? 'Published Profile' : 'Draft Profile'}</span>
+                                </span>
                               <span className="font-semibold text-[var(--accent-text)] inline-flex items-center gap-1">
                                 <span>Read Story</span>
                                 <ArrowRight className="h-3 w-3" aria-hidden="true" />

@@ -1,7 +1,13 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import { AdmissionEnquiryForm } from '../components/forms/AdmissionEnquiryForm';
-import { FilterTabs, RevealSection, SectionHeading } from '../components/ui/Primitives';
+import {
+  FilterTabs,
+  MagneticWrapper,
+  MarkerHighlight,
+  RevealSection,
+  SectionHeading,
+} from '../components/ui/Primitives';
 import { DawnBackground } from '../components/ui/DawnUI';
 import type { Course, ProgramType } from '../lib/types';
 
@@ -30,17 +36,28 @@ export function CoursesPage({ courses, initialProgram = 'ALL', onNavigate }: Cou
 
   return (
     <div className="bg-[var(--bg)] text-[var(--text)]">
-      <DawnBackground className="bg-[var(--surface-raised)] dawn-grid-surface border-b border-[var(--border)] py-14 lg:py-20">
+      <DawnBackground className="bg-[var(--surface-raised)] border-b border-[var(--border)] py-14 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <SectionHeading
             as="h1"
             kicker="Classroom Programs"
             title={
-              filter === 'JEE'
-                ? 'IIT-JEE (Main & Advanced) Programs'
-                : filter === 'NEET'
-                  ? 'NEET-UG (Medical) Programs'
-                  : 'Offline JEE & NEET Classroom Courses'
+              filter === 'JEE' ? (
+                <>
+                  IIT-JEE (Main &amp; Advanced){' '}
+                  <MarkerHighlight>Programs</MarkerHighlight>
+                </>
+              ) : filter === 'NEET' ? (
+                <>
+                  NEET-UG (Medical){' '}
+                  <MarkerHighlight>Programs</MarkerHighlight>
+                </>
+              ) : (
+                <>
+                  Offline JEE &amp; NEET{' '}
+                  <MarkerHighlight>Classroom Courses</MarkerHighlight>
+                </>
+              )
             }
             description="Dedicated offline programs for Classes 11, 12, and Droppers. Compare classroom load and subject coverage before booking your counselling call."
             action={
@@ -67,8 +84,8 @@ export function CoursesPage({ courses, initialProgram = 'ALL', onNavigate }: Cou
             </div>
           ) : (
             visibleCourses.map((course, idx) => (
-              <RevealSection key={course.id} delay={idx * 0.04}>
-                <article className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8 hover:border-[var(--sun-500)] transition-colors">
+              <RevealSection key={course.id} delay={idx * 0.05}>
+                <article className="editorial-card-lift rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8 hover:border-[var(--sun-500)]">
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
                     <div className="lg:col-span-7">
                       <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
@@ -132,17 +149,19 @@ export function CoursesPage({ courses, initialProgram = 'ALL', onNavigate }: Cou
                       </div>
 
                       <div className="mt-6">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEnquiryProgram(course.program);
-                            document.getElementById('course-enquire')?.scrollIntoView({ behavior: 'smooth' });
-                          }}
-                          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[var(--sun-500)] text-[var(--ink-950)] text-sm font-semibold hover:bg-[var(--sun-300)] transition-colors cursor-pointer"
-                        >
-                          <span>Enquire for {course.program}</span>
-                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                        </button>
+                        <MagneticWrapper strength={4}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEnquiryProgram(course.program);
+                              document.getElementById('course-enquire')?.scrollIntoView({ behavior: 'smooth' });
+                            }}
+                            className="btn-press w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[var(--sun-500)] text-[var(--ink-950)] text-sm font-semibold hover:bg-[var(--sun-300)] cursor-pointer"
+                          >
+                            <span>Enquire for {course.program}</span>
+                            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </MagneticWrapper>
                       </div>
                     </div>
                   </div>

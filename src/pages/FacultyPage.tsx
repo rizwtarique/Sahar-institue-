@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Play, X } from 'lucide-react';
-import { FilterTabs, RevealSection, SectionHeading } from '../components/ui/Primitives';
+import { EditorialKicker, FilterTabs, MarkerHighlight, RevealSection, SectionHeading } from '../components/ui/Primitives';
 import { DawnBackground } from '../components/ui/DawnUI';
 import { OptimizedImage } from '../components/ui/OptimizedImage';
 import { LazyVideoEmbed } from '../components/ui/LazyVideoEmbed';
+import { InstituteStaffSection } from '../components/public/InstituteStaffSection';
 import { ACADEMIC_DEPARTMENTS } from '../lib/seedData';
 import { parseSafeVideoEmbed } from '../lib/advancedUtils';
-import { sortFacultyList } from '../lib/validation';
+import {
+  getCleanFacultyDesignation,
+  isInstituteFounder,
+  sortFacultyList,
+} from '../lib/validation';
 import type { FacultyMember } from '../lib/types';
 
 interface FacultyPageProps {
@@ -43,12 +48,22 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
 
   return (
     <div className="bg-[var(--bg)] text-[var(--text)]">
-      <DawnBackground className="bg-[var(--surface-raised)] dawn-grid-surface border-b border-[var(--border)] py-14 lg:py-20">
+      <DawnBackground className="bg-[var(--surface-raised)] border-b border-[var(--border)] py-14 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <SectionHeading
             as="h1"
             kicker="Faculty & Departments"
-            title={visibleFaculty.length > 0 ? 'Meet the subject mentors' : 'Core academic departments'}
+            title={
+              visibleFaculty.length > 0 ? (
+                <>
+                  Meet the <MarkerHighlight>subject mentors</MarkerHighlight>
+                </>
+              ) : (
+                <>
+                  Core academic <MarkerHighlight>departments</MarkerHighlight>
+                </>
+              )
+            }
             description={
               visibleFaculty.length > 0
                 ? 'Senior subject faculty teaching offline JEE and NEET classrooms for Classes 11, 12, and Droppers at Batla House.'
@@ -77,11 +92,11 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
           {filtered.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               {filtered.map((member, idx) => (
-                <RevealSection key={member.id} delay={idx * 0.04}>
+                <RevealSection key={member.id} delay={idx * 0.05}>
                   <button
                     type="button"
                     onClick={() => setSelected(member)}
-                    className="w-full h-full text-left group rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden hover:border-[var(--sun-500)] transition-colors flex flex-col cursor-pointer"
+                    className="editorial-card-lift w-full h-full text-left group rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden hover:border-[var(--sun-500)] flex flex-col cursor-pointer"
                   >
                     <div className="relative aspect-square bg-[var(--surface-raised)] overflow-hidden border-b border-[var(--border)]">
                       <OptimizedImage
@@ -109,8 +124,15 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
                       <h2 className="mt-1 font-display text-base font-bold text-[var(--text)]">
                         {member.displayName}
                       </h2>
-                      {member.designation && (
-                        <p className="mt-1 text-xs font-medium text-[var(--text)]/80">{member.designation}</p>
+                      {isInstituteFounder(member) && (
+                        <p className="mt-0.5 text-xs font-semibold text-[var(--accent-text)]">
+                          Founder of Sahar Institute
+                        </p>
+                      )}
+                      {getCleanFacultyDesignation(member) && (
+                        <p className="mt-1 text-xs font-medium text-[var(--text)]/80">
+                          {getCleanFacultyDesignation(member)}
+                        </p>
                       )}
                       {member.qualification && (
                         <p className="mt-1 text-xs text-[var(--text-muted)]">{member.qualification}</p>
@@ -137,8 +159,8 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
                     </h2>
                     <p className="mt-3 text-sm text-[var(--text-muted)] leading-relaxed">{dept.focus}</p>
                     <p className="mt-5 pt-4 border-t border-[var(--border)] text-xs text-[var(--text-muted)]">
-                      Individual faculty profiles are added once verified. Visit our Batla House
-                      campus to meet department mentors directly.
+                      Faculty mentors teach small offline batches across Classes 11, 12, and Droppers.
+                      Visit our Batla House campus to meet department mentors directly.
                     </p>
                   </article>
                 </RevealSection>
@@ -149,15 +171,10 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
           {videoFaculty.length > 0 && (
             <section aria-labelledby="faculty-videos-heading" className="mt-16 pt-12 border-t border-[var(--border)]">
               <div className="mb-8">
-                <div className="inline-flex items-center gap-2.5 mb-1.5">
-                  <span className="h-[2px] w-6 bg-[var(--sun-500)] inline-block shrink-0" aria-hidden="true" />
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
-                    Classroom Teaching Style
-                  </p>
-                </div>
+                <EditorialKicker className="mb-2">Classroom Teaching Style</EditorialKicker>
                 <h2
                   id="faculty-videos-heading"
-                  className="font-display text-2xl sm:text-3xl font-bold text-[var(--text)]"
+                  className="font-editorial text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-[var(--text)] text-balance"
                 >
                   Faculty Introduction Videos
                 </h2>
@@ -193,19 +210,14 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
             </section>
           )}
 
-          <div className="mt-12 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <p className="text-sm text-[var(--text-muted)]">
-              Want to speak with our academic team before choosing a batch?
-            </p>
-            <button
-              type="button"
-              onClick={() => onNavigate('/admissions')}
-              className="px-5 py-2.5 rounded-lg bg-[var(--sun-500)] text-[var(--ink-950)] text-sm font-semibold hover:bg-[var(--sun-300)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Book Counselling
-            </button>
-          </div>
         </div>
+      </section>
+
+      <section
+        aria-labelledby="staff-contact-heading"
+        className="py-16 lg:py-24 bg-[var(--surface-raised)] border-t border-[var(--border)]"
+      >
+        <InstituteStaffSection onNavigate={onNavigate} />
       </section>
 
       {selected && (
@@ -239,18 +251,25 @@ export function FacultyPage({ faculty, onNavigate }: FacultyPageProps) {
               type="button"
               aria-label="Close profile modal"
               onClick={() => setSelected(null)}
-              className="absolute right-4 top-4 h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)]/95 text-[var(--text)] hover:bg-[var(--surface-raised)] cursor-pointer"
+              className="btn-press absolute right-4 top-4 h-11 w-11 sm:h-9 sm:w-9 inline-flex items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)]/95 text-[var(--text)] hover:bg-[var(--surface-raised)] cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
             <div className="p-6 sm:p-8">
               <p className="text-xs font-semibold text-[var(--accent-text)]">
                 {selected.subject}
-                {selected.designation ? ` · ${selected.designation}` : ''}
+                {getCleanFacultyDesignation(selected)
+                  ? ` · ${getCleanFacultyDesignation(selected)}`
+                  : ''}
               </p>
-              <h3 className="mt-1 font-display text-2xl font-bold text-[var(--text)] pr-8">
+              <h3 className="mt-1 font-editorial text-2xl font-bold text-[var(--text)] pr-8">
                 {selected.displayName}
               </h3>
+              {isInstituteFounder(selected) && (
+                <p className="mt-0.5 text-xs font-semibold text-[var(--accent-text)]">
+                  Founder of Sahar Institute
+                </p>
+              )}
               {(selected.qualification || selected.experienceText) && (
                 <p className="mt-2 text-sm text-[var(--text-muted)]">
                   {[selected.qualification, selected.experienceText].filter(Boolean).join(' · ')}

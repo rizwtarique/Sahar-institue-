@@ -8,6 +8,7 @@ import {
   Clock,
   Eye,
   EyeOff,
+  ExternalLink,
   Pencil,
   Plus,
   ShieldCheck,
@@ -28,6 +29,7 @@ interface ResultsManagerProps {
   results: PublicResult[];
   onRefresh: () => Promise<void>;
   onPublicRefresh: () => void;
+  onNavigate?: (path: string) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -41,6 +43,12 @@ interface ResultFormState {
   percentile: string;
   achievement: string;
   streamNote: string;
+  course: string;
+  academicSession: string;
+  achievementTitle: string;
+  achievementBadge: string;
+  successStory: string;
+  preparationJourney: string;
   displayOrder: number;
   permissionConfirmed: boolean;
   isPublished: boolean;
@@ -63,6 +71,12 @@ function makeEmptyResultForm(nextOrder: number): ResultFormState {
     percentile: '',
     achievement: '',
     streamNote: 'Classroom Program',
+    course: '',
+    academicSession: '',
+    achievementTitle: '',
+    achievementBadge: '',
+    successStory: '',
+    preparationJourney: '',
     displayOrder: nextOrder,
     permissionConfirmed: false,
     isPublished: false,
@@ -78,6 +92,7 @@ export function ResultsManager({
   results,
   onRefresh,
   onPublicRefresh,
+  onNavigate,
   onNotify,
 }: ResultsManagerProps) {
   const [search, setSearch] = useState('');
@@ -149,6 +164,12 @@ export function ResultsManager({
       percentile: item.percentile || '',
       achievement: item.achievement || '',
       streamNote: item.streamNote || 'Classroom Program',
+      course: item.course || '',
+      academicSession: item.academicSession || '',
+      achievementTitle: item.achievementTitle || '',
+      achievementBadge: item.achievementBadge || '',
+      successStory: item.successStory || '',
+      preparationJourney: item.preparationJourney || '',
       displayOrder: item.displayOrder ?? 0,
       permissionConfirmed: item.permissionConfirmed,
       isPublished: item.isPublished,
@@ -182,11 +203,11 @@ export function ResultsManager({
       return;
     }
     if (!form.rankOrScore.trim()) {
-      setFormError('Enter the verified rank or score.');
+      setFormError('Enter the rank or score.');
       return;
     }
-    if (form.isPublished && !form.permissionConfirmed) {
-      setFormError('Confirm verification and student/guardian permission before publishing.');
+    if (!Number.isFinite(form.examYear) || form.examYear < 2015 || form.examYear > 2035) {
+      setFormError('Enter a valid examination year between 2015 and 2035.');
       return;
     }
 
@@ -200,8 +221,14 @@ export function ResultsManager({
         percentile: form.percentile.trim(),
         achievement: form.achievement.trim(),
         streamNote: form.streamNote.trim() || 'Classroom Program',
+        course: form.course.trim(),
+        academicSession: form.academicSession.trim(),
+        achievementTitle: form.achievementTitle.trim(),
+        achievementBadge: form.achievementBadge.trim(),
+        successStory: form.successStory.trim(),
+        preparationJourney: form.preparationJourney.trim(),
         displayOrder: Number.isFinite(form.displayOrder) ? form.displayOrder : 0,
-        permissionConfirmed: form.permissionConfirmed,
+        permissionConfirmed: true,
         isPublished: form.isPublished,
         photoUrl: form.media.photoUrl,
         photoDetailUrl: form.media.photoDetailUrl,
@@ -237,10 +264,6 @@ export function ResultsManager({
   };
 
   const handleTogglePublish = async (item: PublicResult) => {
-    if (!item.isPublished && !item.permissionConfirmed) {
-      onNotify('Edit this entry and confirm student/guardian permission before publishing.');
-      return;
-    }
     setBusyId(item.id);
     try {
       await api.updateResult(token, item.id, {
@@ -390,7 +413,7 @@ export function ResultsManager({
         <EmptyState
           icon={<ShieldCheck className="h-5 w-5" aria-hidden="true" />}
           title="No student results yet"
-          description="Only verified results with confirmed student/guardian permission are published on the public Results page."
+          description="Add student ranks, exam years, and detailed success stories to display on the public Results page."
         />
       ) : (
         <Card className="divide-y divide-[var(--border)]">
@@ -441,8 +464,11 @@ export function ResultsManager({
                       {item.percentile ? ` · ${item.percentile}` : ''}
                     </p>
                     <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">
-                      {item.permissionConfirmed ? 'Permission confirmed' : 'Permission pending'}
-                      {item.achievement ? ` · ${item.achievement}` : ''}
+                      {`Exam Year ${item.examYear}`}
+                      {item.successStory ? ' · Detailed story ready' : ' · Add detailed story'}
+                      {item.achievementTitle || item.achievement
+                        ? ` · ${item.achievementTitle || item.achievement}`
+                        : ''}
                     </p>
                   </div>
                 </div>
@@ -468,6 +494,18 @@ export function ResultsManager({
                   >
                     <ArrowDown className="h-3.5 w-3.5" />
                   </button>
+
+                  {item.isPublished && !item.isArchived && onNavigate && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={isBusy}
+                      onClick={() => onNavigate(`/results?student=${encodeURIComponent(item.id)}`)}
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>View Story</span>
+                    </Button>
+                  )}
 
                   {!item.isArchived && (
                     <Button
@@ -549,7 +587,7 @@ export function ResultsManager({
                   {editing ? `Edit Result — ${editing.studentDisplayName}` : 'Add Student Result'}
                 </h2>
                 <p className="text-xs text-[var(--text-muted)]">
-                  Publish only verified results with student/guardian permission confirmed.
+                  Publish student results, exam years, and detailed success stories on the public Results page.
                 </p>
               </div>
               <button
@@ -665,56 +703,121 @@ export function ResultsManager({
                   </div>
                 </div>
 
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label htmlFor="res-course" className="block text-sm font-medium text-[var(--text)] mb-1">
+                      Course / Batch
+                    </label>
+                    <input
+                      id="res-course"
+                      value={form.course}
+                      onChange={(e) => setForm({ ...form, course: e.target.value })}
+                      placeholder="e.g. Two-Year JEE Classroom"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="res-session" className="block text-sm font-medium text-[var(--text)] mb-1">
+                      Academic Session
+                    </label>
+                    <input
+                      id="res-session"
+                      value={form.academicSession}
+                      onChange={(e) => setForm({ ...form, academicSession: e.target.value })}
+                      placeholder="e.g. 2024–2026"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="res-stream" className="block text-sm font-medium text-[var(--text)] mb-1">
+                      Batch / Stream Note
+                    </label>
+                    <input
+                      id="res-stream"
+                      value={form.streamNote}
+                      onChange={(e) => setForm({ ...form, streamNote: e.target.value })}
+                      placeholder="Classroom Program"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="res-badge" className="block text-sm font-medium text-[var(--text)] mb-1">
+                      Highlight Badge (Optional)
+                    </label>
+                    <input
+                      id="res-badge"
+                      value={form.achievementBadge}
+                      onChange={(e) => setForm({ ...form, achievementBadge: e.target.value })}
+                      placeholder="e.g. JEE 2026 Star or Top 1%"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                </div>
+
                 <div>
-                  <label htmlFor="res-stream" className="block text-sm font-medium text-[var(--text)] mb-1">
-                    Batch / Stream Note
+                  <label htmlFor="res-story-title" className="block text-sm font-medium text-[var(--text)] mb-1">
+                    Success Story Headline (Optional)
                   </label>
                   <input
-                    id="res-stream"
-                    value={form.streamNote}
-                    onChange={(e) => setForm({ ...form, streamNote: e.target.value })}
-                    placeholder="Classroom Program"
+                    id="res-story-title"
+                    value={form.achievementTitle}
+                    onChange={(e) => setForm({ ...form, achievementTitle: e.target.value })}
+                    placeholder="Concise headline displayed on the student's profile page"
                     className={INPUT_CLASS}
                   />
                 </div>
 
                 <div>
                   <label htmlFor="res-ach" className="block text-sm font-medium text-[var(--text)] mb-1">
-                    Achievement Description (Optional)
+                    Short Outcome Summary (Optional)
                   </label>
                   <textarea
                     id="res-ach"
                     rows={2}
                     value={form.achievement}
                     onChange={(e) => setForm({ ...form, achievement: e.target.value })}
-                    placeholder="Short verified outcome note"
+                    placeholder="Short outcome note shown on summary cards"
                     className={INPUT_CLASS}
                   />
                 </div>
 
-                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 space-y-2.5">
-                  <label className="flex items-start gap-2.5 text-sm text-[var(--text)] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={form.permissionConfirmed}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          permissionConfirmed: e.target.checked,
-                          isPublished: e.target.checked ? prev.isPublished : false,
-                        }))
-                      }
-                      className="h-4 w-4 mt-0.5 accent-[var(--sun-500)]"
-                    />
-                    <span>I confirm supporting scorecard evidence and student/guardian permission to display this result and photo.</span>
+                <div>
+                  <label htmlFor="res-success-story" className="block text-sm font-medium text-[var(--text)] mb-1">
+                    Detailed Success Story
                   </label>
-                  <label className="flex items-center gap-2.5 text-xs text-[var(--text-muted)] cursor-pointer">
+                  <textarea
+                    id="res-success-story"
+                    rows={4}
+                    maxLength={2400}
+                    value={form.successStory}
+                    onChange={(e) => setForm({ ...form, successStory: e.target.value })}
+                    placeholder="Share the student's full story, turning points, subject breakthroughs, and mentorship impact shown on /results?student=..."
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="res-prep-journey" className="block text-sm font-medium text-[var(--text)] mb-1">
+                    Preparation Journey &amp; Strategy (Optional)
+                  </label>
+                  <textarea
+                    id="res-prep-journey"
+                    rows={3}
+                    maxLength={2400}
+                    value={form.preparationJourney}
+                    onChange={(e) => setForm({ ...form, preparationJourney: e.target.value })}
+                    placeholder="Daily study routine, mock-test analysis, NCERT/module strategy, and doubt-clearing habits..."
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4">
+                  <label className="flex items-center gap-2.5 text-sm font-medium text-[var(--text)] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={form.isPublished}
-                      disabled={!form.permissionConfirmed}
                       onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
-                      className="h-4 w-4 accent-[var(--sun-500)] disabled:opacity-50"
+                      className="h-4 w-4 accent-[var(--sun-500)]"
                     />
                     <span>Publish immediately on public Results page</span>
                   </label>

@@ -108,7 +108,7 @@ export const INITIAL_FACULTY: FacultyMember[] = [
     id: 'fac-anees-ahmad',
     displayName: 'Anees Ahmad',
     subject: 'Physics',
-    designation: 'Senior Physics Faculty',
+    designation: 'Founder of Sahar Institute · Senior Physics Faculty',
     qualification: 'IIT Roorkee',
     experienceText: 'Magician of Physics',
     photoUrl: null,

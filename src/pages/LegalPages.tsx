@@ -10,7 +10,7 @@ import {
   Users,
 } from 'lucide-react';
 import { DawnBackground } from '../components/ui/DawnUI';
-import { SectionHeading } from '../components/ui/Primitives';
+import { MarkerHighlight, SectionHeading } from '../components/ui/Primitives';
 import { INSTITUTE_CONFIG } from '../lib/config';
 
 interface LegalPageProps {
@@ -29,12 +29,16 @@ function ConfirmBadge() {
 export function PrivacyPolicyPage({ onNavigate }: LegalPageProps) {
   return (
     <div className="bg-[var(--bg)] text-[var(--text)]">
-      <DawnBackground className="bg-[var(--surface-raised)] dawn-grid-surface border-b border-[var(--border)] py-14 lg:py-20">
+      <DawnBackground className="bg-[var(--surface-raised)] border-b border-[var(--border)] py-14 lg:py-20">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <SectionHeading
             as="h1"
             kicker="Legal & Data Protection"
-            title="Privacy Policy"
+            title={
+              <>
+                <MarkerHighlight>Privacy Policy</MarkerHighlight>
+              </>
+            }
             description="How SAHAR INSTITUTE collects, uses, stores, and protects student, parent, and visitor information across our admissions website and academic portals."
           />
           <p className="text-xs font-mono text-[var(--text-muted)]">
@@ -219,7 +223,7 @@ export function PrivacyPolicyPage({ onNavigate }: LegalPageProps) {
               <button
                 type="button"
                 onClick={() => onNavigate('/contact')}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#8E1F74] hover:bg-[#B74F8E] text-white text-sm font-semibold transition-colors cursor-pointer"
+                className="btn-press min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#8E1F74] hover:bg-[#B74F8E] text-white text-sm font-semibold cursor-pointer"
               >
                 <span>Contact Admissions Desk</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -227,7 +231,7 @@ export function PrivacyPolicyPage({ onNavigate }: LegalPageProps) {
               <button
                 type="button"
                 onClick={() => onNavigate('/terms-and-conditions')}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm font-semibold text-[var(--text)] hover:border-[#8E1F74] transition-colors cursor-pointer"
+                className="btn-press min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm font-semibold text-[var(--text)] hover:border-[#8E1F74] cursor-pointer"
               >
                 <span>Read Terms &amp; Conditions</span>
               </button>
@@ -243,12 +247,16 @@ export function PrivacyPolicyPage({ onNavigate }: LegalPageProps) {
 export function TermsConditionsPage({ onNavigate }: LegalPageProps) {
   return (
     <div className="bg-[var(--bg)] text-[var(--text)]">
-      <DawnBackground className="bg-[var(--surface-raised)] dawn-grid-surface border-b border-[var(--border)] py-14 lg:py-20">
+      <DawnBackground className="bg-[var(--surface-raised)] border-b border-[var(--border)] py-14 lg:py-20">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <SectionHeading
             as="h1"
             kicker="Institutional Rules & Policies"
-            title="Terms & Conditions"
+            title={
+              <>
+                <MarkerHighlight>Terms &amp; Conditions</MarkerHighlight>
+              </>
+            }
             description="General terms governing admission enquiries, classroom enrollment, fee administration, attendance, discipline, study material usage, and academic expectations at SAHAR INSTITUTE."
           />
           <p className="text-xs font-mono text-[var(--text-muted)]">
@@ -359,7 +367,7 @@ export function TermsConditionsPage({ onNavigate }: LegalPageProps) {
               <button
                 type="button"
                 onClick={() => onNavigate('/contact')}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#8E1F74] hover:bg-[#B74F8E] text-white text-sm font-semibold transition-colors cursor-pointer"
+                className="btn-press min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#8E1F74] hover:bg-[#B74F8E] text-white text-sm font-semibold cursor-pointer"
               >
                 <span>Visit Contact Page</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -367,7 +375,7 @@ export function TermsConditionsPage({ onNavigate }: LegalPageProps) {
               <button
                 type="button"
                 onClick={() => onNavigate('/privacy-policy')}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm font-semibold text-[var(--text)] hover:border-[#8E1F74] transition-colors cursor-pointer"
+                className="btn-press min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm font-semibold text-[var(--text)] hover:border-[#8E1F74] cursor-pointer"
               >
                 <span>Privacy Policy</span>
               </button>

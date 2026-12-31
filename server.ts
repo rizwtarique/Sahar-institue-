@@ -21,6 +21,11 @@ import {
   sortResultsList,
 } from './src/lib/validation';
 import {
+  decodeAchievementStoryMeta,
+  encodeAchievementWithStoryMeta,
+  mergeResultStoryMeta,
+} from './src/lib/resultStoryCodec';
+import {
   decodeBase64Image,
   deleteStoredImageAssets,
   fetchSafeExternalImage,
@@ -273,21 +278,26 @@ function mapDbFaculty(row: Record<string, unknown>): FacultyMember {
 
 function mapDbResult(row: Record<string, unknown>): PublicResult {
   const photoUrl = row.photo_path ? String(row.photo_path) : null;
+  const { plainAchievement, meta } = decodeAchievementStoryMeta(row.achievement);
+  const pickText = (colVal: unknown, metaVal?: string) => {
+    const direct = colVal ? String(colVal).trim() : '';
+    return direct || metaVal || '';
+  };
   return {
     id: String(row.id),
     studentDisplayName: String(row.student_display_name ?? ''),
     program: (row.program as PublicResult['program']) || 'JEE',
     examYear: Number(row.exam_year ?? 2026),
-    achievement: String(row.achievement ?? ''),
+    achievement: plainAchievement,
     rankOrScore: String(row.rank_or_score ?? ''),
     percentile: String(row.percentile ?? ''),
     streamNote: String(row.stream_note ?? 'Classroom Program'),
-    course: row.course ? String(row.course) : '',
-    academicSession: row.academic_session ? String(row.academic_session) : '',
-    achievementTitle: row.achievement_title ? String(row.achievement_title) : '',
-    achievementBadge: row.achievement_badge ? String(row.achievement_badge) : '',
-    successStory: row.success_story ? String(row.success_story) : '',
-    preparationJourney: row.preparation_journey ? String(row.preparation_journey) : '',
+    course: pickText(row.course, meta.course),
+    academicSession: pickText(row.academic_session, meta.academicSession),
+    achievementTitle: pickText(row.achievement_title, meta.achievementTitle),
+    achievementBadge: pickText(row.achievement_badge, meta.achievementBadge),
+    successStory: pickText(row.success_story, meta.successStory),
+    preparationJourney: pickText(row.preparation_journey, meta.preparationJourney),
     photoUrl,
     photoDetailUrl: row.photo_detail_url ? String(row.photo_detail_url) : photoUrl,
     photoThumbUrl: row.photo_thumb_url ? String(row.photo_thumb_url) : photoUrl,
@@ -1720,7 +1730,18 @@ app.post('/api/admin/results', requireAdmin, async (req, res) => {
         .select('*')
         .single();
       if (error?.code === '42703') {
-        const retry = await supabase.from('public_results').insert(baseInsert).select('*').single();
+        const fallbackInsert = {
+          ...baseInsert,
+          achievement: encodeAchievementWithStoryMeta(parsed.data.achievement || '', {
+            course: parsed.data.course,
+            academicSession: parsed.data.academicSession,
+            achievementTitle: parsed.data.achievementTitle,
+            achievementBadge: parsed.data.achievementBadge,
+            successStory: parsed.data.successStory,
+            preparationJourney: parsed.data.preparationJourney,
+          }),
+        };
+        const retry = await supabase.from('public_results').insert(fallbackInsert).select('*').single();
         data = retry.data;
         error = retry.error;
       }
@@ -1805,10 +1826,41 @@ app.patch('/api/admin/results/:id', requireAdmin, async (req, res) => {
         : parsed.data.isPublished !== undefined
           ? parsed.data.isPublished
           : Boolean(current.is_published);
-      if (nextPublished && !nextPermission) {
-        res.status(400).json({ error: 'Confirm student/guardian permission before publishing.' });
-        return;
-      }
+      const { plainAchievement: currentPlainAchievement, meta: currentFallbackMeta } =
+        decodeAchievementStoryMeta(current.achievement);
+      const nextPlainAchievement =
+        parsed.data.achievement !== undefined
+          ? decodeAchievementStoryMeta(parsed.data.achievement).plainAchievement
+          : currentPlainAchievement;
+      const nextMergedMeta = mergeResultStoryMeta(
+        {
+          course: current.course ? String(current.course) : currentFallbackMeta.course,
+          academicSession: current.academic_session
+            ? String(current.academic_session)
+            : currentFallbackMeta.academicSession,
+          achievementTitle: current.achievement_title
+            ? String(current.achievement_title)
+            : currentFallbackMeta.achievementTitle,
+          achievementBadge: current.achievement_badge
+            ? String(current.achievement_badge)
+            : currentFallbackMeta.achievementBadge,
+          successStory: current.success_story
+            ? String(current.success_story)
+            : currentFallbackMeta.successStory,
+          preparationJourney: current.preparation_journey
+            ? String(current.preparation_journey)
+            : currentFallbackMeta.preparationJourney,
+        },
+        {
+          course: parsed.data.course,
+          academicSession: parsed.data.academicSession,
+          achievementTitle: parsed.data.achievementTitle,
+          achievementBadge: parsed.data.achievementBadge,
+          successStory: parsed.data.successStory,
+          preparationJourney: parsed.data.preparationJourney,
+        },
+      );
+
       const basePatch: Record<string, unknown> = {
         permission_confirmed: nextPermission,
         is_published: nextPublished,
@@ -1820,7 +1872,7 @@ app.patch('/api/admin/results/:id', requireAdmin, async (req, res) => {
       if (parsed.data.examYear !== undefined) basePatch.exam_year = parsed.data.examYear;
       if (parsed.data.rankOrScore !== undefined) basePatch.rank_or_score = parsed.data.rankOrScore;
       if (parsed.data.percentile !== undefined) basePatch.percentile = parsed.data.percentile;
-      if (parsed.data.achievement !== undefined) basePatch.achievement = parsed.data.achievement;
+      if (parsed.data.achievement !== undefined) basePatch.achievement = nextPlainAchievement;
       if (parsed.data.streamNote !== undefined) basePatch.stream_note = parsed.data.streamNote;
       if (parsed.data.displayOrder !== undefined) basePatch.display_order = parsed.data.displayOrder;
       if (parsed.data.photoUrl !== undefined) {
@@ -1844,9 +1896,13 @@ app.patch('/api/admin/results/:id', requireAdmin, async (req, res) => {
         .select('*')
         .single();
       if (error?.code === '42703') {
+        const fallbackPatch: Record<string, unknown> = {
+          ...basePatch,
+          achievement: encodeAchievementWithStoryMeta(nextPlainAchievement, nextMergedMeta),
+        };
         const retry = await supabase
           .from('public_results')
-          .update(basePatch)
+          .update(fallbackPatch)
           .eq('id', req.params.id)
           .select('*')
           .single();
@@ -1893,10 +1949,6 @@ app.patch('/api/admin/results/:id', requireAdmin, async (req, res) => {
     : parsed.data.isPublished !== undefined
       ? parsed.data.isPublished
       : target.isPublished;
-  if (nextPublished && !nextPermission) {
-    res.status(400).json({ error: 'Confirm student/guardian permission before publishing.' });
-    return;
-  }
 
   const oldAssets: Array<string | null | undefined> = [];
   if (parsed.data.photoUrl !== undefined && target.photoUrl && target.photoUrl !== parsed.data.photoUrl) {

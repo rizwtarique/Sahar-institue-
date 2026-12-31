@@ -14,7 +14,13 @@ import {
 import { AdmissionEnquiryForm } from '../components/forms/AdmissionEnquiryForm';
 import { CounsellingBookingForm } from '../components/forms/CounsellingBookingForm';
 import { ProspectusBanner } from '../components/public/ProspectusBanner';
-import { RevealSection, SafeImage, SectionHeading } from '../components/ui/Primitives';
+import {
+  MagneticWrapper,
+  MarkerHighlight,
+  RevealSection,
+  SafeImage,
+  SectionHeading,
+} from '../components/ui/Primitives';
 import { DawnBackground } from '../components/ui/DawnUI';
 import { INSTITUTE_CONFIG } from '../lib/config';
 import { HERO_MEDIA, INSTITUTE_FAQS, getAdmissionsPreviewFaqs } from '../lib/seedData';
@@ -25,12 +31,16 @@ import type { ProspectusRecord } from '../lib/advancedTypes';
 export function AboutPage({ onNavigate }: { onNavigate: (path: string) => void }) {
   return (
     <div className="bg-[var(--bg)] text-[var(--text)]">
-      <DawnBackground className="bg-[var(--surface-raised)] dawn-grid-surface border-b border-[var(--border)] py-14 lg:py-20">
+      <DawnBackground className="bg-[var(--surface-raised)] border-b border-[var(--border)] py-14 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <SectionHeading
             as="h1"
             kicker="About SAHAR INSTITUTE"
-            title="Consistent classroom coaching, without shortcuts"
+            title={
+              <>
+                Consistent <MarkerHighlight>classroom coaching</MarkerHighlight>, without shortcuts
+              </>
+            }
             description="Located in Batla House, Okhla, Delhi, Sahar Institute focuses on structured offline preparation for IIT-JEE and NEET-UG students (Classes 11, 12 & Droppers)."
           />
         </div>
@@ -59,14 +69,16 @@ export function AboutPage({ onNavigate }: { onNavigate: (path: string) => void }
                 </div>
               ))}
             </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('/admissions')}
-              className="mt-8 inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[var(--sun-500)] text-[var(--ink-950)] text-sm font-semibold hover:bg-[var(--sun-300)] transition-colors cursor-pointer"
-            >
-              <span>Speak with Admissions</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
+            <MagneticWrapper strength={4}>
+              <button
+                type="button"
+                onClick={() => onNavigate('/admissions')}
+                className="btn-press mt-8 min-h-[44px] inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[var(--sun-500)] text-[var(--ink-950)] text-sm font-semibold hover:bg-[var(--sun-300)] cursor-pointer"
+              >
+                <span>Speak with Admissions</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </MagneticWrapper>
           </RevealSection>
 
           <RevealSection delay={0.08} className="lg:col-span-6">
@@ -88,12 +100,16 @@ export function AboutPage({ onNavigate }: { onNavigate: (path: string) => void }
 export function AdmissionsPage({ prospectus }: { prospectus?: ProspectusRecord | null }) {
   return (
     <div className="bg-[var(--bg)] text-[var(--text)]">
-      <DawnBackground className="bg-[var(--surface-raised)] dawn-grid-surface border-b border-[var(--border)] py-14 lg:py-20">
+      <DawnBackground className="bg-[var(--surface-raised)] border-b border-[var(--border)] py-14 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <SectionHeading
             as="h1"
             kicker="Admissions"
-            title="Four straightforward steps to enroll"
+            title={
+              <>
+                Four straightforward steps to <MarkerHighlight>enroll</MarkerHighlight>
+              </>
+            }
             description="Submit an enquiry online to schedule a campus visit or counselling callback for JEE and NEET batches (Classes 11, 12 & Droppers)."
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mt-6">
@@ -103,7 +119,7 @@ export function AdmissionsPage({ prospectus }: { prospectus?: ProspectusRecord |
               ['03', 'Campus Visit', 'Meet faculty, inspect classrooms, and complete optional diagnostic review.'],
               ['04', 'Confirm Batch', 'Receive your batch assignment, timetable, and classroom study materials.'],
             ].map(([step, title, desc]) => (
-              <div key={step} className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+              <div key={step} className="editorial-card-lift rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
                 <span className="inline-flex h-6 px-2 items-center rounded bg-[var(--sun-500)] font-mono text-xs font-bold text-[var(--ink-950)] tabular-nums">
                   {step}
                 </span>
@@ -183,12 +199,16 @@ export function GalleryPage({ onNavigate }: { onNavigate: (path: string) => void
 
   return (
     <div className="bg-[var(--bg)] text-[var(--text)]">
-      <DawnBackground className="bg-[var(--surface-raised)] dawn-grid-surface border-b border-[var(--border)] py-14 lg:py-20">
+      <DawnBackground className="bg-[var(--surface-raised)] border-b border-[var(--border)] py-14 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <SectionHeading
             as="h1"
             kicker="Campus Gallery"
-            title="Inside the learning environment"
+            title={
+              <>
+                Inside the <MarkerHighlight>learning environment</MarkerHighlight>
+              </>
+            }
             description="A look at our distraction-free offline study environment designed for JEE and NEET batches (Classes 11, 12 & Droppers) in Batla House, Okhla."
           />
         </div>
@@ -201,14 +221,14 @@ export function GalleryPage({ onNavigate }: { onNavigate: (path: string) => void
               key={item.id}
               type="button"
               onClick={() => setLightbox(item)}
-              className="group text-left rounded-2xl border border-[var(--border)] overflow-hidden bg-[var(--surface)] hover:border-[var(--sun-500)] transition-colors cursor-pointer"
+              className="editorial-card-lift group text-left rounded-2xl border border-[var(--border)] overflow-hidden bg-[var(--surface)] hover:border-[var(--sun-500)] cursor-pointer"
             >
               <div className="aspect-16/10 overflow-hidden bg-[var(--surface-raised)]">
                 {item.imageUrl ? (
                   <SafeImage
                     src={item.imageUrl}
                     alt={item.title}
-                    className="w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
+                    className="w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
                   />
                 ) : (
                   <div className="w-full h-full bg-[var(--surface-raised)] flex flex-col items-center justify-center p-6 text-center">
@@ -226,13 +246,15 @@ export function GalleryPage({ onNavigate }: { onNavigate: (path: string) => void
         </div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-10 flex justify-center">
-          <button
-            type="button"
-            onClick={() => onNavigate('/contact')}
-            className="px-6 py-3 rounded-lg bg-[var(--sun-500)] text-[var(--ink-950)] text-sm font-semibold hover:bg-[var(--sun-300)] transition-colors cursor-pointer"
-          >
-            Schedule an In-Person Campus Visit
-          </button>
+          <MagneticWrapper strength={4}>
+            <button
+              type="button"
+              onClick={() => onNavigate('/contact')}
+              className="btn-press min-h-[44px] px-6 py-3 rounded-lg bg-[var(--sun-500)] text-[var(--ink-950)] text-sm font-semibold hover:bg-[var(--sun-300)] cursor-pointer"
+            >
+              Schedule an In-Person Campus Visit
+            </button>
+          </MagneticWrapper>
         </div>
       </section>
 
@@ -252,7 +274,7 @@ export function GalleryPage({ onNavigate }: { onNavigate: (path: string) => void
               type="button"
               aria-label="Close image preview"
               onClick={() => setLightbox(null)}
-              className="absolute right-6 top-6 z-10 h-9 w-9 inline-flex items-center justify-center rounded-lg bg-[var(--surface)]/95 border border-[var(--border)] text-[var(--text)] cursor-pointer"
+              className="btn-press absolute right-6 top-6 z-10 h-11 w-11 sm:h-9 sm:w-9 inline-flex items-center justify-center rounded-lg bg-[var(--surface)]/95 border border-[var(--border)] text-[var(--text)] cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -290,12 +312,17 @@ export function ContactPage() {
 
   return (
     <div className="bg-[var(--bg)] text-[var(--text)]">
-      <DawnBackground className="bg-[var(--surface-raised)] dawn-grid-surface border-b border-[var(--border)] py-14 lg:py-20">
+      <DawnBackground className="bg-[var(--surface-raised)] border-b border-[var(--border)] py-14 lg:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <SectionHeading
             as="h1"
             kicker="Contact Us"
-            title="Visit or reach the Batla House campus"
+            title={
+              <>
+                Visit or reach the{' '}
+                <MarkerHighlight>Batla House campus</MarkerHighlight>
+              </>
+            }
             description="Call, email, or message our admissions desk directly on WhatsApp to confirm batch schedules and visit timings."
           />
         </div>
@@ -371,7 +398,7 @@ export function ContactPage() {
                       href={waUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#15803D] text-white text-sm font-semibold hover:opacity-95 transition-opacity"
+                      className="btn-press inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-lg bg-[#15803D] text-white text-sm font-semibold hover:opacity-95"
                     >
                       <MessageCircle className="h-4 w-4" aria-hidden="true" />
                       <span>Chat on WhatsApp</span>
@@ -381,7 +408,7 @@ export function ContactPage() {
                     href={INSTITUTE_CONFIG.youtubeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm font-semibold text-[var(--text)] hover:border-[var(--sun-500)] transition-colors"
+                    className="btn-press inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm font-semibold text-[var(--text)] hover:border-[var(--sun-500)]"
                   >
                     <Youtube className="h-4 w-4 text-[var(--danger)]" aria-hidden="true" />
                     <span>YouTube</span>
@@ -400,7 +427,7 @@ export function ContactPage() {
                   href={INSTITUTE_CONFIG.mapsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-xs font-semibold text-[var(--text)] hover:border-[var(--sun-500)] whitespace-nowrap shrink-0"
+                  className="btn-press inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-xs font-semibold text-[var(--text)] hover:border-[var(--sun-500)] whitespace-nowrap shrink-0"
                 >
                   <span>Directions</span>
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -433,7 +460,7 @@ export function ContactPage() {
                 href={INSTITUTE_CONFIG.mapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#8E1F74] hover:bg-[#B74F8E] text-white text-xs font-semibold transition-colors self-start sm:self-auto"
+                className="btn-press inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-4 py-2 rounded-lg bg-[#8E1F74] hover:bg-[#B74F8E] text-white text-xs font-semibold self-start sm:self-auto"
               >
                 <span>Open in Google Maps</span>
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

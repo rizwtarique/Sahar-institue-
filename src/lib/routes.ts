@@ -38,14 +38,14 @@ export const ROUTE_META: Record<string, RouteMeta> = {
       'Explore Physics, Chemistry, Mathematics, and Biology academic departments supporting offline JEE and NEET classrooms at SAHAR INSTITUTE.',
   },
   '/results': {
-    title: `Verified Results & Policy — ${SITE_SUFFIX}`,
+    title: `Results & Student Achievers — ${SITE_SUFFIX}`,
     description:
-      'Review SAHAR INSTITUTE’s evidence-and-consent result publishing policy and verified student achievements for JEE and NEET.',
+      'Explore JEE and NEET student ranks, exam years, and detailed success stories from SAHAR INSTITUTE classrooms.',
   },
   '/success-stories': {
     title: `Student Success Stories — ${SITE_SUFFIX}`,
     description:
-      'Explore verified JEE and NEET student success stories, achievements, and consented video testimonials from SAHAR INSTITUTE, Batla House.',
+      'Explore JEE and NEET student success stories, achievements, and testimonials from SAHAR INSTITUTE, Batla House.',
   },
   '/admissions': {
     title: `Admissions & Counselling — ${SITE_SUFFIX}`,

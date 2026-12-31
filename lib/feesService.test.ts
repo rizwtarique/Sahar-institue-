@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleAdminFeesRoute } from './feesService';
-import { resolveActorProfileId, type AdminSessionPayload } from './serverAuth';
+import {
+  extractAuthToken,
+  resolveActorProfileId,
+  signAdminToken,
+  verifyAdminToken,
+  type AdminSessionPayload,
+} from './serverAuth';
 
 const STUDENT_ID = '11111111-1111-4111-8111-111111111111';
 const COURSE_ID = '22222222-2222-4222-8222-222222222222';
@@ -465,4 +471,80 @@ test('supabase session missing from profiles never sends unverified session.sub;
 
   assert.equal(accountCapture.getResult().statusCode, 200);
   assert.equal(state.student_fee_accounts[0].updated_by, null);
+});
+
+test('signed admin HMAC cookie session saves student fee account without updated_by FK violation', async () => {
+  const state: DbState = {
+    profiles: [],
+    admin_users: [],
+    fee_structures: [],
+    student_fee_accounts: [],
+    fee_installments: [],
+    fee_payments: [],
+    audit_logs: [],
+    authUsers: {},
+  };
+  const supabase = createFkEnforcingSupabase(state);
+
+  const { token } = signAdminToken({
+    sub: 'admin',
+    email: 'rizwtarique4@gmail.com',
+    provider: 'passcode',
+  });
+  const extracted = extractAuthToken({
+    cookie: `sahar_admin_session=${encodeURIComponent(token)}`,
+  });
+  assert.equal(extracted.source, 'cookie');
+  const verifiedSession = verifyAdminToken(extracted.token);
+  assert.ok(verifiedSession);
+  assert.equal(verifiedSession.sub, 'admin');
+
+  // Step A: No matching profile row yet -> sends null (not 'admin')
+  const firstSave = captureRes();
+  await handleAdminFeesRoute({
+    method: 'POST',
+    subRoute: 'accounts',
+    body: {
+      studentId: STUDENT_ID,
+      feeStructureId: null,
+      totalAmount: 72000,
+      discountAmount: 2000,
+      notes: 'Cookie session save test',
+      updatedBy: FORGED_BROWSER_ACTOR_ID,
+    },
+    supabase: supabase as never,
+    session: verifiedSession,
+    res: firstSave.res,
+  });
+  assert.equal(firstSave.getResult().statusCode, 200);
+  assert.equal(state.student_fee_accounts[0].updated_by, null);
+  assert.equal(state.student_fee_accounts[0].due_amount, 70000);
+
+  // Step B: Admin profile row exists -> resolves matching profile UUID strictly from verified session
+  state.profiles.push({
+    id: MATCHING_ADMIN_PROFILE_ID,
+    role: 'admin',
+    email: 'rizwtarique4@gmail.com',
+    full_name: 'Sahar Admin',
+    is_active: true,
+  });
+  const secondSave = captureRes();
+  await handleAdminFeesRoute({
+    method: 'POST',
+    subRoute: 'accounts',
+    body: {
+      studentId: STUDENT_ID,
+      feeStructureId: null,
+      totalAmount: 72000,
+      discountAmount: 7000,
+      notes: 'Updated with matched admin profile',
+      updated_by: FORGED_BROWSER_ACTOR_ID,
+    },
+    supabase: supabase as never,
+    session: verifiedSession,
+    res: secondSave.res,
+  });
+  assert.equal(secondSave.getResult().statusCode, 200);
+  assert.equal(state.student_fee_accounts[0].updated_by, MATCHING_ADMIN_PROFILE_ID);
+  assert.equal(state.student_fee_accounts[0].due_amount, 65000);
 });
