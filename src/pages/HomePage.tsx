@@ -10,7 +10,6 @@ import {
   Play,
   Youtube,
 } from 'lucide-react';
-import campusClassroomImg from '../assets/images/campus_classroom_1798127243380.jpg';
 import { AdmissionEnquiryForm } from '../components/forms/AdmissionEnquiryForm';
 import {
   EditorialKicker,
@@ -29,7 +28,7 @@ import { HomeFaqSection } from '../components/public/HomeFaqSection';
 import { InstituteStaffSection } from '../components/public/InstituteStaffSection';
 import { StudentAchieversShowcase } from '../components/public/StudentAchieversShowcase';
 import { INSTITUTE_CONFIG } from '../lib/config';
-import { ACADEMIC_DEPARTMENTS } from '../lib/seedData';
+import { ACADEMIC_DEPARTMENTS, CAMPUS_PHOTOS } from '../lib/seedData';
 import {
   buildWhatsAppUrl,
   getCleanFacultyDesignation,
@@ -122,6 +121,7 @@ export function HomePage({
   const [activeNotice, setActiveNotice] = useState<Notice | null>(null);
   const [selectedEnquiryProgram, setSelectedEnquiryProgram] = useState<ProgramType>('JEE');
   const [enquiryModalOpen, setEnquiryModalOpen] = useState(false);
+  const [activeCampusIdx, setActiveCampusIdx] = useState(0);
 
   const handleHeroEnquire = (program: ProgramType) => {
     setSelectedEnquiryProgram(program);
@@ -145,15 +145,7 @@ export function HomePage({
       {/* 1. FULL-BLEED HERO POSTER SLIDER (JEE & NEET) */}
       <HeroDualPosters onEnquire={handleHeroEnquire} onNavigate={onNavigate} />
 
-      {/* 2. SAHAR ACHIEVERS MARQUEE SHOWCASE (Directly below Hero · Soft Plum Tint #FCF5F9) */}
-      <StudentAchieversShowcase
-        results={results}
-        loading={resultsLoading}
-        error={resultsError}
-        onNavigate={onNavigate}
-      />
-
-      {/* 3. QUIET CAMPUS NOTICE RIBBON */}
+      {/* 2. QUIET CAMPUS NOTICE RIBBON (Directly below Hero · Crisp Surface) */}
       {notices.length > 0 && (
         <section
           aria-label="Campus notice board"
@@ -205,135 +197,15 @@ export function HomePage({
         </section>
       )}
 
-      {/* 4. ACADEMIC PROGRAMS (White Canvas — Clean Hairline Editorial Index) */}
-      <section className="py-20 lg:py-28 bg-[var(--bg)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <RevealSection>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-end mb-14">
-              <div className="lg:col-span-7">
-                <EditorialKicker>Academic Programs</EditorialKicker>
-                <h2 className="mt-2.5 font-editorial text-3xl sm:text-4xl lg:text-[2.65rem] font-semibold tracking-[-0.02em] text-[var(--text)] leading-[1.12] text-balance">
-                  Structured offline batches for{' '}
-                  <MarkerHighlight>Classes 11, 12 &amp; Droppers</MarkerHighlight>
-                </h2>
-              </div>
-              <div className="lg:col-span-5 lg:pb-1 flex flex-col items-start lg:items-end justify-between gap-4">
-                <p className="text-[15px] text-[var(--text-muted)] leading-relaxed lg:text-right">
-                  Small Batla House classrooms of up to 30 students built around NCERT depth and regular testing.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/courses')}
-                  className="ink-underline inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 text-sm font-semibold text-[var(--accent-text)] cursor-pointer whitespace-nowrap"
-                >
-                  <span>View all programs</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          </RevealSection>
+      {/* 3. SAHAR ACHIEVERS MARQUEE SHOWCASE (Soft Plum Tint #FCF5F9) */}
+      <StudentAchieversShowcase
+        results={results}
+        loading={resultsLoading}
+        error={resultsError}
+        onNavigate={onNavigate}
+      />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 lg:gap-x-16 border-b border-[var(--border)]">
-            {PROGRAM_INDEX.map((item, idx) => (
-              <RevealSection key={item.title} delay={idx * 0.05}>
-                <button
-                  type="button"
-                  onClick={() => onNavigate(item.path)}
-                  className="group w-full h-full text-left border-t border-[var(--border)] py-8 sm:py-9 flex flex-col justify-between cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-700)]"
-                >
-                  <div>
-                    <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.18em] text-[var(--accent-text)]">
-                      {item.eyebrow}
-                    </p>
-                    <h3 className="mt-2 font-editorial text-xl sm:text-2xl font-medium tracking-[-0.015em] text-[var(--text)] group-hover:text-[var(--accent-text)] transition-colors">
-                      {item.title}
-                    </h3>
-                    <p className="mt-2.5 text-sm sm:text-[15px] text-[var(--text-muted)] leading-relaxed max-w-lg">
-                      {item.description}
-                    </p>
-                  </div>
-
-                  <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text)] group-hover:text-[var(--accent-text)] transition-colors">
-                    <span>{item.cta}</span>
-                    <ArrowRight
-                      className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
-                      aria-hidden="true"
-                    />
-                  </span>
-                </button>
-              </RevealSection>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 5. TEACHING SYSTEM & BATLA HOUSE CAMPUS (Deep Charcoal Anchor #1F1A17) */}
-      <section className="grain-surface overflow-hidden py-20 lg:py-28 bg-[#1F1A17] text-[#FCF5F9]">
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
-            <RevealSection className="lg:col-span-5 space-y-6">
-              <div>
-                <EditorialKicker dark>Batla House Campus</EditorialKicker>
-                <h2 className="mt-2.5 font-editorial text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-white leading-[1.12] text-balance">
-                  Built for distraction-free offline learning
-                </h2>
-                <p className="mt-4 text-[15px] text-[#F8ECF4] leading-relaxed">
-                  Online recordings rarely hold a student consistent for eighteen months. Our classroom system brings peers, teachers, and weekly evaluation into one steady rhythm.
-                </p>
-              </div>
-
-              <div className="aspect-[16/10] w-full overflow-hidden rounded-lg bg-[#29211F]">
-                <SafeImage
-                  src={campusClassroomImg}
-                  alt="SAHAR INSTITUTE offline classroom hall in bright daylight"
-                  className="w-full h-full object-cover"
-                  fallbackLabel="Classroom Campus"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-6 pt-1">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/gallery')}
-                  className="ink-underline min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 text-sm font-semibold text-white hover:text-[#E69EC9] transition-colors cursor-pointer"
-                >
-                  <span>View campus gallery</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/about')}
-                  className="ink-underline min-h-[44px] sm:min-h-0 text-sm font-medium text-[#F8ECF4] hover:text-white transition-colors cursor-pointer"
-                >
-                  About Sahar Institute
-                </button>
-              </div>
-            </RevealSection>
-
-            <div className="lg:col-span-7 divide-y divide-white/15 border-t border-b border-white/15">
-              {TEACHING_PRINCIPLES.map((step, i) => (
-                <RevealSection key={step.num} delay={i * 0.06}>
-                  <div className="py-7 flex items-start gap-6">
-                    <span className="font-editorial text-lg font-semibold text-[#E69EC9] tabular-nums pt-0.5 shrink-0">
-                      {step.num}
-                    </span>
-                    <div>
-                      <h3 className="font-display text-lg sm:text-xl font-bold tracking-[-0.015em] text-white">
-                        {step.title}
-                      </h3>
-                      <p className="mt-2 text-sm sm:text-[15px] text-[#F8ECF4] leading-relaxed max-w-xl">
-                        {step.body}
-                      </p>
-                    </div>
-                  </div>
-                </RevealSection>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 6. FACULTY PREVIEW (White Canvas — Borderless Editorial Columns) */}
+      {/* 4. FACULTY PREVIEW (Immediately below Sahar Achievers · White Canvas) */}
       <section className="py-20 lg:py-28 bg-[var(--bg)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <RevealSection>
@@ -431,7 +303,164 @@ export function HomePage({
         </div>
       </section>
 
-      {/* 7. VERIFIED RESULTS PREVIEW (Soft Plum Tint #FCF5F9) */}
+      {/* 5. ACADEMIC PROGRAMS (White Canvas — Clean Hairline Editorial Index) */}
+      <section className="py-20 lg:py-28 bg-[var(--bg)] border-t border-[var(--border)]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <RevealSection>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-end mb-14">
+              <div className="lg:col-span-7">
+                <EditorialKicker>Academic Programs</EditorialKicker>
+                <h2 className="mt-2.5 font-editorial text-3xl sm:text-4xl lg:text-[2.65rem] font-semibold tracking-[-0.02em] text-[var(--text)] leading-[1.12] text-balance">
+                  Structured offline batches for{' '}
+                  <MarkerHighlight>Classes 11, 12 &amp; Droppers</MarkerHighlight>
+                </h2>
+              </div>
+              <div className="lg:col-span-5 lg:pb-1 flex flex-col items-start lg:items-end justify-between gap-4">
+                <p className="text-[15px] text-[var(--text-muted)] leading-relaxed lg:text-right">
+                  Small Batla House classrooms of up to 30 students built around NCERT depth and regular testing.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/courses')}
+                  className="ink-underline inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 text-sm font-semibold text-[var(--accent-text)] cursor-pointer whitespace-nowrap"
+                >
+                  <span>View all programs</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </RevealSection>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 lg:gap-x-16 border-b border-[var(--border)]">
+            {PROGRAM_INDEX.map((item, idx) => (
+              <RevealSection key={item.title} delay={idx * 0.05}>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(item.path)}
+                  className="group w-full h-full text-left border-t border-[var(--border)] py-8 sm:py-9 flex flex-col justify-between cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-700)]"
+                >
+                  <div>
+                    <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.18em] text-[var(--accent-text)]">
+                      {item.eyebrow}
+                    </p>
+                    <h3 className="mt-2 font-editorial text-xl sm:text-2xl font-medium tracking-[-0.015em] text-[var(--text)] group-hover:text-[var(--accent-text)] transition-colors">
+                      {item.title}
+                    </h3>
+                    <p className="mt-2.5 text-sm sm:text-[15px] text-[var(--text-muted)] leading-relaxed max-w-lg">
+                      {item.description}
+                    </p>
+                  </div>
+
+                  <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text)] group-hover:text-[var(--accent-text)] transition-colors">
+                    <span>{item.cta}</span>
+                    <ArrowRight
+                      className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
+                      aria-hidden="true"
+                    />
+                  </span>
+                </button>
+              </RevealSection>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 6. TEACHING SYSTEM & BATLA HOUSE CAMPUS (Deep Charcoal Anchor #1F1A17) */}
+      <section className="grain-surface overflow-hidden py-20 lg:py-28 bg-[#1F1A17] text-[#FCF5F9]">
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+            <RevealSection className="lg:col-span-5 space-y-6">
+              <div>
+                <EditorialKicker dark>Batla House Campus</EditorialKicker>
+                <h2 className="mt-2.5 font-editorial text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-white leading-[1.12] text-balance">
+                  Built for distraction-free offline learning
+                </h2>
+                <p className="mt-4 text-[15px] text-[#F8ECF4] leading-relaxed">
+                  Online recordings rarely hold a student consistent for eighteen months. Our classroom system brings peers, teachers, and weekly evaluation into one steady rhythm.
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                <div className="aspect-[16/10] w-full overflow-hidden rounded-lg bg-[#29211F]">
+                  <SafeImage
+                    key={CAMPUS_PHOTOS[activeCampusIdx].id}
+                    src={CAMPUS_PHOTOS[activeCampusIdx].imageUrl}
+                    alt={CAMPUS_PHOTOS[activeCampusIdx].title}
+                    className="w-full h-full object-cover transition-opacity duration-300"
+                    fallbackLabel="Campus Photo"
+                  />
+                </div>
+                <div className="grid grid-cols-6 gap-2" role="group" aria-label="Campus photo selector">
+                  {CAMPUS_PHOTOS.map((photo, idx) => {
+                    const selected = idx === activeCampusIdx;
+                    return (
+                      <button
+                        key={photo.id}
+                        type="button"
+                        onClick={() => setActiveCampusIdx(idx)}
+                        aria-label={`View campus photo ${idx + 1}`}
+                        aria-pressed={selected}
+                        className={`aspect-[4/3] w-full overflow-hidden rounded-md bg-[#29211F] border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E69EC9] ${
+                          selected
+                            ? 'border-[#E69EC9] opacity-100'
+                            : 'border-white/10 opacity-60 hover:opacity-100 hover:border-white/35'
+                        }`}
+                      >
+                        <SafeImage
+                          src={photo.imageUrl}
+                          alt={photo.title}
+                          className="w-full h-full object-cover"
+                          fallbackLabel={`${idx + 1}`}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-6 pt-1">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/gallery')}
+                  className="ink-underline min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 text-sm font-semibold text-white hover:text-[#E69EC9] transition-colors cursor-pointer"
+                >
+                  <span>View campus gallery</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/about')}
+                  className="ink-underline min-h-[44px] sm:min-h-0 text-sm font-medium text-[#F8ECF4] hover:text-white transition-colors cursor-pointer"
+                >
+                  About Sahar Institute
+                </button>
+              </div>
+            </RevealSection>
+
+            <div className="lg:col-span-7 divide-y divide-white/15 border-t border-b border-white/15">
+              {TEACHING_PRINCIPLES.map((step, i) => (
+                <RevealSection key={step.num} delay={i * 0.06}>
+                  <div className="py-7 flex items-start gap-6">
+                    <span className="font-editorial text-lg font-semibold text-[#E69EC9] tabular-nums pt-0.5 shrink-0">
+                      {step.num}
+                    </span>
+                    <div>
+                      <h3 className="font-display text-lg sm:text-xl font-bold tracking-[-0.015em] text-white">
+                        {step.title}
+                      </h3>
+                      <p className="mt-2 text-sm sm:text-[15px] text-[#F8ECF4] leading-relaxed max-w-xl">
+                        {step.body}
+                      </p>
+                    </div>
+                  </div>
+                </RevealSection>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 7. RESULTS PREVIEW (Soft Plum Tint #FCF5F9) */}
       <section className="py-16 lg:py-24 bg-[var(--surface-raised)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <RevealSection>

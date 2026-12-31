@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   ExternalLink,
   GraduationCap,
@@ -23,7 +25,7 @@ import {
 } from '../components/ui/Primitives';
 import { DawnBackground } from '../components/ui/DawnUI';
 import { INSTITUTE_CONFIG } from '../lib/config';
-import { HERO_MEDIA, INSTITUTE_FAQS, getAdmissionsPreviewFaqs } from '../lib/seedData';
+import { CAMPUS_PHOTOS, HERO_MEDIA, INSTITUTE_FAQS, getAdmissionsPreviewFaqs } from '../lib/seedData';
 import { buildWhatsAppUrl } from '../lib/validation';
 import type { ProspectusRecord } from '../lib/advancedTypes';
 
@@ -170,32 +172,35 @@ interface GalleryItem {
   imageUrl?: string;
 }
 
-const GALLERY_ITEMS: GalleryItem[] = [
-  {
-    id: 'gal-1',
-    title: 'Offline Lecture Environment',
-    caption: 'Bright daylight-lit classroom layout designed for focused seating and clear board visibility.',
-    imageUrl: HERO_MEDIA.classroomWide,
-  },
-  {
-    id: 'gal-2',
-    title: 'Focused Academic Preparation',
-    caption: 'Structured daily routine balancing classroom concepts, practice sheets, and timed mock exams.',
-    imageUrl: HERO_MEDIA.studentPortrait,
-  },
-];
+const GALLERY_ITEMS: GalleryItem[] = CAMPUS_PHOTOS;
 
 export function GalleryPage({ onNavigate }: { onNavigate: (path: string) => void }) {
-  const [lightbox, setLightbox] = useState<GalleryItem | null>(null);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const lightbox = lightboxIndex !== null ? GALLERY_ITEMS[lightboxIndex] : null;
 
   useEffect(() => {
-    if (!lightbox) return;
+    if (lightboxIndex === null) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setLightbox(null);
+      if (e.key === 'Escape') {
+        setLightboxIndex(null);
+      } else if (e.key === 'ArrowRight') {
+        setLightboxIndex((prev) => (prev === null ? null : (prev + 1) % GALLERY_ITEMS.length));
+      } else if (e.key === 'ArrowLeft') {
+        setLightboxIndex((prev) =>
+          prev === null ? null : (prev - 1 + GALLERY_ITEMS.length) % GALLERY_ITEMS.length,
+        );
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [lightbox]);
+  }, [lightboxIndex]);
+
+  const showPrev = () =>
+    setLightboxIndex((prev) =>
+      prev === null ? null : (prev - 1 + GALLERY_ITEMS.length) % GALLERY_ITEMS.length,
+    );
+  const showNext = () =>
+    setLightboxIndex((prev) => (prev === null ? null : (prev + 1) % GALLERY_ITEMS.length));
 
   return (
     <div className="bg-[var(--bg)] text-[var(--text)]">
@@ -206,29 +211,29 @@ export function GalleryPage({ onNavigate }: { onNavigate: (path: string) => void
             kicker="Campus Gallery"
             title={
               <>
-                Inside the <MarkerHighlight>learning environment</MarkerHighlight>
+                Inside the <MarkerHighlight>Batla House campus</MarkerHighlight>
               </>
             }
-            description="A look at our distraction-free offline study environment designed for JEE and NEET batches (Classes 11, 12 & Droppers) in Batla House, Okhla."
+            description="Real photographs from our offline study spaces and campus in Batla House, Okhla for JEE and NEET batches (Classes 11, 12 & Droppers)."
           />
         </div>
       </DawnBackground>
 
       <section className="py-14 lg:py-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-          {GALLERY_ITEMS.map((item) => (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {GALLERY_ITEMS.map((item, idx) => (
             <button
               key={item.id}
               type="button"
-              onClick={() => setLightbox(item)}
+              onClick={() => setLightboxIndex(idx)}
               className="editorial-card-lift group text-left rounded-2xl border border-[var(--border)] overflow-hidden bg-[var(--surface)] hover:border-[var(--sun-500)] cursor-pointer"
             >
-              <div className="aspect-16/10 overflow-hidden bg-[var(--surface-raised)]">
+              <div className="aspect-[4/3] overflow-hidden bg-[var(--surface-raised)]">
                 {item.imageUrl ? (
                   <SafeImage
                     src={item.imageUrl}
                     alt={item.title}
-                    className="w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
                   />
                 ) : (
                   <div className="w-full h-full bg-[var(--surface-raised)] flex flex-col items-center justify-center p-6 text-center">
@@ -238,7 +243,10 @@ export function GalleryPage({ onNavigate }: { onNavigate: (path: string) => void
                 )}
               </div>
               <div className="p-5">
-                <h2 className="font-display text-base font-bold text-[var(--text)]">{item.title}</h2>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-text)] tabular-nums">
+                  Photo {String(idx + 1).padStart(2, '0')} / {String(GALLERY_ITEMS.length).padStart(2, '0')}
+                </p>
+                <h2 className="mt-1 font-display text-base font-bold text-[var(--text)]">{item.title}</h2>
                 <p className="mt-1 text-sm text-[var(--text-muted)]">{item.caption}</p>
               </div>
             </button>
@@ -258,25 +266,41 @@ export function GalleryPage({ onNavigate }: { onNavigate: (path: string) => void
         </div>
       </section>
 
-      {lightbox && (
+      {lightbox && lightboxIndex !== null && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label={lightbox.title}
-          onClick={() => setLightbox(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          onClick={() => setLightboxIndex(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
         >
           <div
-            className="relative max-w-3xl w-full rounded-2xl overflow-hidden border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] p-4"
+            className="relative max-w-4xl w-full rounded-2xl overflow-hidden border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               aria-label="Close image preview"
-              onClick={() => setLightbox(null)}
+              onClick={() => setLightboxIndex(null)}
               className="btn-press absolute right-6 top-6 z-10 h-11 w-11 sm:h-9 sm:w-9 inline-flex items-center justify-center rounded-lg bg-[var(--surface)]/95 border border-[var(--border)] text-[var(--text)] cursor-pointer"
             >
               <X className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              aria-label="Previous campus photo"
+              onClick={showPrev}
+              className="btn-press absolute left-6 top-1/2 -translate-y-1/2 z-10 h-10 w-10 inline-flex items-center justify-center rounded-lg bg-[var(--surface)]/92 border border-[var(--border)] text-[var(--text)] cursor-pointer"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              aria-label="Next campus photo"
+              onClick={showNext}
+              className="btn-press absolute right-6 top-1/2 -translate-y-1/2 z-10 h-10 w-10 inline-flex items-center justify-center rounded-lg bg-[var(--surface)]/92 border border-[var(--border)] text-[var(--text)] cursor-pointer"
+            >
+              <ChevronRight className="h-5 w-5" />
             </button>
             {lightbox.imageUrl ? (
               <img
@@ -290,9 +314,14 @@ export function GalleryPage({ onNavigate }: { onNavigate: (path: string) => void
                 <GraduationCap className="h-14 w-14 text-[var(--accent-text)]" />
               </div>
             )}
-            <div className="pt-4 px-2">
-              <p className="font-display text-lg font-bold text-[var(--text)]">{lightbox.title}</p>
-              <p className="mt-1 text-sm text-[var(--text-muted)]">{lightbox.caption}</p>
+            <div className="pt-4 px-2 flex items-center justify-between gap-4">
+              <div>
+                <p className="font-display text-lg font-bold text-[var(--text)]">{lightbox.title}</p>
+                <p className="mt-1 text-sm text-[var(--text-muted)]">{lightbox.caption}</p>
+              </div>
+              <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums shrink-0">
+                {lightboxIndex + 1} / {GALLERY_ITEMS.length}
+              </span>
             </div>
           </div>
         </div>

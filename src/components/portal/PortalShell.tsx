@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { BrandMark } from '../ui/Primitives';
 import { Breadcrumbs, Drawer, ThemeToggle } from '../ui/DawnUI';
+import { FlowingMenu } from '../ui/FlowingMenu';
 
 export interface PortalNavItem<T extends string = string> {
   id: T;
@@ -129,50 +130,30 @@ export function PortalShell<T extends string>({
 
         <nav
           aria-label={`${portalLabel} navigation`}
-          className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4"
+          className="flex-1 overflow-y-auto py-3 space-y-5"
         >
           {groups.map((grp) => (
-            <div key={grp.name || 'default'} className="space-y-1">
+            <div key={grp.name || 'default'} className="space-y-1.5">
               {grp.name && !collapsed && (
-                <p className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                <p className="px-4 pb-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">
                   {grp.name}
                 </p>
               )}
-              {grp.items.map(({ id, label, icon: Icon, badge }) => {
-                const active = activeId === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => handleSelectNav(id)}
-                    aria-current={active ? 'page' : undefined}
-                    title={collapsed ? label : undefined}
-                    className={`w-full inline-flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
-                      collapsed ? 'justify-center' : 'justify-between'
-                    } ${
-                      active
-                        ? 'bg-[var(--sun-500)]/15 text-[var(--accent-text)] font-semibold border border-[var(--sun-500)]/35'
-                        : 'text-[var(--text-muted)] font-medium border border-transparent hover:text-[var(--text)] hover:bg-[var(--surface-raised)]'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-2.5 min-w-0">
-                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      {!collapsed && <span className="truncate">{label}</span>}
-                    </span>
-                    {!collapsed && badge !== undefined && (
-                      <span
-                        className={`font-mono text-[11px] tabular-nums px-1.5 py-0.5 rounded ${
-                          active
-                            ? 'bg-[var(--sun-500)] text-[var(--ink-950)] font-bold'
-                            : 'bg-[var(--surface-raised)] text-[var(--text-muted)]'
-                        }`}
-                      >
-                        {badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+              <FlowingMenu
+                variant="sidebar"
+                collapsed={collapsed}
+                speed={14}
+                showBorders
+                items={grp.items.map(({ id, label, icon, badge }) => ({
+                  id,
+                  label,
+                  icon,
+                  badge,
+                  marqueeText: grp.name ? `${label} · ${grp.name}` : label,
+                  active: activeId === id,
+                  onClick: () => handleSelectNav(id),
+                }))}
+              />
             </div>
           ))}
         </nav>
@@ -287,32 +268,28 @@ export function PortalShell<T extends string>({
             )}
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-5 -mx-5">
             {groups.map((grp) => (
-              <div key={grp.name || 'default'} className="space-y-1">
+              <div key={grp.name || 'default'} className="space-y-1.5">
                 {grp.name && (
-                  <p className="px-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                  <p className="px-5 pb-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">
                     {grp.name}
                   </p>
                 )}
-                {grp.items.map(({ id, label, icon: Icon }) => {
-                  const active = activeId === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => handleSelectNav(id)}
-                      className={`w-full inline-flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-[var(--sun-500)] text-[var(--ink-950)] font-semibold'
-                          : 'text-[var(--text)] hover:bg-[var(--surface-raised)]'
-                      }`}
-                    >
-                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{label}</span>
-                    </button>
-                  );
-                })}
+                <FlowingMenu
+                  variant="drawer"
+                  speed={14}
+                  showBorders
+                  items={grp.items.map(({ id, label, icon, badge }) => ({
+                    id,
+                    label,
+                    icon,
+                    badge,
+                    marqueeText: grp.name ? `${label} · ${grp.name}` : label,
+                    active: activeId === id,
+                    onClick: () => handleSelectNav(id),
+                  }))}
+                />
               </div>
             ))}
           </div>

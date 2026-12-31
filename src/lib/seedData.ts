@@ -6,9 +6,55 @@ import type {
   PublicResult,
 } from './types';
 
+export interface CampusPhoto {
+  id: string;
+  title: string;
+  caption: string;
+  imageUrl: string;
+}
+
+export const CAMPUS_PHOTOS: CampusPhoto[] = [
+  {
+    id: 'campus-1',
+    title: 'Sahar Institute Campus — View 1',
+    caption: 'Batla House, Okhla offline classroom campus for IIT-JEE and NEET-UG preparation.',
+    imageUrl: 'https://i.ibb.co/FqkD6WGy/IMG20261227134307.jpg',
+  },
+  {
+    id: 'campus-2',
+    title: 'Sahar Institute Campus — View 2',
+    caption: 'Real classroom environment supporting focused daily lectures and practice.',
+    imageUrl: 'https://i.ibb.co/jZfMLt23/IMG20261227134254.jpg',
+  },
+  {
+    id: 'campus-3',
+    title: 'Sahar Institute Campus — View 3',
+    caption: 'Inside the Batla House learning spaces used by Classes 11, 12, and Dropper batches.',
+    imageUrl: 'https://i.ibb.co/ZRbCFDnn/IMG20261227134234.jpg',
+  },
+  {
+    id: 'campus-4',
+    title: 'Sahar Institute Campus — View 4',
+    caption: 'Offline study and mentoring facilities at Sahar Institute, New Delhi.',
+    imageUrl: 'https://i.ibb.co/KxsbpnQV/IMG20261227134237.jpg',
+  },
+  {
+    id: 'campus-5',
+    title: 'Sahar Institute Campus — View 5',
+    caption: 'Distraction-free academic setting designed for regular testing and doubt resolution.',
+    imageUrl: 'https://i.ibb.co/WNmJzh4Z/IMG20261227134240.jpg',
+  },
+  {
+    id: 'campus-6',
+    title: 'Sahar Institute Campus — View 6',
+    caption: 'Campus facilities at Batla House, Okhla for JEE and NEET classroom batches.',
+    imageUrl: 'https://i.ibb.co/bjpPLLYy/IMG20261227134252.jpg',
+  },
+];
+
 export const HERO_MEDIA = {
   studentPortrait: '/src/assets/images/hero_student_study_1798127242840.jpg',
-  classroomWide: '/src/assets/images/campus_classroom_1798127243380.jpg',
+  classroomWide: CAMPUS_PHOTOS[0].imageUrl,
 };
 
 export const INITIAL_COURSES: Course[] = [

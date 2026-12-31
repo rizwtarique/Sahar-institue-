@@ -1,5 +1,6 @@
-import { ExternalLink, MapPin, Youtube } from 'lucide-react';
+import { ExternalLink, GraduationCap, MapPin, UserCheck, Youtube } from 'lucide-react';
 import { BrandMark } from '../ui/Primitives';
+import { FlowingMenu } from '../ui/FlowingMenu';
 import { INSTITUTE_CONFIG } from '../../lib/config';
 
 interface SiteFooterProps {
@@ -105,14 +106,34 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
           </div>
 
           <div className="md:col-span-3">
-            <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#E69EC9] mb-4">
+            <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#E69EC9] mb-3">
               Portals &amp; Sign In
             </h3>
-            <ul className="space-y-1.5 sm:space-y-2.5">
-              <li>{link('Student Portal Login', '/student/login')}</li>
-              <li>{link('Faculty Portal Login', '/faculty/login')}</li>
-              <li>{link('Admin Portal Login', '/admin/login')}</li>
-            </ul>
+            <FlowingMenu
+              variant="compact"
+              tone="dark"
+              asNav
+              ariaLabel="Portal login menu"
+              speed={14}
+              items={[
+                {
+                  id: 'footer-student',
+                  label: 'Student Portal Login',
+                  href: '/student/login',
+                  marqueeText: 'Student Portal · CBT, Fees & Reports',
+                  icon: GraduationCap,
+                  onClick: () => onNavigate('/student/login'),
+                },
+                {
+                  id: 'footer-faculty',
+                  label: 'Faculty Portal Login',
+                  href: '/faculty/login',
+                  marqueeText: 'Faculty Portal · Attendance & Marks',
+                  icon: UserCheck,
+                  onClick: () => onNavigate('/faculty/login'),
+                },
+              ]}
+            />
             <p className="mt-4 text-xs text-[#F8ECF4] leading-relaxed">
               Access classroom attendance, online CBT tests, study materials, and QR-verified report cards.
             </p>

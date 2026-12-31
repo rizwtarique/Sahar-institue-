@@ -513,12 +513,76 @@
   }
 }
 
+/* React Bits FlowingMenu — Edge-Aware Curtain Reveal & Infinite Marquee */
+.flowing-menu-marquee {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  overflow: hidden;
+  background: linear-gradient(135deg, #8e1f74 0%, #a62b84 100%);
+  color: #ffffff;
+  transform: translate3d(0, 102%, 0);
+  transition: transform 440ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.dark .flowing-menu-marquee {
+  background: linear-gradient(135deg, #9d2982 0%, #c05897 100%);
+  color: #ffffff;
+}
+
+.flowing-menu-marquee.is-dark-tone,
+.dark .flowing-menu-marquee.is-dark-tone {
+  background: #fcf5f9;
+  color: #1f1a17;
+}
+
+.flowing-menu-marquee-inner {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  transform: translate3d(0, -102%, 0);
+  transition: transform 440ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.flowing-menu-track {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  will-change: transform;
+  animation-name: sahar-flowing-marquee;
+  animation-duration: var(--fm-duration, 16s);
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-play-state: paused;
+}
+
+.flowing-menu-item[data-hovered="true"] .flowing-menu-track {
+  animation-play-state: running;
+}
+
+@keyframes sahar-flowing-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.flowing-menu-marquee.is-dark-tone .flowing-menu-track svg {
+  color: #8e1f74;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
   .achievers-marquee-track,
-  .dawn-ticker-track {
+  .dawn-ticker-track,
+  .flowing-menu-track {
     animation: none !important;
     transform: none !important;
   }

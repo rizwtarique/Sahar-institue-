@@ -103,8 +103,8 @@ export function PortalLoginCard({ role, onLoginSuccess, onNavigate }: PortalLogi
       }
       backLabel={role === 'faculty' ? 'Public Faculty Page' : 'Institute Home'}
       onBack={() => onNavigate(role === 'faculty' ? '/faculty' : '/')}
-      switchLabel={role === 'faculty' ? 'Admin Login' : 'Faculty Login'}
-      onSwitch={() => onNavigate(role === 'faculty' ? '/admin/login' : '/faculty/login')}
+      switchLabel={role === 'faculty' ? 'Student Login' : 'Faculty Login'}
+      onSwitch={() => onNavigate(role === 'faculty' ? '/student/login' : '/faculty/login')}
     >
       <div>
         <h1 className="font-display text-2xl font-extrabold text-[var(--text)] tracking-tight">

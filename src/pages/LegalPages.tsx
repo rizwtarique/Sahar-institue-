@@ -70,7 +70,7 @@ export function PrivacyPolicyPage({ onNavigate }: LegalPageProps) {
               </div>
               <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 space-y-2">
                 <h3 className="font-display text-sm font-bold text-[var(--text)]">
-                  Student, Faculty &amp; Admin Portals
+                  Student &amp; Faculty Portals
                 </h3>
                 <ul className="list-disc pl-4 space-y-1.5">
                   <li>Account identity details (name, email, role, registration or faculty code).</li>
